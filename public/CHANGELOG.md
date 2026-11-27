@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.3.172] - 2026-11-27
+- ✏️ **Vault Round Editor**: Edit Rounds 1–5 inside Championship Archive Vault.
+- 🏆 **Vault Record Fix**: Calculate flag-only win/loss totals accurately.
+
 ## [3.3.171] - 2026-11-20
 - 🚀 **Loop Fix**: Stopped presence listener from endlessly deleting expired entries.
 - 🔄 **Auto-Reload**: Added automatic reload for stale background tabs.

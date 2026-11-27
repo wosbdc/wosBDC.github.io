@@ -11,6 +11,7 @@ function testChampionshipArchive() {
     const requiredFunctions = [
         'deleteChampionshipArchive',
         'openEditChampionshipArchiveModal',
+        'recalcEditChampArchiveTotals',
         'saveEditedChampionshipArchive',
         'restoreChampionshipArchive',
         'purgeBlankChampionshipArchives',
@@ -144,7 +145,8 @@ function testChampionshipArchive() {
     // Vault modal specific assertions
     const vaultRenderIdx = code.indexOf('window.renderChampionshipVaultBody =');
     if (vaultRenderIdx !== -1) {
-        const vaultRenderCode = code.substring(vaultRenderIdx, vaultRenderIdx + 7000);
+        const nextFnIdx = code.indexOf('window.filterChampLeaderboard =', vaultRenderIdx);
+        const vaultRenderCode = code.substring(vaultRenderIdx, nextFnIdx !== -1 ? nextFnIdx : vaultRenderIdx + 12000);
         if (!vaultRenderCode.includes('class="champ-match-battle-row"')) {
             errors.push('renderChampionshipVaultBody must render .champ-match-battle-row for responsive mobile layout');
         }
@@ -172,6 +174,10 @@ function testChampionshipArchive() {
     }
     if (code.includes('5-Round Matchups & Scores Entry')) {
         errors.push('Old tab label "5-Round Matchups & Scores Entry" should be replaced with "Season Edit"');
+    }
+
+    if (!code.includes('editChampArchive_r${i}_enemyName') || !code.includes('editChampArchive_r${i}_enemyFlags')) {
+        errors.push('openEditChampionshipArchiveModal must provide Round 1-5 opponent & flag inputs');
     }
 
     if (errors.length > 0) {

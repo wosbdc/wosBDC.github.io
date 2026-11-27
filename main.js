@@ -18552,46 +18552,118 @@ window.openEditChampionshipArchiveModal = async (tsKey) => {
     const curStatus = seasonData.statusText || '';
     const curOurFlags = seasonData.ourSeasonFlags !== undefined ? seasonData.ourSeasonFlags : '';
     const curEnemyFlags = seasonData.enemySeasonFlags !== undefined ? seasonData.enemySeasonFlags : '';
+    const curRounds = seasonData.rounds || {};
+
+    let roundsEditorHtml = '';
+    for (let i = 1; i <= 5; i++) {
+        const rData = curRounds['r' + i] || {};
+        const rEnemyName = (rData.enemyAlliance && rData.enemyAlliance.name) ? rData.enemyAlliance.name : '';
+        const rEnemyState = (rData.enemyAlliance && rData.enemyAlliance.state) ? rData.enemyAlliance.state : '';
+        const rOurFlags = (rData.ourFlags !== undefined && rData.ourFlags !== null && rData.ourFlags !== '') ? rData.ourFlags : 0;
+        const rEnemyFlags = (rData.enemyAlliance && rData.enemyAlliance.flags !== undefined && rData.enemyAlliance.flags !== null && rData.enemyAlliance.flags !== '') ? rData.enemyAlliance.flags : 0;
+
+        roundsEditorHtml += `
+            <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:10px; padding:10px 12px;">
+                <div style="font-size:11.5px; font-weight:800; color:var(--accent); margin-bottom:8px; display:flex; align-items:center; justify-content:space-between;">
+                    <span>⚔️ Round ${i}</span>
+                    <span style="font-size:10.5px; color:var(--text-muted); font-weight:600;">${escapeHTML(rData.date || `Round ${i}`)}</span>
+                </div>
+                <div style="display:grid; grid-template-columns:1.6fr 0.8fr 0.7fr 0.7fr; gap:8px; align-items:end;">
+                    <div>
+                        <label style="display:block; font-size:10px; text-transform:uppercase; color:var(--text-muted); font-weight:bold; margin-bottom:3px;">Opponent Name</label>
+                        <input type="text" id="editChampArchive_r${i}_enemyName" value="${escapeHTML(rEnemyName)}" placeholder="[TAG]Alliance Name" style="width:100%; padding:7px 9px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; font-size:12px; box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:10px; text-transform:uppercase; color:var(--text-muted); font-weight:bold; margin-bottom:3px;">State #</label>
+                        <input type="text" id="editChampArchive_r${i}_enemyState" value="${escapeHTML(rEnemyState)}" placeholder="2041" style="width:100%; padding:7px 9px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; font-size:12px; box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:10px; text-transform:uppercase; color:#10b981; font-weight:bold; margin-bottom:3px;">BDC Flags</label>
+                        <input type="number" id="editChampArchive_r${i}_ourFlags" value="${rOurFlags}" min="0" style="width:100%; padding:7px 8px; border-radius:6px; border:1px solid rgba(16,185,129,0.35); background:var(--bg-main); color:#10b981; font-weight:bold; font-size:12px; box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:10px; text-transform:uppercase; color:#ef4444; font-weight:bold; margin-bottom:3px;">Enemy Flags</label>
+                        <input type="number" id="editChampArchive_r${i}_enemyFlags" value="${rEnemyFlags}" min="0" style="width:100%; padding:7px 8px; border-radius:6px; border:1px solid rgba(239,68,68,0.35); background:var(--bg-main); color:#ef4444; font-weight:bold; font-size:12px; box-sizing:border-box;">
+                    </div>
+                </div>
+            </div>
+        `;
+    }
 
     let modal = document.createElement('div');
     modal.id = 'editChampArchiveModal';
     modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.85); backdrop-filter:blur(8px); z-index:10015; display:flex; justify-content:center; align-items:center; padding:15px; box-sizing:border-box; animation:fadeIn 0.2s ease;';
 
     modal.innerHTML = `
-        <div style="background:var(--card-bg); border:1px solid var(--accent); border-radius:16px; width:100%; max-width:520px; padding:24px; box-shadow:0 10px 40px rgba(0,0,0,0.7); color:var(--text-main);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid var(--border); padding-bottom:12px;">
+        <div style="background:var(--card-bg); border:1px solid var(--accent); border-radius:16px; width:100%; max-width:660px; max-height:90vh; display:flex; flex-direction:column; padding:22px; box-shadow:0 10px 40px rgba(0,0,0,0.7); color:var(--text-main); box-sizing:border-box;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid var(--border); padding-bottom:12px; flex-shrink:0;">
                 <div style="font-size:17px; font-weight:bold; color:var(--text-main); display:flex; align-items:center; gap:8px;">
-                    <span>✏️ Edit Archived Season Info</span>
+                    <span>✏️ Edit Archived Season & Rounds</span>
                 </div>
                 <button onclick="document.getElementById('editChampArchiveModal').remove()" style="background:none; border:none; color:var(--text-muted); font-size:18px; cursor:pointer;">✕</button>
             </div>
-            <div style="display:flex; flex-direction:column; gap:14px;">
-                <div>
-                    <label style="display:block; font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:bold; margin-bottom:5px;">Season Name / Title</label>
-                    <input type="text" id="editChampArchive_name" value="${escapeHTML(curName)}" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; box-sizing:border-box;">
-                </div>
-                <div>
-                    <label style="display:block; font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:bold; margin-bottom:5px;">Status / Record Text</label>
-                    <input type="text" id="editChampArchive_status" value="${escapeHTML(curStatus)}" placeholder="e.g. 4 Wins – 1 Loss (Tournament Champions)" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; box-sizing:border-box;">
-                </div>
+            <div style="display:flex; flex-direction:column; gap:12px; overflow-y:auto; padding-right:4px; flex:1;">
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
                     <div>
+                        <label style="display:block; font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:bold; margin-bottom:5px;">Season Name / Title</label>
+                        <input type="text" id="editChampArchive_name" value="${escapeHTML(curName)}" style="width:100%; padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:11px; text-transform:uppercase; color:var(--text-muted); font-weight:bold; margin-bottom:5px;">Status / Record Text</label>
+                        <input type="text" id="editChampArchive_status" value="${escapeHTML(curStatus)}" placeholder="e.g. 4 Wins – 1 Loss" style="width:100%; padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; box-sizing:border-box;">
+                    </div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end;">
+                    <div>
                         <label style="display:block; font-size:11px; text-transform:uppercase; color:#10b981; font-weight:bold; margin-bottom:5px;">🚩 Our Total Flags</label>
-                        <input type="number" id="editChampArchive_ourFlags" value="${curOurFlags}" placeholder="0" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid rgba(16,185,129,0.4); background:var(--bg-main); color:#10b981; font-weight:bold; box-sizing:border-box;">
+                        <input type="number" id="editChampArchive_ourFlags" value="${curOurFlags}" placeholder="0" style="width:100%; padding:9px 11px; border-radius:8px; border:1px solid rgba(16,185,129,0.4); background:var(--bg-main); color:#10b981; font-weight:bold; box-sizing:border-box;">
                     </div>
                     <div>
                         <label style="display:block; font-size:11px; text-transform:uppercase; color:#ef4444; font-weight:bold; margin-bottom:5px;">🚩 Enemy Total Flags</label>
-                        <input type="number" id="editChampArchive_enemyFlags" value="${curEnemyFlags}" placeholder="0" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid rgba(239,68,68,0.4); background:var(--bg-main); color:#ef4444; font-weight:bold; box-sizing:border-box;">
+                        <input type="number" id="editChampArchive_enemyFlags" value="${curEnemyFlags}" placeholder="0" style="width:100%; padding:9px 11px; border-radius:8px; border:1px solid rgba(239,68,68,0.4); background:var(--bg-main); color:#ef4444; font-weight:bold; box-sizing:border-box;">
                     </div>
+                    <button type="button" onclick="window.recalcEditChampArchiveTotals()" style="padding:9px 12px; border-radius:8px; border:1px solid rgba(56,189,248,0.4); background:rgba(56,189,248,0.12); color:#38bdf8; font-weight:bold; font-size:11.5px; cursor:pointer; white-space:nowrap;" title="Recalculate total flags and W/L record from Rounds 1–5">↻ Recalc Totals</button>
                 </div>
-                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px;">
-                    <button onclick="document.getElementById('editChampArchiveModal').remove()" style="padding:9px 16px; border-radius:8px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-weight:bold;">Cancel</button>
-                    <button id="saveEditChampArchiveBtn" onclick="window.saveEditedChampionshipArchive('${tsKey}')" style="padding:9px 20px; border-radius:8px; border:none; background:var(--accent); color:#fff; cursor:pointer; font-weight:bold; box-shadow:0 2px 10px rgba(6,182,212,0.3);">💾 Save Changes</button>
+
+                <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-muted); font-weight:800; margin-top:4px;">Matchups (Rounds 1–5)</div>
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                    ${roundsEditorHtml}
                 </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); flex-shrink:0;">
+                <button onclick="document.getElementById('editChampArchiveModal').remove()" style="padding:9px 16px; border-radius:8px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-weight:bold;">Cancel</button>
+                <button id="saveEditChampArchiveBtn" onclick="window.saveEditedChampionshipArchive('${tsKey}')" style="padding:9px 20px; border-radius:8px; border:none; background:var(--accent); color:#fff; cursor:pointer; font-weight:bold; box-shadow:0 2px 10px rgba(6,182,212,0.3);">💾 Save Changes</button>
             </div>
         </div>
     `;
     document.body.appendChild(modal);
+};
+
+window.recalcEditChampArchiveTotals = () => {
+    let totalOur = 0;
+    let totalEnemy = 0;
+    let wins = 0;
+    let losses = 0;
+    let draws = 0;
+    for (let i = 1; i <= 5; i++) {
+        const of = Number(document.getElementById(`editChampArchive_r${i}_ourFlags`)?.value || 0);
+        const ef = Number(document.getElementById(`editChampArchive_r${i}_enemyFlags`)?.value || 0);
+        totalOur += of;
+        totalEnemy += ef;
+        if (of > 0 || ef > 0) {
+            if (of > ef) wins++;
+            else if (ef > of) losses++;
+            else draws++;
+        }
+    }
+    const ourEl = document.getElementById('editChampArchive_ourFlags');
+    const enemyEl = document.getElementById('editChampArchive_enemyFlags');
+    const statusEl = document.getElementById('editChampArchive_status');
+    if (ourEl) ourEl.value = totalOur;
+    if (enemyEl) enemyEl.value = totalEnemy;
+    if (statusEl) {
+        statusEl.value = `${wins} ${wins === 1 ? 'Win' : 'Wins'} – ${losses} ${losses === 1 ? 'Loss' : 'Losses'}${draws > 0 ? ` – ${draws} ${draws === 1 ? 'Draw' : 'Draws'}` : ''}`;
+    }
 };
 
 window.saveEditedChampionshipArchive = async (tsKey) => {
@@ -18608,11 +18680,42 @@ window.saveEditedChampionshipArchive = async (tsKey) => {
     if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
 
     try {
+        const existingSeason = window._champVaultState?.historyObj?.[tsKey] || {};
+        const existingRounds = existingSeason.rounds || {};
+        const updatedRounds = {};
+
+        for (let i = 1; i <= 5; i++) {
+            const key = 'r' + i;
+            const prevR = existingRounds[key] || {};
+            const prevEnemy = prevR.enemyAlliance || {};
+            const rEnemyName = (document.getElementById(`editChampArchive_r${i}_enemyName`)?.value || '').trim();
+            const rEnemyState = (document.getElementById(`editChampArchive_r${i}_enemyState`)?.value || '').trim();
+            const rOurFlagsRaw = document.getElementById(`editChampArchive_r${i}_ourFlags`)?.value;
+            const rEnemyFlagsRaw = document.getElementById(`editChampArchive_r${i}_enemyFlags`)?.value;
+
+            updatedRounds[key] = {
+                ...prevR,
+                roundNum: prevR.roundNum || i,
+                date: prevR.date || `Round ${i}`,
+                ourState: prevR.ourState || existingSeason.ourState || '2089',
+                ourScore: prevR.ourScore !== undefined ? prevR.ourScore : 0,
+                ourFlags: rOurFlagsRaw !== '' && rOurFlagsRaw !== undefined ? Number(rOurFlagsRaw) : 0,
+                enemyAlliance: {
+                    ...prevEnemy,
+                    name: rEnemyName || prevEnemy.name || 'Opponent Alliance',
+                    state: rEnemyState || prevEnemy.state || '',
+                    score: prevEnemy.score !== undefined ? prevEnemy.score : 0,
+                    flags: rEnemyFlagsRaw !== '' && rEnemyFlagsRaw !== undefined ? Number(rEnemyFlagsRaw) : 0
+                }
+            };
+        }
+
         const updates = {
             seasonName: newName,
             statusText: newStatus,
             ourSeasonFlags: ourFlags !== '' ? Number(ourFlags) : 0,
             enemySeasonFlags: enemyFlags !== '' ? Number(enemyFlags) : 0,
+            rounds: updatedRounds,
             lastEditedAt: Date.now(),
             lastEditedBy: (currentUser && (currentUser.displayName || currentUser.name)) || 'Admin'
         };
@@ -18622,10 +18725,14 @@ window.saveEditedChampionshipArchive = async (tsKey) => {
             Object.assign(window._champVaultState.historyObj[tsKey], updates);
         }
 
+        if (window.logAdminAction) {
+            window.logAdminAction("Edited Championship Vault Season", `Updated '${newName}' (Rounds 1–5) in Archive Vault`);
+        }
+
         const modal = document.getElementById('editChampArchiveModal');
         if (modal) modal.remove();
 
-        if (window.showToast) window.showToast("Archived season details updated! 🎉", "success");
+        if (window.showToast) window.showToast("Archived season & rounds updated! 🎉", "success");
         window.renderChampionshipVaultBody(tsKey);
         if (typeof views !== 'undefined' && views && views.leaderboards) {
             views.leaderboards('Alliance Championship');
@@ -18827,9 +18934,16 @@ window.renderChampionshipVaultBody = (activeKey = 'live') => {
         totalOurFlags += of;
         totalEnemyFlags += ef;
         if (os > 0 || es > 0 || of > 0 || ef > 0) {
-            if (os > es) winCount++;
-            else if (es > os) lossCount++;
-            else if (os === es) drawCount++;
+            if (os !== es) {
+                if (os > es) winCount++;
+                else lossCount++;
+            } else if (of > ef) {
+                winCount++;
+            } else if (ef > of) {
+                lossCount++;
+            } else {
+                drawCount++;
+            }
         }
     });
 
