@@ -2694,5 +2694,38 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   }
 }
 
+/* Native <dialog> styling for GateKeeper Send to Chat Modal */
+dialog.gk-send-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card-bg);
+  color: var(--text-main);
+  width: min(94vw, 540px);
+  max-width: calc(100vw - 24px);
+  max-height: 90vh;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+dialog.gk-send-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.gk-send-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.gk-send-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+
 
 

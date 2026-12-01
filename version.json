@@ -1,15 +1,16 @@
 {
-  "version": "3.3.172",
-  "releaseDate": "2026-11-27",
+  "version": "3.3.173",
+  "releaseDate": "2026-12-01",
   "forceReload": true,
-  "title": "What's New in v3.3.172",
+  "title": "What's New in v3.3.173",
   "notes": [
-    "Added Rounds 1–5 editor inside Championship Archive Vault modal.",
-    "Fixed flag-only win/loss record calculation in Archive Vault header."
+    "Added Send to Chat button for GateKeeper Alliance Chat summaries.",
+    "Fixed website schedule syncing to Google Sheets and Google Calendar."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.172",
+    "version": "3.3.173",
     "latestChanges": [
+      "v3.3.173: Added GateKeeper Send to Chat modal for Event Summaries and fixed Google Calendar schedule sync",
       "v3.3.158: Removed redundant bottom Step 2: Schedule button from Championship Signups tab",
       "v3.3.157: Updated Alliance Championship Auto-Fill to pull season dates directly from the website schedule database",
       "v3.3.156: Fixed Alliance Championship 3-step setup flow (Signups -> Schedule -> Matchups) and removed broken cooldown lockout",

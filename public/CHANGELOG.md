@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.3.173] - 2026-12-01
+- 📢 **Send to Chat**: Post summaries straight to Alliance Chat.
+- 📅 **Calendar Sync**: Fixed UTC drift and recurring events.
+
 ## [3.3.172] - 2026-11-27
 - ✏️ **Vault Round Editor**: Edit Rounds 1–5 inside Championship Archive Vault.
 - 🏆 **Vault Record Fix**: Calculate flag-only win/loss totals accurately.

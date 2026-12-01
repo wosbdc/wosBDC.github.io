@@ -1,0 +1,286 @@
+// tools/test_gatekeeper_chat_queue_headless.cjs
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const PORT = 8139;
+const ROOT_DIR = path.resolve(__dirname, '..');
+const DIST_DIR = path.join(ROOT_DIR, 'dist');
+
+let puppeteer = null;
+for (const p of [
+  'puppeteer-core',
+  'puppeteer',
+  path.resolve(__dirname, '../../../pup/node_modules/puppeteer-core'),
+  'C:\\Users\\Brian\\Documents\\antigravity\\pup\\node_modules\\puppeteer-core'
+]) {
+  try {
+    puppeteer = require(p);
+    if (puppeteer) break;
+  } catch (e) {}
+}
+
+const chromePath = [
+  process.env.CHROME_BIN,
+  process.env.PUPPETEER_EXECUTABLE_PATH,
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+].filter(Boolean).find(p => fs.existsSync(p));
+
+function runStaticVerification() {
+  console.log('🧪 Static & Config Verification: GateKeeper Event Summary Chat Queue & Calendar Sync...');
+  const mainJs = fs.readFileSync(path.join(ROOT_DIR, 'main.js'), 'utf8');
+  const rulesJson = fs.readFileSync(path.join(ROOT_DIR, 'database.rules.json'), 'utf8');
+
+  const lines = mainJs.split('\n');
+  let inImport = false;
+  const parsedCode = lines.map(line => {
+    const trimmed = line.trim();
+    if (/^import\s+['"].*?['"]\s*;?$/.test(trimmed)) return '// ' + line;
+    if (/^import\s+[\s\S]*?\s+from\s+['"].*?['"]\s*;?$/.test(trimmed)) return '// ' + line;
+    if (/^import\b/.test(trimmed)) { inImport = true; return '// ' + line; }
+    if (inImport) { if (/from\s+['"].*?['"]\s*;?$/.test(trimmed)) inImport = false; return '// ' + line; }
+    if (/^export\s+(default|const|let|var|function|class)\b/.test(trimmed)) {
+      return line.replace(/^export\s+default\s+/, 'const __default_export__ = ').replace(/^export\s+/, '');
+    }
+    return line;
+  }).join('\n');
+
+  new vm.Script(parsedCode, { filename: 'main.js' });
+  console.log('  ✅ main.js parsed with zero syntax errors');
+
+  const rulesObj = JSON.parse(rulesJson);
+  assert(rulesObj.rules.gatekeeper_chat_queue, 'database.rules.json must define gatekeeper_chat_queue');
+  assert(rulesObj.rules.gatekeeper_chat_queue['.write'].includes('318843189'), 'gatekeeper_chat_queue write rule must restrict to R4/R5 admins');
+  assert(mainJs.includes('window.openSendToGateKeeperModal ='), 'main.js must define consolidated window.openSendToGateKeeperModal');
+  assert(mainJs.includes('window.buildChampionshipEventSummaryText ='), 'main.js must define window.buildChampionshipEventSummaryText');
+  assert(mainJs.includes('window.sendChampionshipSummaryToChat ='), 'main.js must define window.sendChampionshipSummaryToChat');
+  assert(mainJs.includes('id="btnCopyChampEventSummary"'), 'Championship banner must keep clipboard 📋 Event Summary button');
+  assert(mainJs.includes('id="btnSendChampSummaryChat"'), 'Championship banner must add 📢 Send to Chat button');
+  assert(mainJs.includes('id="copyMissedListBtn"'), 'Showdown modal must keep clipboard 📋 Event Summary button');
+  assert(mainJs.includes('id="sendShowdownSummaryChatBtn"'), 'Showdown modal must add 📢 Send to Chat button');
+  assert(mainJs.includes('repeatDays: String(queueOp.repeatDays || 0)'), 'Schedule sync must forward repeatDays to Apps Script');
+  assert(mainJs.includes('syncScheduleToCalendar'), 'Schedule save must trigger syncScheduleToCalendar');
+  console.log('  ✅ All static bindings & security rules verified!');
+}
+
+async function runHeadlessVerification() {
+  if (!puppeteer || !chromePath) {
+    console.warn('⚠️ Puppeteer or Chrome not found. Skipping headless browser verification.');
+    return;
+  }
+  console.log(`🚀 Launching Real Headless Chrome on http://localhost:${PORT}...`);
+
+  const server = http.createServer((req, res) => {
+    let reqPath = req.url.split('?')[0];
+    if (reqPath === '/' || reqPath === '') reqPath = '/index.html';
+    const filePath = path.join(DIST_DIR, reqPath);
+    if (!fs.existsSync(filePath)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not Found');
+      return;
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    const mimeTypes = {
+      '.html': 'text/html',
+      '.js': 'application/javascript',
+      '.css': 'text/css',
+      '.json': 'application/json',
+      '.png': 'image/png',
+      '.svg': 'image/svg+xml'
+    };
+    res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' });
+    fs.createReadStream(filePath).pipe(res);
+  });
+
+  await new Promise(resolve => server.listen(PORT, resolve));
+
+  const browser = await puppeteer.launch({
+    executablePath: chromePath,
+    headless: 'new',
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu']
+  });
+
+  const page = await browser.newPage();
+  const consoleErrors = [];
+  const pageErrors = [];
+  const httpErrors = [];
+
+  page.on('console', msg => {
+    if (msg.type() === 'error') {
+      const txt = msg.text();
+      if (!txt.includes('favicon') && !txt.includes('Failed to load resource')) {
+        consoleErrors.push(txt);
+      }
+    }
+  });
+  page.on('pageerror', err => pageErrors.push(err.message));
+  page.on('response', res => {
+    if (res.url().startsWith(`http://localhost:${PORT}`) && res.status() >= 400) {
+      httpErrors.push(`${res.status()} ${res.url()}`);
+    }
+  });
+
+  try {
+    await page.setViewport({ width: 1280, height: 900 });
+    await page.goto(`http://localhost:${PORT}/index.html`, { waitUntil: 'domcontentloaded', timeout: 15000 });
+    await page.waitForFunction(() => typeof window.openSendToGateKeeperModal === 'function', { timeout: 10000 });
+
+    await page.evaluate(() => {
+      window.currentUser = { uid: 'adm1', email: 'briandivacox@gmail.com', displayName: 'BrianDCox', gameId: '318843189', isAdmin: true };
+      window.getAdminLevel = () => 'R5';
+      window.isAdminUser = () => true;
+      window.idToNameMap = { '318843189': 'BrianDCox' };
+      window.isPlayerActiveMember = () => true;
+      window.isSleepingMember = () => false;
+      window.isBotAccount = () => false;
+      window.cleanChiefName = n => n;
+      window.flushAutoSaveSdEntry = () => {};
+
+      window._queuedPayloads = [];
+      window._queueListeners = {};
+      window._unsubCounts = {};
+      window.saveFirebaseNodeWithFallback = async (nodePath, payload) => {
+        window._queuedPayloads.push({ nodePath, payload });
+        return true;
+      };
+      window.subscribeGateKeeperChatQueueItem = (queueId, cb) => {
+        window._queueListeners[queueId] = cb;
+        window._unsubCounts[queueId] = 0;
+        return () => { window._unsubCounts[queueId] = (window._unsubCounts[queueId] || 0) + 1; };
+      };
+
+      window.fetchChampionshipMatchups = async () => ({
+        seasonName: 'Upcoming Season',
+        ourState: '2089',
+        seasonState: 'configured',
+        rounds: {
+          r1: { roundNum: 1, date: '12/1', enemyAlliance: { tag: 'FOE', name: 'Foe', state: '2090', flags: 0 }, ourScore: 0, ourFlags: 0 }
+        }
+      });
+      window.fetchRoster = async () => ({
+        p1: { gameId: '1001', name: 'Sentinel Frost', membershipStatus: 'active' },
+        p2: { gameId: '1002', name: 'Favas', membershipStatus: 'active' },
+        p3: { gameId: '1003', name: 'Sugardaddy', membershipStatus: 'active' }
+      });
+      window.fetchChampionshipData = async () => ({
+        '1001': { gameId: '1001', name: 'Sentinel Frost', signedUp: true }
+      });
+    });
+
+    // 1. Alliance Championship side-by-side buttons & native <dialog> E2E flow
+    await page.evaluate(async () => { await views.championshipAdmin(); });
+    await page.waitForSelector('#btnCopyChampEventSummary', { timeout: 5000 });
+    await page.waitForSelector('#btnSendChampSummaryChat', { timeout: 5000 });
+
+    const copyBtnText = await page.$eval('#btnCopyChampEventSummary', el => el.textContent.trim());
+    const sendBtnText = await page.$eval('#btnSendChampSummaryChat', el => el.textContent.trim());
+    assert(copyBtnText.includes('Event Summary'), `Expected Event Summary copy button, got "${copyBtnText}"`);
+    assert(sendBtnText.includes('Send to Chat'), `Expected Send to Chat button, got "${sendBtnText}"`);
+
+    await page.click('#btnSendChampSummaryChat');
+    await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
+
+    const dlgChecks = await page.evaluate(() => {
+      const dlg = document.getElementById('gkSendChatDialog');
+      const h1 = document.getElementById('gkSendDialogTitle');
+      const txt = document.getElementById('gkSendChatText')?.value || '';
+      const tagAll = document.getElementById('gkSendTagAll')?.checked;
+      return {
+        tagName: dlg?.tagName,
+        open: dlg?.open,
+        hasRole: dlg?.hasAttribute('role'),
+        hasAriaModal: dlg?.hasAttribute('aria-modal'),
+        headingTag: h1?.tagName,
+        txt,
+        tagAll
+      };
+    });
+    assert.strictEqual(dlgChecks.tagName, 'DIALOG');
+    assert.strictEqual(dlgChecks.open, true);
+    assert.strictEqual(dlgChecks.hasRole, false, 'Native modal <dialog> must NOT have redundant role="dialog"');
+    assert.strictEqual(dlgChecks.hasAriaModal, false, 'Native modal <dialog> must NOT have redundant aria-modal');
+    assert.strictEqual(dlgChecks.headingTag, 'H1');
+    assert(dlgChecks.txt.includes('Event Summary') && dlgChecks.txt.includes('Favas'), 'Dialog textarea must contain Event Summary missing list');
+    assert.strictEqual(dlgChecks.tagAll, true, '@All toggle must default to checked');
+
+    // Submit & verify Firebase queue write + live status transition DOM mutations
+    await page.click('#gkSendChatSubmitBtn');
+    await page.waitForFunction(() => (document.getElementById('gkSendChatStatus')?.textContent || '').includes('Queued'), { timeout: 3000 });
+
+    const lastPayload = await page.evaluate(() => window._queuedPayloads[window._queuedPayloads.length - 1]);
+    assert(lastPayload.nodePath.startsWith('gatekeeper_chat_queue/gk_msg_'), 'Must write to gatekeeper_chat_queue/{id}');
+    assert.strictEqual(lastPayload.payload.status, 'pending');
+    assert.strictEqual(lastPayload.payload.tagAll, true);
+    assert.strictEqual(lastPayload.payload.eventName, 'Alliance Championship');
+
+    const qId = lastPayload.payload.id;
+    await page.evaluate((id) => window._queueListeners[id]({ status: 'sending', chunks: 1 }), qId);
+    const sendingMsg = await page.$eval('#gkSendChatStatus', el => el.textContent);
+    assert(sendingMsg.includes('posting to Alliance Chat'), `Expected sending state text, got "${sendingMsg}"`);
+
+    await page.evaluate((id) => window._queueListeners[id]({ status: 'sent', chunks: 2 }), qId);
+    const sentMsg = await page.$eval('#gkSendChatStatus', el => el.textContent);
+    assert(sentMsg.includes('Posted to Alliance Chat! (2 messages)'), `Expected sent state text, got "${sentMsg}"`);
+
+    // Responsive horizontal overflow audit with dialog open (mobile 375, tablet 768, desktop 1280)
+    for (const vp of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }]) {
+      await page.setViewport(vp);
+      const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert(ov <= 1, `Horizontal overflow detected at ${vp.width}px: ${ov}px`);
+    }
+    await page.setViewport({ width: 1280, height: 900 });
+
+    // Close dialog cleanly & verify listener cleanup
+    await page.click('#gkSendChatCancelBtn');
+    await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+    const unsubCount = await page.evaluate((id) => window._unsubCounts[id] || 0, qId);
+    assert(unsubCount >= 1, 'Closing dialog must unsubscribe queue listener');
+    console.log('  ✅ Championship side-by-side buttons, <dialog> modal, queue lifecycle, and responsive audit passed!');
+
+    // 2. Alliance Showdown Missed Days Report side-by-side buttons
+    await page.evaluate(async () => {
+      window.fetchShowdownData = async () => ({});
+      await window.showMissedDaysReportModal();
+    });
+    await page.waitForSelector('#copyMissedListBtn', { timeout: 5000 });
+    await page.waitForSelector('#sendShowdownSummaryChatBtn', { timeout: 5000 });
+
+    await page.click('#sendShowdownSummaryChatBtn');
+    await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
+    await page.click('#gkSendChatSubmitBtn');
+    await page.waitForFunction(() => window._queuedPayloads.length >= 2, { timeout: 3000 });
+    const sdPayload = await page.evaluate(() => window._queuedPayloads[window._queuedPayloads.length - 1]);
+    assert.strictEqual(sdPayload.payload.eventName, 'Alliance Showdown');
+    await page.click('#gkSendDialogCloseX');
+    await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+    console.log('  ✅ Showdown Missed Days Report side-by-side Send to Chat flow passed!');
+
+    assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
+    assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);
+    assert.strictEqual(httpErrors.length, 0, `Local HTTP errors detected: ${httpErrors.join(' | ')}`);
+    console.log('  ✅ Zero console, page, or HTTP errors!');
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+(async () => {
+  try {
+    runStaticVerification();
+    await runHeadlessVerification();
+    console.log('\n🎉 ALL GATEKEEPER CHAT QUEUE HEADLESS TESTS PASSED!');
+    process.exit(0);
+  } catch (err) {
+    console.error('❌ Test failed:', err);
+    process.exit(1);
+  }
+})();

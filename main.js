@@ -21368,9 +21368,14 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                     </div>
 
                     <div style="padding:14px 20px; border-top:1px solid var(--border); background:rgba(0,0,0,0.2); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <button id="copyMissedListBtn" style="background:var(--accent); color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(14,165,233,0.3); transition:background 0.2s;" title="Copy overall Showdown event summary to clipboard">
-                            📋 Event Summary
-                        </button>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <button id="copyMissedListBtn" style="background:var(--accent); color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(14,165,233,0.3); transition:background 0.2s;" title="Copy overall Showdown event summary to clipboard">
+                                📋 Event Summary
+                            </button>
+                            <button id="sendShowdownSummaryChatBtn" type="button" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3); transition:opacity 0.2s;" title="Queue Showdown event summary for GateKeeper Pro to post in WOS Alliance Chat">
+                                📢 Send to Chat
+                            </button>
+                        </div>
                         <button id="closeMissedReportBtn" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--border); padding:10px 18px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer;">
                             Close
                         </button>
@@ -21443,6 +21448,18 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                         }, 2000);
                     }
                 });
+            });
+
+            modal.querySelector('#sendShowdownSummaryChatBtn')?.addEventListener('click', () => {
+                const txt = generateCopyText(currentFilter);
+                if (typeof window.openSendToGateKeeperModal === 'function') {
+                    window.openSendToGateKeeperModal({
+                        title: 'Send Showdown Summary to Chat',
+                        eventName: 'Alliance Showdown',
+                        text: txt,
+                        defaultTagAll: true
+                    });
+                }
             });
 
             // Wire individual day copy buttons
@@ -39154,9 +39171,14 @@ const views = {
                         <h3 style="margin:0; color:#ef4444; font-size:16px; display:flex; align-items:center; gap:8px;">
                           ⚠️ Members Pending / Missing Signup <span id="missingCountTitle">(${missingNames.length})</span>
                         </h3>
-                        <button onclick="window.copyMissingChampionshipList()" style="background:#ef4444; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px; box-shadow:0 2px 8px rgba(239,68,68,0.3);">
-                          📋 Event Summary
-                        </button>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                          <button id="btnCopyChampEventSummary" onclick="window.copyMissingChampionshipList()" style="background:#ef4444; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px; box-shadow:0 2px 8px rgba(239,68,68,0.3);">
+                            📋 Event Summary
+                          </button>
+                          <button id="btnSendChampSummaryChat" type="button" onclick="window.sendChampionshipSummaryToChat()" style="background:linear-gradient(135deg, #10b981, #059669); color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px; box-shadow:0 2px 8px rgba(16,185,129,0.3);">
+                            📢 Send to Chat
+                          </button>
+                        </div>
                       </div>
                     </div>
 
@@ -39634,7 +39656,7 @@ const views = {
             window.champMissingNames = missingList;
         };
 
-        window.copyMissingChampionshipList = () => {
+        window.buildChampionshipEventSummaryText = () => {
             const list = window.champMissingNames || [];
             const total = document.getElementById('champStatTotal')?.textContent || '50';
             const yesCount = document.getElementById('champStatYes')?.textContent || '0';
@@ -39644,6 +39666,11 @@ const views = {
             text += `✅ Signed Up: ${yesCount} / ${total}\n`;
             text += `⏳ Pending / Missing (${list.length}):\n`;
             text += list.length > 0 ? list.join(', ') : 'None! 100% Signed Up!';
+            return text;
+        };
+
+        window.copyMissingChampionshipList = () => {
+            const text = window.buildChampionshipEventSummaryText();
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(text);
@@ -39651,6 +39678,16 @@ const views = {
             } else {
                 prompt("Copy Event Summary:", text);
             }
+        };
+
+        window.sendChampionshipSummaryToChat = () => {
+            const text = window.buildChampionshipEventSummaryText();
+            window.openSendToGateKeeperModal({
+                title: 'Send Championship Summary to Chat',
+                eventName: 'Alliance Championship',
+                text,
+                defaultTagAll: true
+            });
         };
 
         window.onChampToggle = async (gameId, btnElement) => {
@@ -48431,6 +48468,267 @@ window.saveScheduleToFirebase = async (scheduleObj) => {
 };
 
 // ============================================================================
+// 📢 GATEKEEPER PRO IN-GAME ALLIANCE CHAT QUEUE MODAL (CONSOLIDATED)
+// ============================================================================
+
+window.estimateGateKeeperChunks = (rawText) => {
+  const sanitized = String(rawText || '')
+    .replace(/[\u{1F6E1}\uFE0F🏆⏳💬📢🤝]/gu, '')
+    .replace(/✅/g, '(OK)')
+    .replace(/@/g, '')
+    .replace(/[^\x20-\x7E\n]/g, '')
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean)
+    .join('\n');
+  if (!sanitized) return { cleanText: '', chunks: 0 };
+  const limit = 210;
+  if (sanitized.length <= limit) return { cleanText: sanitized, chunks: 1 };
+  let count = 0;
+  let current = '';
+  for (const line of sanitized.split('\n')) {
+    let rem = line;
+    const segs = [];
+    while (rem.length > limit) {
+      let cut = rem.lastIndexOf(', ', limit);
+      if (cut > 0) { segs.push(rem.slice(0, cut).trim()); rem = rem.slice(cut + 2).trim(); }
+      else {
+        cut = rem.lastIndexOf(' ', limit);
+        if (cut > 0) { segs.push(rem.slice(0, cut).trim()); rem = rem.slice(cut + 1).trim(); }
+        else { segs.push(rem.slice(0, limit).trim()); rem = rem.slice(limit).trim(); }
+      }
+    }
+    if (rem) segs.push(rem);
+    for (const seg of segs) {
+      const cand = current ? `${current}\n${seg}` : seg;
+      if (cand.length <= limit) current = cand;
+      else { if (current) count++; current = seg; }
+    }
+  }
+  if (current) count++;
+  return { cleanText: sanitized, chunks: count };
+};
+
+window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', eventName = 'Event Summary', text = '', defaultTagAll = true } = {}) => {
+  const activeUser = currentUser || window.currentUser;
+  const isMgr = (typeof window.isAdminUser === 'function' && window.isAdminUser()) ||
+                (typeof window.getAdminLevel === 'function' && ['R5', 'R4'].includes(window.getAdminLevel(activeUser))) ||
+                Boolean(activeUser && activeUser.isAdmin);
+  if (!isMgr) {
+    if (window.showToast) window.showToast("Only R4/R5 officers can dispatch GateKeeper Alliance Chat posts.", "error");
+    return null;
+  }
+
+  document.getElementById('gkSendChatDialog')?.remove();
+
+  const dialog = document.createElement('dialog');
+  dialog.id = 'gkSendChatDialog';
+  dialog.className = 'gk-send-dialog';
+  dialog.setAttribute('closedby', 'any');
+  dialog.setAttribute('aria-labelledby', 'gkSendDialogTitle');
+
+  dialog.innerHTML = `
+    <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; background:linear-gradient(135deg, rgba(16,185,129,0.12), transparent);">
+      <div style="min-width:0;">
+        <h1 id="gkSendDialogTitle" style="margin:0; font-size:17px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+          <span>📢</span><span>${window.escapeHTML(title)}</span>
+        </h1>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+          Dispatches into in-game Alliance Chat via GateKeeper Pro (Laptop R15)
+        </div>
+      </div>
+      <button id="gkSendDialogCloseX" type="button" aria-label="Close dialog" style="background:none; border:none; color:var(--text-muted); font-size:24px; line-height:1; cursor:pointer; padding:2px 6px;">&times;</button>
+    </div>
+
+    <div style="padding:18px 20px; overflow-y:auto; display:flex; flex-direction:column; gap:14px;">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+          <label for="gkSendChatText" style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.4px;">
+            Message Preview (Editable)
+          </label>
+          <span id="gkSendChatMeta" style="font-size:11px; color:var(--text-muted); font-family:monospace;"></span>
+        </div>
+        <textarea id="gkSendChatText" rows="6" style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-family:inherit; font-size:13px; line-height:1.45; resize:vertical;"></textarea>
+      </div>
+
+      <label style="display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(16,185,129,0.3); background:rgba(16,185,129,0.08); cursor:pointer; user-select:none;">
+        <input id="gkSendTagAll" type="checkbox" ${defaultTagAll ? 'checked' : ''} style="width:16px; height:16px; accent-color:#10b981; cursor:pointer;">
+        <div>
+          <div style="font-size:13px; font-weight:700; color:var(--text-main);">Ping <span style="color:#34d399;">@All</span> in Alliance Chat</div>
+          <div style="font-size:11px; color:var(--text-muted);">Attaches an in-game @All mention to the first message chunk only</div>
+        </div>
+      </label>
+
+      <div id="gkSendChatStatus" role="status" aria-live="polite" style="padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:rgba(255,255,255,0.03); font-size:12.5px; color:var(--text-muted); font-weight:600;">
+        Ready to queue for GateKeeper Pro (Laptop R15)
+      </div>
+    </div>
+
+    <div style="padding:14px 20px; border-top:1px solid var(--border); background:rgba(0,0,0,0.2); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+      <button id="gkSendChatCancelBtn" type="button" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--border); padding:9px 16px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer;">
+        Cancel
+      </button>
+      <button id="gkSendChatSubmitBtn" type="button" autofocus style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:10px 20px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
+        📢 Send to WOS Chat
+      </button>
+    </div>
+  `;
+
+  document.body.appendChild(dialog);
+
+  const textarea = dialog.querySelector('#gkSendChatText');
+  const metaEl = dialog.querySelector('#gkSendChatMeta');
+  const tagAllEl = dialog.querySelector('#gkSendTagAll');
+  const statusEl = dialog.querySelector('#gkSendChatStatus');
+  const submitBtn = dialog.querySelector('#gkSendChatSubmitBtn');
+  const cancelBtn = dialog.querySelector('#gkSendChatCancelBtn');
+  const closeXBtn = dialog.querySelector('#gkSendDialogCloseX');
+
+  if (textarea) textarea.value = String(text || '');
+
+  const refreshMeta = () => {
+    const est = window.estimateGateKeeperChunks(textarea?.value || '');
+    if (metaEl) {
+      metaEl.textContent = `${est.cleanText.length} chars • ${est.chunks} WOS msg${est.chunks === 1 ? '' : 's'}`;
+    }
+  };
+  refreshMeta();
+  textarea?.addEventListener('input', refreshMeta);
+
+  let activeUnsub = null;
+  const cleanupQueueListener = () => {
+    if (typeof activeUnsub === 'function') {
+      try { activeUnsub(); } catch (e) {}
+      activeUnsub = null;
+    }
+  };
+
+  const closeDialog = (reason = '') => {
+    cleanupQueueListener();
+    if (dialog.open) dialog.close(reason);
+  };
+
+  dialog.addEventListener('close', () => {
+    cleanupQueueListener();
+    dialog.returnValue = '';
+    dialog.remove();
+  });
+
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const isOutside = (ev) => {
+      const r = dialog.getBoundingClientRect();
+      return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (ev) => { pressedOutside = isOutside(ev); });
+    dialog.addEventListener('pointerup', (ev) => { if (pressedOutside && isOutside(ev)) closeDialog('backdrop'); });
+  }
+
+  closeXBtn?.addEventListener('click', () => closeDialog('cancel'));
+  cancelBtn?.addEventListener('click', () => closeDialog('cancel'));
+
+  const setStatusBanner = (msg, tone = 'neutral') => {
+    if (!statusEl) return;
+    const styles = {
+      neutral: { bg: 'rgba(255,255,255,0.03)', bd: 'var(--border)', fg: 'var(--text-muted)' },
+      pending: { bg: 'rgba(245,158,11,0.12)', bd: 'rgba(245,158,11,0.45)', fg: '#fbbf24' },
+      sending: { bg: 'rgba(14,165,233,0.12)', bd: 'rgba(14,165,233,0.45)', fg: '#38bdf8' },
+      sent:    { bg: 'rgba(16,185,129,0.14)', bd: 'rgba(16,185,129,0.5)', fg: '#34d399' },
+      failed:  { bg: 'rgba(239,68,68,0.14)', bd: 'rgba(239,68,68,0.5)', fg: '#f87171' }
+    };
+    const s = styles[tone] || styles.neutral;
+    statusEl.style.background = s.bg;
+    statusEl.style.borderColor = s.bd;
+    statusEl.style.color = s.fg;
+    statusEl.textContent = msg;
+  };
+
+  submitBtn?.addEventListener('click', async () => {
+    const msgText = String(textarea?.value || '').trim();
+    if (!msgText) {
+      setStatusBanner('❌ Please enter a message before sending.', 'failed');
+      return;
+    }
+    const est = window.estimateGateKeeperChunks(msgText);
+    if (!est.cleanText) {
+      setStatusBanner('❌ Message has no sendable ASCII text for WOS chat.', 'failed');
+      return;
+    }
+
+    const queueId = `gk_msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const reqBy = (activeUser && activeUser.gameId && window.idToNameMap?.[activeUser.gameId]) ||
+                  activeUser?.displayName || activeUser?.name || activeUser?.email || 'Admin';
+    const payload = {
+      id: queueId,
+      eventName: String(eventName || 'Event Summary'),
+      text: msgText,
+      tagAll: Boolean(tagAllEl?.checked),
+      status: 'pending',
+      createdAt: Date.now(),
+      requestedBy: String(reqBy),
+      source: 'website_event_summary'
+    };
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⏳ Queueing...';
+    }
+    setStatusBanner('⏳ Queued! Waiting for GateKeeper Pro (Laptop R15)...', 'pending');
+
+    function applyQueueUpdate(val) {
+      if (!val || typeof val !== 'object') return;
+      const st = String(val.status || '').toLowerCase();
+      if (st === 'pending') {
+        setStatusBanner('⏳ Queued! Waiting for GateKeeper Pro (Laptop R15)...', 'pending');
+      } else if (st === 'sending') {
+        setStatusBanner('⚡ GateKeeper Pro is posting to Alliance Chat...', 'sending');
+      } else if (st === 'sent') {
+        const ch = val.chunks || 1;
+        setStatusBanner(`✅ Posted to Alliance Chat! (${ch} message${ch === 1 ? '' : 's'})`, 'sent');
+        if (submitBtn) submitBtn.textContent = '✅ Sent to Chat!';
+        cleanupQueueListener();
+      } else if (st === 'failed' || st === 'expired') {
+        setStatusBanner(`❌ GateKeeper ${st}: ${val.error || 'Dispatch error'}`, 'failed');
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = '📢 Retry Send';
+        }
+        cleanupQueueListener();
+      }
+    }
+
+    try {
+      const ok = typeof window.saveFirebaseNodeWithFallback === 'function'
+        ? await window.saveFirebaseNodeWithFallback(`gatekeeper_chat_queue/${queueId}`, payload, 'PUT')
+        : (await set(ref(db, `gatekeeper_chat_queue/${queueId}`), payload), true);
+      if (!ok) throw new Error('Failed to write gatekeeper_chat_queue entry');
+
+      if (submitBtn) submitBtn.textContent = '✅ Queued';
+
+      cleanupQueueListener();
+      if (typeof window.subscribeGateKeeperChatQueueItem === 'function') {
+        activeUnsub = window.subscribeGateKeeperChatQueueItem(queueId, applyQueueUpdate);
+      } else {
+        const qItemRef = ref(db, `gatekeeper_chat_queue/${queueId}`);
+        activeUnsub = onValue(qItemRef, (snap) => {
+          if (snap && snap.exists()) applyQueueUpdate(snap.val());
+        });
+      }
+      if (window.showToast) window.showToast('📢 Event Summary queued for GateKeeper Pro!', 'success');
+    } catch (err) {
+      setStatusBanner(`❌ Queue error: ${err.message || err}`, 'failed');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '📢 Send to WOS Chat';
+      }
+    }
+  });
+
+  dialog.showModal();
+  return dialog;
+};
+
+// ============================================================================
 // 🗓️ REWARDS & EVENTS SCHEDULER / EDITOR ENGINE (GOOGLE SHEETS 'data' TAB SYNC)
 // ============================================================================
 
@@ -49412,7 +49710,8 @@ window.syncRewardsCatalogChangeEverywhere = async (catalogItems, queueOp = null,
         startDate: String(queueOp.startDate || ''),
         endDate: String(queueOp.endDate || ''),
         startUtc: String(queueOp.startUtc || ''),
-        endUtc: String(queueOp.endUtc || '')
+        endUtc: String(queueOp.endUtc || ''),
+        repeatDays: String(queueOp.repeatDays || 0)
       });
       fetch(`${API_BASE_URL}?${params.toString()}`, { mode: 'no-cors' }).catch(() => null);
     }
@@ -50332,7 +50631,7 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
           };
           const res = await window.syncRewardsCatalogChangeEverywhere(
             catalogItems,
-            { action: 'save', row: selectedRewardRow, title, startDate, endDate, startUtc, endUtc, repeatDays },
+            { action: 'save', row: selectedRewardRow, section: catalogItems[idx].section || '', title, startDate, endDate, startUtc, endUtc, repeatDays },
             liveData
           );
           catalogItems = res.catalog;
@@ -50553,6 +50852,13 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
       window._cachedScheduleLive = scheduleObj;
       const ok = await window.saveScheduleToFirebase(scheduleObj);
       if (ok) {
+        window.saveFirebaseNodeWithFallback('rewards_editor_queue', {
+          action: 'syncAll',
+          timestamp: Date.now()
+        }, 'POST').catch(() => null);
+        if (typeof API_BASE_URL !== 'undefined' && API_BASE_URL) {
+          fetch(`${API_BASE_URL}?api=syncScheduleToCalendar`, { mode: 'no-cors' }).catch(() => null);
+        }
         closeModal();
         if (window.activeViewFunc) window.activeViewFunc();
         else if (views.schedule) views.schedule();
