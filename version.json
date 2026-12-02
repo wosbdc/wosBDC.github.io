@@ -1,13 +1,13 @@
 {
-  "version": "3.3.175",
-  "releaseDate": "2026-12-01",
+  "version": "3.3.176",
+  "releaseDate": "2026-12-02",
   "forceReload": true,
-  "title": "What's New in v3.3.175",
+  "title": "What's New in v3.3.176",
   "notes": [
-    "Added GateKeeper Send to Chat fallback buttons to Championship Matchups."
+    "Stopped redundant badge database reads on bot heartbeats."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.175",
+    "version": "3.3.176",
     "latestChanges": [
       "v3.3.175: Added GateKeeper Send to Chat fallback buttons on Championship Matchups rounds and full report",
       "v3.3.174: Synced Apps Script Web App URL to live @202 deployment",

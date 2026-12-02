@@ -7233,7 +7233,8 @@ onValue(ref(db, 'staffProfiles'), (snap) => {
 });
 
 // Realtime listener for broadcast alerts
-onValue(ref(db, 'broadcastAlerts'), () => {
+onValue(ref(db, 'broadcastAlerts'), (snap) => {
+  window._cachedBroadcastAlerts = snap.exists() ? (snap.val() || {}) : {};
   if (typeof window.updateNewMemberBadge === 'function') {
     window.updateNewMemberBadge();
   }
@@ -7589,6 +7590,7 @@ window.isAllianceBotOrActive = (bot, activeAccount = '', cooldownAccount = '') =
   return false;
 };
 
+let _lastBotBadgeOfflineState = null;
 onValue(ref(db, 'bot_status'), (snap) => {
   if (snap.exists()) {
     const val = snap.val();
@@ -7617,8 +7619,12 @@ onValue(ref(db, 'bot_status'), (snap) => {
     if (typeof window.updateBotOperationsRadarDom === 'function') {
       window.updateBotOperationsRadarDom();
     }
-    if (typeof window.updateNewMemberBadge === 'function') {
-      window.updateNewMemberBadge();
+    const nextOffline = Boolean(val.isOffline || val.serverOnline === false || val.status === 'OFFLINE');
+    if (_lastBotBadgeOfflineState !== nextOffline) {
+      _lastBotBadgeOfflineState = nextOffline;
+      if (typeof window.updateNewMemberBadge === 'function') {
+        window.updateNewMemberBadge();
+      }
     }
   }
 });
@@ -23899,9 +23905,13 @@ window.updateNewMemberBadge = async () => {
 
   let botOfflineCounted = false;
   try {
-    const bSnap = await get(ref(db, 'broadcastAlerts'));
-    if (bSnap.exists()) {
-      const bVal = bSnap.val() || {};
+    let bVal = window._cachedBroadcastAlerts;
+    if (bVal === undefined) {
+      const bSnap = await get(ref(db, 'broadcastAlerts'));
+      bVal = bSnap.exists() ? (bSnap.val() || {}) : {};
+      window._cachedBroadcastAlerts = bVal;
+    }
+    if (bVal && typeof bVal === 'object') {
       const now = Date.now();
       for (const [k, item] of Object.entries(bVal)) {
         if (!item) continue;
@@ -23961,9 +23971,15 @@ window.updateNewMemberBadge = async () => {
   // 4. Check active community feedback & bug reports needing attention
   let feedbackAttentionCount = 0;
   try {
-    const fSnap = await get(ref(db, 'community_feedback'));
-    if (fSnap.exists()) {
-      const fVal = fSnap.val() || {};
+    const nowFbMs = Date.now();
+    let fVal = window._cachedCommunityFeedback;
+    if (!fVal || (nowFbMs - (window._cachedCommunityFeedbackAt || 0)) >= 60000) {
+      const fSnap = await get(ref(db, 'community_feedback'));
+      fVal = fSnap.exists() ? (fSnap.val() || {}) : {};
+      window._cachedCommunityFeedback = fVal;
+      window._cachedCommunityFeedbackAt = nowFbMs;
+    }
+    if (fVal && typeof fVal === 'object') {
       for (const [k, f] of Object.entries(fVal)) {
         if (!f) continue;
         const ticketKey = f.id || k;

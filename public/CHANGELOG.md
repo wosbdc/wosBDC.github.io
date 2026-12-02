@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.3.176] - 2026-12-02
+- ⚡ **Bandwidth Fix**: Cached alert reads and stopped heartbeat badge re-fetches.
+
 ## [3.3.175] - 2026-12-01
 - 📢 **Matchups Chat**: Queue round or full reports to chat.
 - 🛡️ **Manager Controls**: Gate public chat dispatch to R4/R5 admins.
