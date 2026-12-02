@@ -1,15 +1,15 @@
 {
-  "version": "3.3.173",
+  "version": "3.3.174",
   "releaseDate": "2026-12-01",
   "forceReload": true,
-  "title": "What's New in v3.3.173",
+  "title": "What's New in v3.3.174",
   "notes": [
-    "Added Send to Chat button for GateKeeper Alliance Chat summaries.",
-    "Fixed website schedule syncing to Google Sheets and Google Calendar."
+    "Updated Google Apps Script Web App URL to live @202 deployment."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.173",
+    "version": "3.3.174",
     "latestChanges": [
+      "v3.3.174: Synced Apps Script Web App URL to live @202 deployment",
       "v3.3.173: Added GateKeeper Send to Chat modal for Event Summaries and fixed Google Calendar schedule sync",
       "v3.3.158: Removed redundant bottom Step 2: Schedule button from Championship Signups tab",
       "v3.3.157: Updated Alliance Championship Auto-Fill to pull season dates directly from the website schedule database",

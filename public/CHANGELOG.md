@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.3.174] - 2026-12-01
+- 🔗 **Apps Script Sync**: Pointed web API endpoint to live deployment.
+
 ## [3.3.173] - 2026-12-01
 - 📢 **Send to Chat**: Post summaries straight to Alliance Chat.
 - 📅 **Calendar Sync**: Fixed UTC drift and recurring events.
