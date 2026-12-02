@@ -2643,7 +2643,7 @@ window.submitBulkMembershipManager = async () => {
     }
 };
 
-const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbzEDRKqYLW05dris_vyxF-SZEH5917Saa5eRieag0n_gbJeWj3Qo_Zvgch94hBg1tE/exec';
+const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbxPPF7J8IwzFHBdbOvPGM_ZQ_7CfgFr0c3vulQU22jMPIC4t-5J9V1CRXll6Cjw7lw/exec';
 const VERCEL_API_BASE = 'https://wos-vercel-proxy.vercel.app/api';
 const VERIFY_PROXY_URL = `${VERCEL_API_BASE}/verify`; // Fallback / secondary proxy
 window.BDC_API_URL = window.BDC_API_URL || 'http://localhost:3188/api';
