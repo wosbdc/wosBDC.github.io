@@ -111,6 +111,14 @@ function runStaticVerification() {
   assert(code.includes('adminNavEl.scrollTo'), 'adminNavEl must scroll horizontally instead of scrollIntoView');
   console.log('  ✅ Scroll isolation & local adminNavEl horizontal scrolling verified.');
 
+  // 10. Firebase Bandwidth Guard & Listener Cleanup Verification (v3.3.177)
+  assert(code.includes('goOffline') && code.includes('goOnline'), 'main.js must import goOffline/goOnline for background tab bandwidth protection');
+  assert(code.includes('window.handleFirebaseVisibilityChange ='), 'main.js must expose handleFirebaseVisibilityChange guard');
+  assert(code.includes('window._bearTrapLogUnsubs'), 'main.js must track and unsubscribe bearTrapLog listeners');
+  const avatarListeners = code.match(/onValue\s*\(\s*ref\s*\(\s*db\s*,\s*['"]avatars['"]\s*\)/g) || [];
+  assert.strictEqual(avatarListeners.length, 1, `Expected 1 global avatars listener, found ${avatarListeners.length}`);
+  console.log('  ✅ Hidden-tab goOffline/goOnline guard and deduplicated listeners verified.');
+
   console.log('\n🎉 ALL STATIC & STRUCTURAL ASSERTIONS PASSED 100%!\n');
 }
 
@@ -1340,6 +1348,27 @@ server.listen(PORT, async () => {
       }
       console.log(`  ✅ ${vp.name}: Zero horizontal overflow verified.`);
     }
+
+    // Phase 7: Hidden-Tab Firebase Bandwidth Guard Runtime Check (v3.3.177)
+    console.log('\n--- PHASE 7: HIDDEN-TAB FIREBASE BANDWIDTH GUARD TEST ---');
+    const visGuardRes = await page.evaluate(async () => {
+      const prevDelay = window._fbVisibilityPauseDelayMs;
+      window._fbVisibilityPauseDelayMs = 150;
+      window.handleFirebaseVisibilityChange('hidden');
+      const immediate = window.getFirebaseBandwidthGuardState();
+      await new Promise(r => setTimeout(r, 250));
+      const afterHidden = window.getFirebaseBandwidthGuardState();
+      window.handleFirebaseVisibilityChange('visible');
+      const afterVisible = window.getFirebaseBandwidthGuardState();
+      window._fbVisibilityPauseDelayMs = prevDelay;
+      return { immediate, afterHidden, afterVisible };
+    });
+    assert.strictEqual(visGuardRes.immediate.paused, false, 'Must wait before pausing on hidden tab');
+    assert.strictEqual(visGuardRes.afterHidden.paused, true, 'Must goOffline after visibility pause delay');
+    assert(visGuardRes.afterHidden.offlineCount >= 1, 'Expected offlineCount >= 1');
+    assert.strictEqual(visGuardRes.afterVisible.paused, false, 'Must goOnline immediately when tab returns visible');
+    assert(visGuardRes.afterVisible.onlineCount >= 1, 'Expected onlineCount >= 1');
+    console.log('  ✅ Verified live hidden -> goOffline -> visible -> goOnline transition in Chrome.');
 
     // Zero Console Errors Check
     console.log('\n--- PHASE 4: CONSOLE ERROR AUDIT ---');

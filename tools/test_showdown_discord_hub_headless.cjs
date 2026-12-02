@@ -7,7 +7,7 @@ console.log("🧪 Starting Showdown Discord Post Hub & Reset Missed Report Test 
 
 // 1. AST & Syntax Check
 const mainPath = path.join(__dirname, '..', 'main.js');
-const mainCode = fs.readFileSync(mainPath, 'utf8');
+const mainCode = fs.readFileSync(mainPath, 'utf8').replace(/\r\n/g, '\n');
 
 try {
     execSync(`node --check "${mainPath}"`, { stdio: 'pipe' });

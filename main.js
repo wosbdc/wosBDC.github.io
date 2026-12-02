@@ -1,6 +1,6 @@
 import './style.css'
 import { initPresence, listenToAuth, loginUser, logoutUser, registerUser, uploadAvatar, deleteAvatar, db, auth, requestPushPermission, listenForForegroundMessages, linkAltAccount, unlinkAltAccount, loginWithGoogle, resetPassword } from './src/firebase.js'
-import { ref, onValue, get, set, remove, update, push } from 'firebase/database'
+import { ref, onValue, get, set, remove, update, push, goOffline, goOnline } from 'firebase/database'
 import pkg from './package.json'
 import changelogRaw from './CHANGELOG.md?raw'
 
@@ -7196,13 +7196,6 @@ window.showIOSPWAInstructions = () => {
 };
 
 
-// Listen to Avatars globally
-onValue(ref(db, 'avatars'), (snap) => {
-  if (snap.val()) {
-    avatarMap = snap.val();
-  }
-});
-
 // Admin System
 window.systemAdmins = {};
 onValue(ref(db, 'config/admins'), (snap) => {
@@ -7628,6 +7621,54 @@ onValue(ref(db, 'bot_status'), (snap) => {
     }
   }
 });
+
+// ── Hidden-Tab Firebase Bandwidth Guard (v3.3.177) ──
+// Pauses RTDB socket 30s after a tab is hidden so backgrounded tabs consume 0 bandwidth.
+window._fbVisibilityPauseDelayMs = 30000;
+window._fbVisibilityTimer = null;
+window._fbVisibilityState = {
+  paused: false,
+  offlineCount: 0,
+  onlineCount: 0,
+  lastState: typeof document !== 'undefined' ? document.visibilityState : 'visible'
+};
+window.handleFirebaseVisibilityChange = (forcedState) => {
+  const visState = forcedState || (typeof document !== 'undefined' ? document.visibilityState : 'visible');
+  window._fbVisibilityState.lastState = visState;
+  if (visState === 'hidden') {
+    if (window._fbVisibilityTimer || window._fbVisibilityState.paused) return;
+    const delay = Math.max(0, Number(window._fbVisibilityPauseDelayMs) || 30000);
+    window._fbVisibilityTimer = setTimeout(() => {
+      window._fbVisibilityTimer = null;
+      if (window._fbVisibilityState.lastState === 'hidden' && !window._fbVisibilityState.paused) {
+        window._fbVisibilityState.paused = true;
+        window._fbVisibilityState.offlineCount += 1;
+        try { goOffline(db); } catch (_) {}
+      }
+    }, delay);
+  } else {
+    if (window._fbVisibilityTimer) {
+      clearTimeout(window._fbVisibilityTimer);
+      window._fbVisibilityTimer = null;
+    }
+    if (window._fbVisibilityState.paused) {
+      window._fbVisibilityState.paused = false;
+      window._fbVisibilityState.onlineCount += 1;
+      try { goOnline(db); } catch (_) {}
+    }
+  }
+};
+window.getFirebaseBandwidthGuardState = () => ({
+  ...window._fbVisibilityState,
+  delayMs: window._fbVisibilityPauseDelayMs
+});
+if (typeof document !== 'undefined' && !window._fbVisibilityGuardWired) {
+  window._fbVisibilityGuardWired = true;
+  document.addEventListener('visibilitychange', () => window.handleFirebaseVisibilityChange());
+  if (document.visibilityState === 'hidden') {
+    window.handleFirebaseVisibilityChange('hidden');
+  }
+}
 
 // Dynamic Bot Roster fallback populated with all 17 alliance accounts (Inst 0 to 16)
 window.ALLIANCE_BOT_ROSTER = [
@@ -45586,13 +45627,24 @@ window.resetBearTrapEvent = async () => {
       }
       app.innerHTML = html;
       
-      // Initialize Firebase Listeners for any Bear Trap widgets rendered
+      // Initialize Firebase Listeners for any Bear Trap widgets rendered (with unmount cleanup)
+      window._bearTrapLogUnsubs = window._bearTrapLogUnsubs || [];
+      while (window._bearTrapLogUnsubs.length > 0) {
+        const oldUnsub = window._bearTrapLogUnsubs.pop();
+        try { if (typeof oldUnsub === 'function') oldUnsub(); } catch (_) {}
+      }
       document.querySelectorAll('.bear-trap-activity-widget').forEach(widget => {
         widget.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:12px; padding:10px;">Loading today's activity...</div>`;
         
         const logRef = ref(db, 'bearTrapLog');
-        onValue(logRef, (snapshot) => {
-          if (!document.contains(widget)) return; // Exit if user navigated away
+        let unsub = null;
+        unsub = onValue(logRef, (snapshot) => {
+          if (!document.contains(widget)) {
+            if (typeof unsub === 'function') {
+              try { unsub(); } catch (_) {}
+            }
+            return;
+          }
           
           let logs = snapshot.val();
           if (!logs || !Array.isArray(logs)) {
@@ -45640,6 +45692,9 @@ window.resetBearTrapEvent = async () => {
           logHtml += `</ul></div></div>`;
           widget.innerHTML = logHtml;
         });
+        if (typeof unsub === 'function') {
+          window._bearTrapLogUnsubs.push(unsub);
+        }
       });
       
     } catch(e) { renderError(e.message); }

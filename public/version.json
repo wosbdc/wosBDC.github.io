@@ -1,14 +1,16 @@
 {
-  "version": "3.3.176",
+  "version": "3.3.177",
   "releaseDate": "2026-12-02",
   "forceReload": true,
-  "title": "What's New in v3.3.176",
+  "title": "What's New in v3.3.177",
   "notes": [
-    "Stopped redundant badge database reads on bot heartbeats."
+    "Paused Firebase connections automatically after 30s on hidden tabs.",
+    "Removed duplicate avatar listener and cleaned up Bear Trap log subscriptions."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.176",
+    "version": "3.3.177",
     "latestChanges": [
+      "v3.3.177: Paused Firebase connections on hidden tabs and cleaned up duplicate listeners",
       "v3.3.175: Added GateKeeper Send to Chat fallback buttons on Championship Matchups rounds and full report",
       "v3.3.174: Synced Apps Script Web App URL to live @202 deployment",
       "v3.3.173: Added GateKeeper Send to Chat modal for Event Summaries and fixed Google Calendar schedule sync",

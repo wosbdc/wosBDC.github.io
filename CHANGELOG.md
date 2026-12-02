@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.3.177] - 2026-12-02
+- ⏸️ **Hidden-Tab Guard**: Pauses Firebase connections after 30s in background.
+- 🧹 **Listener Cleanup**: Removed duplicate avatar and leaked trap listeners.
+
 ## [3.3.176] - 2026-12-02
 - ⚡ **Bandwidth Fix**: Cached alert reads and stopped heartbeat badge re-fetches.
 

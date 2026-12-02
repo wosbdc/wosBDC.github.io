@@ -42,7 +42,7 @@ let chromePath = possibleChromePaths.find(p => fs.existsSync(p));
 function runStaticAndUnitVerification() {
   console.log('📦 Starting Static & Unit Verification for Schedule Today View...');
   const mainJsPath = path.resolve(__dirname, '..', 'main.js');
-  const code = fs.readFileSync(mainJsPath, 'utf8');
+  const code = fs.readFileSync(mainJsPath, 'utf8').replace(/\r\n/g, '\n');
 
   // 1. Static regex checks
   assert(code.includes('parseScheduleEventDate'), 'Must contain parseScheduleEventDate');
