@@ -68,6 +68,14 @@ function runStaticVerification() {
   assert(mainJs.includes('id="sendShowdownSummaryChatBtn"'), 'Showdown modal must add 📢 Send to Chat button');
   assert(mainJs.includes('repeatDays: String(queueOp.repeatDays || 0)'), 'Schedule sync must forward repeatDays to Apps Script');
   assert(mainJs.includes('syncScheduleToCalendar'), 'Schedule save must trigger syncScheduleToCalendar');
+  assert(mainJs.includes('window.buildChampRoundReportText ='), 'main.js must define window.buildChampRoundReportText');
+  assert(mainJs.includes('window.buildChampFullReportText ='), 'main.js must define window.buildChampFullReportText');
+  assert(mainJs.includes('window.sendChampRoundReportToChat ='), 'main.js must define window.sendChampRoundReportToChat');
+  assert(mainJs.includes('window.sendChampFullReportToChat ='), 'main.js must define window.sendChampFullReportToChat');
+  assert(mainJs.includes('id="adm_champ_r${i}_send_chat_btn"'), 'Admin Matchups round card must include Send to Chat button');
+  assert(mainJs.includes('id="adm_champ_send_full_chat_btn"'), 'Admin Matchups bottom bar must include Send Full Report button');
+  assert(mainJs.includes('id="pub_champ_r${rNum}_send_chat_btn"'), 'Public Matchups round card must include manager-gated Send to Chat button');
+  assert(mainJs.includes('id="pub_champ_send_full_chat_btn"'), 'Public Matchups banner must include manager-gated Send Full Report button');
   console.log('  ✅ All static bindings & security rules verified!');
 }
 
@@ -262,6 +270,49 @@ async function runHeadlessVerification() {
     await page.click('#gkSendDialogCloseX');
     await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
     console.log('  ✅ Showdown Missed Days Report side-by-side Send to Chat flow passed!');
+
+    // 3. Championship Matchups Round & Full Report fallback Send to Chat flow
+    await page.evaluate(async () => {
+      document.querySelectorAll('.modal-overlay, dialog').forEach(el => el.remove());
+      window.isChampScheduleDoneCorrectly = () => true;
+      window.getChampionshipScheduleStatus = async () => ({ isOnCooldown: false });
+      window.getChampRoundReportData = (roundNum) => ({
+        roundNum,
+        ourFlags: roundNum === 1 ? 12 : 0,
+        enemyFlags: roundNum === 1 ? 8 : 0,
+        enemyName: roundNum === 1 ? '[AaA]AntekAntekAsing' : `Opponent ${roundNum}`,
+        outcome: roundNum === 1 ? 'Victory' : 'Pending'
+      });
+      await views.championshipAdmin('matchups');
+    });
+    await page.waitForSelector('#adm_champ_r1_send_chat_btn', { timeout: 5000 });
+    await page.waitForSelector('#adm_champ_send_full_chat_btn', { timeout: 5000 });
+
+    await page.$eval('#adm_champ_r1_send_chat_btn', el => el.click());
+    await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
+    const roundDlgChecks = await page.evaluate(() => ({
+      txt: document.getElementById('gkSendChatText')?.value || '',
+      tagAll: document.getElementById('gkSendTagAll')?.checked
+    }));
+    assert(roundDlgChecks.txt.includes('Alliance Championship Report'), 'Round modal must contain Alliance Championship Report');
+    assert(roundDlgChecks.txt.includes('Round 1: Victory'), 'Round modal must contain Round 1 outcome');
+    assert(roundDlgChecks.txt.includes('BDC: 12 flags Vs AaA : 8 flags'), 'Round modal must format flags and tag');
+    assert.strictEqual(roundDlgChecks.tagAll, false, 'Championship round report @All toggle must default to unchecked');
+    await page.click('#gkSendDialogCloseX');
+    await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+
+    await page.$eval('#adm_champ_send_full_chat_btn', el => el.click());
+    await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
+    const fullDlgChecks = await page.evaluate(() => ({
+      txt: document.getElementById('gkSendChatText')?.value || '',
+      tagAll: document.getElementById('gkSendTagAll')?.checked
+    }));
+    assert(fullDlgChecks.txt.includes('Alliance Championship Report'), 'Full report modal must contain header');
+    assert(fullDlgChecks.txt.includes('Round 1: Victory') && fullDlgChecks.txt.includes('Round 5: Pending'), 'Full report modal must contain Rounds 1 through 5');
+    assert.strictEqual(fullDlgChecks.tagAll, false, 'Championship full report @All toggle must default to unchecked');
+    await page.click('#gkSendChatCancelBtn');
+    await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+    console.log('  ✅ Championship Matchups Round & Full Report fallback Send to Chat flow passed!');
 
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);

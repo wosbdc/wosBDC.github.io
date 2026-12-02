@@ -16688,10 +16688,24 @@ window.extractAllianceTagOnly = (name, fallbackNum = 1) => {
     return `Opponent ${fallbackNum}`;
 };
 
-window.copyChampRoundReport = (roundNum) => {
+window.buildChampRoundReportText = (roundNum) => {
     const d = window.getChampRoundReportData(roundNum);
     const oppTag = window.extractAllianceTagOnly(d.enemyName, d.roundNum);
-    const text = `Alliance Championship Report\n\n            Round ${d.roundNum}: ${d.outcome}\n   BDC: ${d.ourFlags} flags Vs ${oppTag} : ${d.enemyFlags} flags`;
+    return `Alliance Championship Report\n\n            Round ${d.roundNum}: ${d.outcome}\n   BDC: ${d.ourFlags} flags Vs ${oppTag} : ${d.enemyFlags} flags`;
+};
+
+window.buildChampFullReportText = () => {
+    let roundsReports = [];
+    for (let i = 1; i <= 5; i++) {
+        const d = window.getChampRoundReportData(i);
+        const oppTag = window.extractAllianceTagOnly(d.enemyName, d.roundNum);
+        roundsReports.push(`            Round ${d.roundNum}: ${d.outcome}\n   BDC: ${d.ourFlags} flags Vs ${oppTag} : ${d.enemyFlags} flags`);
+    }
+    return `Alliance Championship Report\n\n${roundsReports.join('\n\n')}`;
+};
+
+window.copyChampRoundReport = (roundNum) => {
+    const text = window.buildChampRoundReportText(roundNum);
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(() => {
@@ -16706,14 +16720,7 @@ window.copyChampRoundReport = (roundNum) => {
 };
 
 window.copyChampFullReport = () => {
-    let roundsReports = [];
-    for (let i = 1; i <= 5; i++) {
-        const d = window.getChampRoundReportData(i);
-        const oppTag = window.extractAllianceTagOnly(d.enemyName, d.roundNum);
-        roundsReports.push(`            Round ${d.roundNum}: ${d.outcome}\n   BDC: ${d.ourFlags} flags Vs ${oppTag} : ${d.enemyFlags} flags`);
-    }
-
-    const fullText = `Alliance Championship Report\n\n${roundsReports.join('\n\n')}`;
+    const fullText = window.buildChampFullReportText();
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(fullText).then(() => {
@@ -16725,6 +16732,26 @@ window.copyChampFullReport = () => {
     } else {
         prompt("Copy Full Tournament Report:", fullText);
     }
+};
+
+window.sendChampRoundReportToChat = (roundNum) => {
+    const text = window.buildChampRoundReportText(roundNum);
+    window.openSendToGateKeeperModal({
+        title: `Send Round ${roundNum} Report to Chat`,
+        eventName: `Alliance Championship Round ${roundNum}`,
+        text,
+        defaultTagAll: false
+    });
+};
+
+window.sendChampFullReportToChat = () => {
+    const text = window.buildChampFullReportText();
+    window.openSendToGateKeeperModal({
+        title: 'Send Full Championship Report to Chat',
+        eventName: 'Alliance Championship Full Report',
+        text,
+        defaultTagAll: false
+    });
 };
 
 window.computeChampionshipDiffs = (prev, current) => {
@@ -39459,6 +39486,7 @@ const views = {
                                 </button>
                                 <input type="text" id="adm_champ_r${i}_date" value="${escapeHTML(r.date || `Round ${i}`)}" oninput="window.triggerChampAutoSave()" placeholder="Date / Match Label" ${isLocked ? 'disabled' : ''} style="padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; width:130px; ${isLocked ? 'opacity:0.55; cursor:not-allowed;' : 'opacity:1; cursor:text;'}">
                                 <button type="button" onclick="window.copyChampRoundReport(${i})" style="background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:4px 10px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition:0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.25)'" onmouseout="this.style.background='rgba(6,182,212,0.15)'" title="Copy Round ${i} Report to clipboard">📋 Copy Report</button>
+                                <button type="button" id="adm_champ_r${i}_send_chat_btn" onclick="window.sendChampRoundReportToChat(${i})" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:4px 10px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 2px 6px rgba(16,185,129,0.25);" title="Queue Round ${i} Report for GateKeeper Pro to post in Alliance Chat">📢 Send to Chat</button>
                             </div>
                         </div>
 
@@ -39545,6 +39573,9 @@ const views = {
                         </button>
                         <button type="button" onclick="window.copyChampFullReport()" style="background:linear-gradient(135deg, rgba(6,182,212,0.2) 0%, rgba(6,182,212,0.08) 100%); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:10px 16px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; transition:0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.3)'" onmouseout="this.style.background='rgba(6,182,212,0.2)'" title="Generate and copy full 5-round report to clipboard">
                             📋 Copy Full Report
+                        </button>
+                        <button type="button" id="adm_champ_send_full_chat_btn" onclick="window.sendChampFullReportToChat()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:10px 16px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3);" title="Queue Full 5-Round Report for GateKeeper Pro to post in Alliance Chat">
+                            📢 Send Full Report
                         </button>
                         <span id="adm_champ_bottom_save_status" style="font-size:12px; color:#10b981; font-weight:bold; display:inline-flex; align-items:center; gap:5px;">☁️ All changes saved live</span>
                     </div>
@@ -46391,6 +46422,7 @@ window.resetBearTrapEvent = async () => {
                         <div class="champ-match-header-actions">
                             <span style="font-size:11.5px; color:var(--text-muted); font-weight:bold;">${escapeHTML(r.date || `Round ${rNum}`)}</span>
                             <button onclick="window.copyChampRoundReport(${rNum})" style="background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:3px 8px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition:0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.25)'" onmouseout="this.style.background='rgba(6,182,212,0.15)'" title="Copy Round ${rNum} Report to clipboard">📋 Copy Report</button>
+                            ${isManager ? `<button type="button" id="pub_champ_r${rNum}_send_chat_btn" onclick="window.sendChampRoundReportToChat(${rNum})" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:3px 8px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 2px 6px rgba(16,185,129,0.25);" title="Queue Round ${rNum} Report for GateKeeper Pro to post in Alliance Chat">📢 Send to Chat</button>` : ''}
                         </div>
                     </div>
                     <div class="champ-match-battle-row">
@@ -46442,6 +46474,7 @@ window.resetBearTrapEvent = async () => {
                 <div style="margin-top:16px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
                     <button onclick="if(views.leaderboards) views.leaderboards('Alliance Championship');" style="background:linear-gradient(135deg, #FFD700, #F59E0B); color:#000; font-weight:900; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 0 12px rgba(255,215,0,0.3);">👑 View All-Time Leaderboard ➔</button>
                     <button onclick="window.copyChampFullReport()" style="background:linear-gradient(135deg, rgba(6,182,212,0.2) 0%, rgba(6,182,212,0.08) 100%); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:6px 14px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.3)'" onmouseout="this.style.background='rgba(6,182,212,0.2)'">📋 Copy Full Report</button>
+                    ${isManager ? `<button type="button" id="pub_champ_send_full_chat_btn" onclick="window.sendChampFullReportToChat()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:6px 14px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(16,185,129,0.3);" title="Queue Full 5-Round Report for GateKeeper Pro to post in Alliance Chat">📢 Send Full Report</button>` : ''}
                     <button onclick="window.openChampionshipArchiveVaultModal('live')" style="background:linear-gradient(135deg, rgba(6,182,212,0.2) 0%, rgba(6,182,212,0.08) 100%); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:6px 14px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.3)'" onmouseout="this.style.background='rgba(6,182,212,0.2)'">📜 Championship Archive Vault</button>
                     ${adminActionBtn}
                 </div>

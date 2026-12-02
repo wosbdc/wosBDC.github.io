@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.3.175] - 2026-12-01
+- 📢 **Matchups Chat**: Queue round or full reports to chat.
+- 🛡️ **Manager Controls**: Gate public chat dispatch to R4/R5 admins.
+
 ## [3.3.174] - 2026-12-01
 - 🔗 **Apps Script Sync**: Pointed web API endpoint to live deployment.
 
