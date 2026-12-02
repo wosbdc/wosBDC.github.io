@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.3.178] - 2026-12-02
+- 🎺 **Compact Showdown**: Shortened Total Horns labels to Horns.
+
 ## [3.3.177] - 2026-12-02
 - ⏸️ **Hidden-Tab Guard**: Pauses Firebase connections after 30s in background.
 - 🧹 **Listener Cleanup**: Removed duplicate avatar and leaked trap listeners.

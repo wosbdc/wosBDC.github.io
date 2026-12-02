@@ -16351,7 +16351,7 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
                     <div style="color: var(--text-main); font-size: 22px; font-weight: bold;">${champDisplayNames}</div>
                   </div>
                   <div style="text-align: right;">
-                    <div style="color: var(--text-muted); font-size: 12px;">Total Horns Won</div>
+                    <div style="color: var(--text-muted); font-size: 12px;">Horns Won</div>
                     <div style="color: #FFD700; font-size: 26px; font-weight: bold;">${maxHorns}</div>
                   </div>
                 </div>
@@ -16372,7 +16372,7 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
         mainContent = `${allTimeMvpHtml}
             <div class="card-table-scroll" style="max-height:55vh;">
                <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
-                  <th style="text-align:center;">RANK</th><th>NAME</th><th>TOTAL HORNS</th><th>DAY WINS</th><th>TOTAL SCORE</th>
+                  <th style="text-align:center;">RANK</th><th>NAME</th><th>HORNS</th><th>DAY WINS</th><th>TOTAL SCORE</th>
                </tr></thead><tbody>${tableRows}</tbody></table>
             </div>`;
     } else {
@@ -16591,7 +16591,7 @@ window.buildShowdownHistoryCardHtml = (activeFilter = 'all') => {
                     <div style="color: var(--text-main); font-size: 18px; font-weight: bold;">${champDisplayNames}</div>
                   </div>
                   <div style="text-align: right;">
-                    <div style="color: var(--text-muted); font-size: 11px;">Total Horns</div>
+                    <div style="color: var(--text-muted); font-size: 11px;">Horns</div>
                     <div style="color: var(--accent); font-size: 20px; font-weight: bold;">${maxHorns}</div>
                   </div>
                 </div>
@@ -16612,7 +16612,7 @@ window.buildShowdownHistoryCardHtml = (activeFilter = 'all') => {
         contentHtml = `${allTimeMvpHtml}
             <div class="card-table-scroll">
                <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
-                  <th>RANK</th><th>NAME</th><th>TOTAL HORNS</th><th>DAY WINS</th><th>TOTAL</th>
+                  <th>RANK</th><th>NAME</th><th>HORNS</th><th>DAY WINS</th><th>TOTAL</th>
                </tr></thead><tbody>${tableRows}</tbody></table>
             </div>`;
     } else {
@@ -21928,9 +21928,12 @@ https://tiny.cc/wosBDC`;
                             </label>
                         </div>
                         <pre id="prePost1" style="margin:0; background:rgba(0,0,0,0.3); border:1px solid var(--border); border-radius:8px; padding:12px; color:var(--text-main); font-family:var(--mono, monospace); font-size:12px; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:140px; overflow-y:auto;">${window.escapeHTML(post1Text)}</pre>
-                        <div style="display:flex; justify-content:flex-end;">
+                        <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
                             <button type="button" id="btnCopyPost1" style="background:linear-gradient(135deg, #5865F2, #4752C4); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(88,101,242,0.3); transition:0.2s;">
                                 📋 Copy Post 1
+                            </button>
+                            <button type="button" id="btnSendPost1Chat" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(16,185,129,0.3); transition:0.2s;">
+                                📢 Send to Chat
                             </button>
                         </div>
                     </div>
@@ -21948,9 +21951,12 @@ https://tiny.cc/wosBDC`;
                             </label>
                         </div>
                         <pre id="prePost2" style="margin:0; background:rgba(0,0,0,0.3); border:1px solid var(--border); border-radius:8px; padding:12px; color:var(--text-main); font-family:var(--mono, monospace); font-size:12px; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:140px; overflow-y:auto;">${window.escapeHTML(post2Text)}</pre>
-                        <div style="display:flex; justify-content:flex-end;">
+                        <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
                             <button type="button" id="btnCopyPost2" style="background:linear-gradient(135deg, #06b6d4, #0891b2); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(6,182,212,0.3); transition:0.2s;">
                                 📋 Copy Post 2
+                            </button>
+                            <button type="button" id="btnSendPost2Chat" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(16,185,129,0.3); transition:0.2s;">
+                                📢 Send to Chat
                             </button>
                         </div>
                     </div>
@@ -21958,9 +21964,12 @@ https://tiny.cc/wosBDC`;
 
                 <!-- Footer Action Buttons -->
                 <div style="padding:14px 20px; border-top:1px solid var(--border); background:rgba(0,0,0,0.25); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                    <div style="display:flex; gap:8px;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
                         <button type="button" id="btnCopyBothPosts" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:9px 18px; border-radius:8px; font-size:13px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
                             🚀 Copy Both Posts (All-in-One)
+                        </button>
+                        <button type="button" id="btnSendBothPostsChat" style="background:rgba(16,185,129,0.18); color:#34d399; border:1px solid rgba(16,185,129,0.45); padding:9px 14px; border-radius:8px; font-size:13px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                            📢 Send Both to Chat
                         </button>
                         <button type="button" id="btnResetDayChecks" style="background:rgba(255,255,255,0.06); border:1px solid var(--border); color:var(--text-muted); padding:9px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;" title="Reset checkboxes for Day ${d}">
                             🔄 Reset Day Checks
@@ -22047,6 +22056,27 @@ https://tiny.cc/wosBDC`;
             attachEvents();
             if (window.showToast) window.showToast(`🔄 Reset posted checks for Day ${d}`, "info");
         });
+
+        const openShowdownChatPrompt = (chatTitle, chatBody, defaultTagAll) => {
+            if (typeof window.openSendToGateKeeperModal === 'function') {
+                window.openSendToGateKeeperModal({
+                    title: chatTitle,
+                    eventName: 'Alliance Showdown',
+                    text: chatBody,
+                    defaultTagAll
+                });
+            }
+        };
+
+        modal.querySelector('#btnSendPost1Chat')?.addEventListener('click', () => {
+            openShowdownChatPrompt(`Send Showdown Day ${d} Update to Chat`, post1Text, true);
+        });
+        modal.querySelector('#btnSendPost2Chat')?.addEventListener('click', () => {
+            openShowdownChatPrompt(`Send Showdown Day ${d} Leaderboard to Chat`, post2Text, false);
+        });
+        modal.querySelector('#btnSendBothPostsChat')?.addEventListener('click', () => {
+            openShowdownChatPrompt(`Send Showdown Day ${d} Full Update to Chat`, combinedText, true);
+        });
     };
 
     modal.onclick = (e) => {
@@ -22056,6 +22086,86 @@ https://tiny.cc/wosBDC`;
     modal.innerHTML = renderModalContent();
     document.body.appendChild(modal);
     attachEvents();
+};
+
+window.triggerBotHubShowdownSync = async (btnEl = null) => {
+    if (typeof window.isAdminUser === 'function' && !window.isAdminUser()) {
+        if (window.showToast) window.showToast("Access Restricted: BotHub remote sync requires officer permissions.", "error");
+        return false;
+    }
+
+    const origHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '⏳ Syncing BDC-SERVER...';
+    }
+
+    try {
+        const liveData = (window._currentSdLiveData && typeof window._currentSdLiveData === 'object') ? window._currentSdLiveData : {};
+        let activeDay = 1;
+        for (let di = 6; di >= 1; di--) {
+            if (Object.values(liveData).some(s => s && Number(s['d' + di] || 0) > 0)) {
+                activeDay = di;
+                break;
+            }
+        }
+        const activeUser = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser || {};
+        const reqId = `sd_${Date.now()}`;
+        const payload = {
+            requestId: reqId,
+            day: activeDay,
+            requestedBy: activeUser.chiefName || activeUser.name || 'Admin',
+            requestedAt: Date.now(),
+            status: 'pending'
+        };
+
+        const wrote = typeof window.saveFirebaseNodeWithFallback === 'function'
+            ? await window.saveFirebaseNodeWithFallback('showdown_meta/sync_request', payload, 'PUT')
+            : (await set(ref(db, 'showdown_meta/sync_request'), payload), true);
+        if (!wrote) throw new Error('Could not queue Showdown sync request.');
+
+        if (window.showToast) window.showToast(`🤖 Queued Showdown Day ${activeDay} sync on BDC-SERVER...`, "info");
+
+        let unsub = null;
+        let doneTimer = null;
+        const cleanup = () => {
+            if (doneTimer) { clearTimeout(doneTimer); doneTimer = null; }
+            if (typeof unsub === 'function') { try { unsub(); } catch(e) {} unsub = null; }
+        };
+        const handleUpdate = (val) => {
+            if (!val || val.requestId !== reqId) return;
+            if (val.status === 'done') {
+                cleanup();
+                if (btnEl) {
+                    btnEl.innerHTML = '✅ BotHub Synced!';
+                    setTimeout(() => { btnEl.disabled = false; btnEl.innerHTML = origHtml; }, 3000);
+                }
+                if (window.showToast) window.showToast(`✅ ${val.message || `BotHub synced Day ${activeDay}!`}`, "success");
+            }
+        };
+
+        if (typeof window.subscribeShowdownSyncRequest === 'function') {
+            unsub = window.subscribeShowdownSyncRequest(reqId, handleUpdate);
+        } else if (typeof db !== 'undefined' && db) {
+            unsub = onValue(ref(db, 'showdown_meta/sync_request'), (snap) => {
+                if (snap && snap.exists()) handleUpdate(snap.val());
+            });
+        }
+
+        doneTimer = setTimeout(() => {
+            cleanup();
+            if (btnEl && btnEl.disabled) {
+                btnEl.disabled = false;
+                btnEl.innerHTML = origHtml;
+            }
+        }, 45000);
+        return true;
+    } catch (err) {
+        console.error("triggerBotHubShowdownSync failed:", err);
+        if (window.showToast) window.showToast("❌ BotHub Sync error: " + (err.message || err), "error");
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHtml; }
+        return false;
+    }
 };
 
 const getAutocompleteShield = () => {
@@ -38601,6 +38711,7 @@ const views = {
                   <button onclick="window.openShowdownArchiveVaultModal('all', true)" style="background:linear-gradient(135deg, rgba(139,92,246,0.3) 0%, rgba(124,58,237,0.15) 100%); color:#a78bfa; border:1px solid rgba(139,92,246,0.5); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:4px;">📂 Vault Manager</button>
                   <button onclick="window.showMissedDaysReportModal(this)" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--accent); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:4px;">📋 Missed Days Report</button>
                   <button onclick="window.openShowdownDiscordPostModal()" style="background:linear-gradient(135deg, rgba(88,101,242,0.3) 0%, rgba(88,101,242,0.12) 100%); color:#818cf8; border:1px solid rgba(88,101,242,0.45); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:5px;" title="Open Showdown Daily Discord Post Hub">💬 Discord Post Hub</button>
+                  <button id="btnTriggerBotHubSdSync" onclick="window.triggerBotHubShowdownSync(this)" style="background:linear-gradient(135deg, rgba(6,182,212,0.28) 0%, rgba(6,182,212,0.1) 100%); color:#22d3ee; border:1px solid rgba(6,182,212,0.45); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:5px;" title="Queue remote Showdown sync on BDC-SERVER BotHub Pro">🤖 Sync BotHub</button>
                   <button onclick="window.restoreLatestShowdownArchive()" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--accent); padding:4px 8px; border-radius:6px; cursor:pointer; font-size:12px;">↩️ Restore Choice</button>
                   <button onclick="window.showResetEventModal()" style="background:linear-gradient(135deg, rgba(239,68,68,0.2) 0%, rgba(239,68,68,0.08) 100%); color:#ef4444; border:1px solid rgba(239,68,68,0.4); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:4px;">🔄 Reset Event</button>
                 </div>
@@ -45017,7 +45128,7 @@ window.resetBearTrapEvent = async () => {
                     <div style="color: var(--text-main); font-size: 18px; font-weight: bold;">${champDisplayNames}</div>
                   </div>
                   <div style="text-align: right;">
-                    <div style="color: var(--text-muted); font-size: 11px; text-transform: uppercase;">Total Horns</div>
+                    <div style="color: var(--text-muted); font-size: 11px; text-transform: uppercase;">Horns</div>
                     <div style="color: #FFD700; font-size: 20px; font-weight: bold;">${maxHorns}</div>
                   </div>
                 </div>
@@ -45043,7 +45154,7 @@ window.resetBearTrapEvent = async () => {
           ${mvpBannerHtml}
           <div class="card-table-scroll">
             <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
-               <th>RANK</th><th>NAME</th><th>TOTAL HORNS</th><th>DAY WINS</th><th>TOTAL</th>
+               <th>RANK</th><th>NAME</th><th>HORNS</th><th>DAY WINS</th><th>TOTAL</th>
             </tr></thead><tbody>`;
           
                     if (liveDisplayList.length === 0) {
@@ -45130,7 +45241,7 @@ window.resetBearTrapEvent = async () => {
               ${allTimeMvpHtml}
               <div class="card-table-scroll">
                 <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
-                   <th>RANK</th><th>NAME</th><th>TOTAL HORNS</th><th>DAY WINS</th><th>TOTAL</th>
+                   <th>RANK</th><th>NAME</th><th>HORNS</th><th>DAY WINS</th><th>TOTAL</th>
                 </tr></thead><tbody>`;
               let currentAllTimeRank = 1;
               allTimeDisplayList.forEach((p, index) => {
@@ -45816,7 +45927,7 @@ window.resetBearTrapEvent = async () => {
        let mvpTitle = "";
        let mvpWinners = [];
        let mvpDisplayHorns = 0;
-       let mvpLabelText = "Total Horns";
+       let mvpLabelText = "Horns";
        
        if (isEventComplete) {
            let playerHorns = {};

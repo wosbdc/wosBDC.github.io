@@ -1,15 +1,18 @@
 {
-  "version": "3.3.177",
+  "version": "3.3.179",
   "releaseDate": "2026-12-02",
   "forceReload": true,
-  "title": "What's New in v3.3.177",
+  "title": "What's New in v3.3.179",
   "notes": [
-    "Paused Firebase connections automatically after 30s on hidden tabs.",
-    "Removed duplicate avatar listener and cleaned up Bear Trap log subscriptions."
+    "Added manager BotHub Showdown sync trigger in Admin Menu.",
+    "Added Send to Chat buttons inside Showdown Discord Post Hub.",
+    "Shortened Showdown 'Total Horns' headers and labels to 'Horns' to save space."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.177",
+    "version": "3.3.179",
     "latestChanges": [
+      "v3.3.179: Added manager BotHub Showdown sync button and Showdown Send to Chat controls",
+      "v3.3.178: Shortened Showdown 'Total Horns' headers and labels to 'Horns' to save space.",
       "v3.3.177: Paused Firebase connections on hidden tabs and cleaned up duplicate listeners",
       "v3.3.175: Added GateKeeper Send to Chat fallback buttons on Championship Matchups rounds and full report",
       "v3.3.174: Synced Apps Script Web App URL to live @202 deployment",
