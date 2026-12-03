@@ -293,6 +293,18 @@ async function runHeadlessBrowserVerification() {
       window.fetchScheduleLiveData = async () => {
         return window._cachedScheduleLive || window.computeScheduleLiveFromRewardsCatalog(window._testCatalogStore, {});
       };
+      // Stub Google Apps Script Web App requests so tests never mutate live Google Sheets or Google Calendar
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async (url, opts) => {
+        const u = String(url || '');
+        if (u.includes('script.google.com') || (typeof window.API_BASE_URL === 'string' && window.API_BASE_URL && u.startsWith(window.API_BASE_URL))) {
+          return new Response(JSON.stringify({ success: true, mocked: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          });
+        }
+        return origFetch(url, opts);
+      };
     });
 
     // Render Schedule View

@@ -2643,7 +2643,7 @@ window.submitBulkMembershipManager = async () => {
     }
 };
 
-const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbxXcu1MkO8eApCCRBJfG_dg4TzdFHoh9xdmlBDgO1H9ZKA3fPJSsBojI1iQ6Aj2eac/exec';
+const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbyMNeVgHdN2LmJD-ZB80TGUp_NV57Y7s0mFvn4seTnjLtWoz17-BZQa5PbGUiLZ1Sk/exec';
 const VERCEL_API_BASE = 'https://wos-vercel-proxy.vercel.app/api';
 const VERIFY_PROXY_URL = `${VERCEL_API_BASE}/verify`; // Fallback / secondary proxy
 window.BDC_API_URL = window.BDC_API_URL || 'http://localhost:3188/api';
@@ -50098,6 +50098,7 @@ window.syncRewardsCatalogChangeEverywhere = async (catalogItems, queueOp = null,
 window.DEFAULT_GCAL_SYNC_TITLES = [
   'castle battle',
   'castle battle: sheilds up',
+  'castle battle: sheilds up ( before castle )',
   "shield's up 8h ( after castle )",
   '🐻 bear trap #1 🪤',
   '🐻 bear trap #2 🪤',
@@ -50303,6 +50304,9 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button id="schOpenAddRewardBtn" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; box-shadow:0 2px 8px rgba(16,185,129,0.3);">
               ➕ Add New Event / Reward
+            </button>
+            <button id="schBulkSyncGCalBtn" style="background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.4); padding:7px 12px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;" title="Reconcile full schedule database & push all checked events to Google Calendar">
+              📅 Sync Allowed to GCal
             </button>
             <button id="schRefreshSheetCatalogBtn" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--border); padding:7px 12px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;" title="Pull fresh rows from Google Sheets 'data' tab">
               🔄 Sync Sheet
@@ -50823,6 +50827,26 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
       }
       isTimesUnlocked = !isTimesUnlocked;
       renderModalContent();
+    });
+
+    // Bulk Google Calendar Allowlist Sync button
+    modal.querySelector('#schBulkSyncGCalBtn')?.addEventListener('click', async () => {
+      const btn = modal.querySelector('#schBulkSyncGCalBtn');
+      const prevTxt = btn ? btn.textContent : '📅 Sync Allowed to GCal';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Syncing GCal...'; }
+      try {
+        if (typeof API_BASE_URL !== 'undefined' && API_BASE_URL) {
+          await fetch(`${API_BASE_URL}?api=syncScheduleToCalendar`, { mode: 'no-cors' });
+        } else {
+          await window.saveFirebaseNodeWithFallback('rewards_editor_queue', { action: 'syncAll', timestamp: Date.now() }, 'POST');
+        }
+        if (window.showToast) window.showToast('📅 Bulk Google Calendar sync started for all allowlisted events!', 'success');
+      } catch (err) {
+        console.error('Bulk GCal sync error:', err);
+        if (window.showToast) window.showToast('GCal sync error: ' + (err.message || 'Failed to trigger'), 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = prevTxt; }
+      }
     });
 
     // Sync from Google Sheet button
