@@ -380,19 +380,27 @@ async function runHeadlessVerification() {
     await page.evaluate(() => window.openShowdownDiscordPostModal(1));
     await page.waitForSelector('#btnSendPost1Chat', { timeout: 5000 });
     await page.waitForSelector('#btnSendPost2Chat', { timeout: 5000 });
-    await page.waitForSelector('#btnSendBothPostsChat', { timeout: 5000 });
+    await page.waitForSelector('#btnSendPost3Chat', { timeout: 5000 });
+    await page.waitForSelector('#btnSendAllPostsChat', { timeout: 5000 });
 
     await page.click('#btnSendPost1Chat');
     await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
     const p1DlgTxt = await page.$eval('#gkSendChatText', el => el.value);
-    assert(p1DlgTxt.includes('Day 1 - Rise of the city') && p1DlgTxt.includes('Daily goal:'), 'Post 1 Send to Chat must populate Day 1 Update text');
+    assert(p1DlgTxt.includes('Alliance Showdown Report') && p1DlgTxt.includes('Day 1 - Rise of the city') && p1DlgTxt.includes('Daily goal:') && !p1DlgTxt.includes('Won or Lost:') && !p1DlgTxt.includes('\nvs ') && !p1DlgTxt.includes('Inactive Chiefs'), 'Post 1 Send to Chat must populate Alliance Showdown Report metrics only');
     await page.click('#gkSendDialogCloseX');
     await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
 
     await page.click('#btnSendPost2Chat');
     await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
     const p2DlgTxt = await page.$eval('#gkSendChatText', el => el.value);
-    assert(p2DlgTxt.includes('Showdown Leaderboard') && p2DlgTxt.includes('@Guardian') && p2DlgTxt.includes('https://tiny.cc/wosBDC'), 'Post 2 Send to Chat must populate Leaderboard text');
+    assert(p2DlgTxt.includes('Inactive Chiefs') && !p2DlgTxt.includes('Showdown Leaderboard'), 'Post 2 Send to Chat must populate Inactive Chiefs list');
+    await page.click('#gkSendChatCancelBtn');
+    await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+
+    await page.click('#btnSendPost3Chat');
+    await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
+    const p3DlgTxt = await page.$eval('#gkSendChatText', el => el.value);
+    assert(p3DlgTxt.includes('Showdown Leaderboard') && p3DlgTxt.includes('@Guardian') && p3DlgTxt.includes('https://tiny.cc/wosBDC'), 'Post 3 Send to Chat must populate Leaderboard text');
     await page.click('#gkSendChatCancelBtn');
     await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
 

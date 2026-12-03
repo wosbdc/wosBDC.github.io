@@ -1,15 +1,16 @@
 {
-  "version": "3.3.180",
+  "version": "3.3.181",
   "releaseDate": "2026-12-02",
   "forceReload": true,
-  "title": "What's New in v3.3.180",
+  "title": "What's New in v3.3.181",
   "notes": [
-    "Fixed zero-argument officer permission check blocking Showdown BotHub sync and Discord Hub.",
-    "Shortened Showdown 'DAY WINS' column headers to 'WINS'."
+    "Split Showdown chat broadcasts into 3 compact WOS-safe posts: Alliance Showdown Report, Inactive Chiefs, and Showdown Leaderboard.",
+    "Removed redundant Won/Lost label and emojis to save WOS chat characters and padded Top 4 to four lines."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.180",
+    "version": "3.3.181",
     "latestChanges": [
+      "v3.3.181: Split Showdown Discord & WOS Chat Hub into 3 compact posts (Report, Inactive Chiefs, Leaderboard)",
       "v3.3.180: Fixed zero-arg isAdminUser() fallback blocking Showdown BotHub sync and Discord Post Hub",
       "v3.3.179: Added manager BotHub Showdown sync button and Showdown Send to Chat controls",
       "v3.3.178: Shortened Showdown 'Total Horns' headers and labels to 'Horns' to save space.",

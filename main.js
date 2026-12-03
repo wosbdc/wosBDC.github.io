@@ -21772,6 +21772,8 @@ window.openShowdownDiscordPostModal = async (initialDay = null) => {
         const postedState = getPostedState();
         const isPost1Checked = Boolean(postedState[`day${d}_post1`]);
         const isPost2Checked = Boolean(postedState[`day${d}_post2`]);
+        const isPost3Checked = Boolean(postedState[`day${d}_post3`]);
+        const postedCount = (isPost1Checked ? 1 : 0) + (isPost2Checked ? 1 : 0) + (isPost3Checked ? 1 : 0);
 
         // 1. Calculate Day Stats
         let ourDayScore = 0;
@@ -21781,13 +21783,13 @@ window.openShowdownDiscordPostModal = async (initialDay = null) => {
         // Won or Lost
         let wonOrLostText = "";
         if (ourDayScore === 0 && enemyDayScore === 0) {
-            wonOrLostText = "Pending / In Progress ⏳";
+            wonOrLostText = "Pending / In Progress";
         } else if (ourDayScore > enemyDayScore) {
-            wonOrLostText = `Won 🏆 (${ourDayScore.toLocaleString()} vs ${enemyDayScore.toLocaleString()})`;
+            wonOrLostText = `Won (${ourDayScore.toLocaleString()} vs ${enemyDayScore.toLocaleString()})`;
         } else if (enemyDayScore > ourDayScore) {
-            wonOrLostText = `Lost ❌ (${ourDayScore.toLocaleString()} vs ${enemyDayScore.toLocaleString()})`;
+            wonOrLostText = `Lost (${ourDayScore.toLocaleString()} vs ${enemyDayScore.toLocaleString()})`;
         } else {
-            wonOrLostText = `Tied 🤝 (${ourDayScore.toLocaleString()} vs ${enemyDayScore.toLocaleString()})`;
+            wonOrLostText = `Tied (${ourDayScore.toLocaleString()} vs ${enemyDayScore.toLocaleString()})`;
         }
 
         // Daily Goal (3,333,333)
@@ -21808,7 +21810,7 @@ window.openShowdownDiscordPostModal = async (initialDay = null) => {
             playerList.forEach(p => { cumulativeScore += p['d' + di] || 0; });
         }
         const remainingTo20M = 20000000 - cumulativeScore;
-        const goalLeftText = remainingTo20M <= 0 ? "0 (20M Goal Reached! 🎉)" : remainingTo20M.toLocaleString();
+        const goalLeftText = remainingTo20M <= 0 ? "0 (20M Goal Reached!)" : remainingTo20M.toLocaleString();
         const daysLeft = 6 - d;
 
         // Zero-score chiefs on Day d
@@ -21823,32 +21825,38 @@ window.openShowdownDiscordPostModal = async (initialDay = null) => {
 
         let zeroScoreFormatted = "";
         if (ourDayScore === 0) {
-            zeroScoreFormatted = "people who scored 0:\n(Pending Day scores entry...)";
+            zeroScoreFormatted = "Inactive Chiefs\n\n(Pending Day scores entry...)";
         } else if (zeroScoreChiefs.length === 0) {
-            zeroScoreFormatted = "people who scored 0:\n🎉 100% Participation! Everyone scored!";
+            zeroScoreFormatted = "Inactive Chiefs\n\n100% Participation! Everyone scored!";
         } else {
-            zeroScoreFormatted = `people who scored 0 (${zeroScoreChiefs.length}):\n` + zeroScoreChiefs.map(name => `• ${name}`).join('\n');
+            zeroScoreFormatted = "Inactive Chiefs\n\n" + zeroScoreChiefs.join('\n');
         }
 
-        // Generate Post 1 Text
-        const post1Text = `Day ${d} - ${dayTitle}
-vs ${enemyName}
-Won or Lost: ${wonOrLostText}
+        // Generate Post 1 Text (Alliance Showdown Report — compact metrics)
+        const post1Text = `Alliance Showdown Report
+
+Day ${d} - ${dayTitle}
+${wonOrLostText}
 Daily goal: ${dailyGoalText}
 Goal Left: ${goalLeftText}
-Days Left: ${daysLeft}
+Days Left: ${daysLeft}`;
 
-${zeroScoreFormatted}`;
+        // Generate Post 2 Text (Inactive Chiefs list)
+        const post2Text = zeroScoreFormatted;
 
-        // Generate Post 2 Text
+        // Generate Post 3 Text (Showdown Leaderboard Top 4)
         let top4Lines = "";
-        if (top4.length === 0 || ourDayScore === 0) {
+        if (top4.length === 0 || (ourDayScore === 0 && cumulativeScore === 0)) {
             top4Lines = "1: Pending...\n2: Pending...\n3: Pending...\n4: Pending...";
         } else {
-            top4Lines = top4.map((p, idx) => `${idx + 1}: @${p.name}`).join('\n');
+            const rankRows = [];
+            for (let r = 0; r < 4; r++) {
+                rankRows.push(r < top4.length ? `${r + 1}: @${top4[r].name}` : `${r + 1}: --`);
+            }
+            top4Lines = rankRows.join('\n');
         }
 
-        const post2Text = `Showdown Leaderboard
+        const post3Text = `Showdown Leaderboard
 
 Congrats Top 4
 
@@ -21858,16 +21866,17 @@ See all results at
 
 https://tiny.cc/wosBDC`;
 
-        const combinedText = `${post1Text}\n\n---\n\n${post2Text}`;
+        const combinedText = `${post1Text}\n\n---\n\n${post2Text}\n\n---\n\n${post3Text}`;
 
         // Day tab pill buttons
         const tabsHtml = [1, 2, 3, 4, 5, 6].map(di => {
             const isSel = di === d;
             const diP1 = Boolean(postedState[`day${di}_post1`]);
             const diP2 = Boolean(postedState[`day${di}_post2`]);
-            const bothDone = diP1 && diP2;
-            const partiallyDone = diP1 || diP2;
-            const badgeIcon = bothDone ? '✅' : (partiallyDone ? '🟡' : '');
+            const diP3 = Boolean(postedState[`day${di}_post3`]);
+            const allDone = diP1 && diP2 && diP3;
+            const partiallyDone = diP1 || diP2 || diP3;
+            const badgeIcon = allDone ? '✅' : (partiallyDone ? '🟡' : '');
             return `
                 <button type="button" class="sd-day-tab" data-day="${di}" style="padding:7px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; transition:0.2s; white-space:nowrap; display:flex; align-items:center; gap:5px; ${isSel ? 'background:rgba(6,182,212,0.22); border:1.5px solid #06b6d4; color:#38bdf8; box-shadow:0 0 10px rgba(6,182,212,0.3);' : 'background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text-muted);'}">
                     <span>Day ${di}</span>
@@ -21883,7 +21892,7 @@ https://tiny.cc/wosBDC`;
                 <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:linear-gradient(135deg, rgba(88,101,242,0.15), transparent); flex-wrap:wrap; gap:10px;">
                     <div>
                         <h3 style="margin:0; color:var(--text-main); font-size:18px; display:flex; align-items:center; gap:8px;">
-                            <span>⚔️ Alliance Showdown Daily Discord Hub</span>
+                            <span>⚔️ Alliance Showdown Daily Discord &amp; WOS Chat Hub</span>
                         </h3>
                         <div style="font-size:12px; color:var(--text-muted); margin-top:3px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                             <span>Active Match: <strong style="color:var(--text-main);">${window.escapeHTML(enemyName)}</strong></span>
@@ -21899,7 +21908,7 @@ https://tiny.cc/wosBDC`;
                 </div>
 
                 <!-- Modal Body -->
-                <div style="padding:18px 20px; overflow-y:auto; display:flex; flex-direction:column; gap:16px;">
+                <div style="padding:18px 20px; overflow-y:auto; display:flex; flex-direction:column; gap:14px;">
                     <!-- Active Day Subheader -->
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:rgba(255,255,255,0.02); padding:10px 14px; border-radius:10px; border:1px solid var(--border);">
                         <div>
@@ -21912,8 +21921,8 @@ https://tiny.cc/wosBDC`;
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <span style="font-size:11px; color:var(--text-muted);">Posted Status:</span>
-                            <span style="font-size:11px; font-weight:bold; padding:2px 8px; border-radius:12px; ${isPost1Checked && isPost2Checked ? 'background:rgba(16,185,129,0.15); color:#10b981; border:1px solid rgba(16,185,129,0.3);' : (isPost1Checked || isPost2Checked ? 'background:rgba(234,179,8,0.15); color:#eab308; border:1px solid rgba(234,179,8,0.3);' : 'background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border);')}">
-                                ${isPost1Checked && isPost2Checked ? '✅ Fully Posted (2/2)' : (isPost1Checked || isPost2Checked ? '🟡 Partial (1/2)' : '⬜ Unposted (0/2)')}
+                            <span style="font-size:11px; font-weight:bold; padding:2px 8px; border-radius:12px; ${postedCount === 3 ? 'background:rgba(16,185,129,0.15); color:#10b981; border:1px solid rgba(16,185,129,0.3);' : (postedCount > 0 ? 'background:rgba(234,179,8,0.15); color:#eab308; border:1px solid rgba(234,179,8,0.3);' : 'background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border);')}">
+                                ${postedCount === 3 ? '✅ Fully Posted (3/3)' : (postedCount > 0 ? `🟡 Partial (${postedCount}/3)` : '⬜ Unposted (0/3)')}
                             </span>
                         </div>
                     </div>
@@ -21921,13 +21930,14 @@ https://tiny.cc/wosBDC`;
                     <!-- Post 1 Card -->
                     <div style="background:var(--bg-main, #0f172a); border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:8px;">
-                            <div style="display:flex; align-items:center; gap:8px;">
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                                 <span style="font-size:14px;">📊</span>
-                                <strong style="font-size:13px; color:var(--text-main);">Post 1: Daily Battle &amp; Goals Summary</strong>
+                                <strong style="font-size:13px; color:var(--text-main);">Post 1: Alliance Showdown Report</strong>
+                                <span style="font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:10px; background:rgba(16,185,129,0.12); color:${post1Text.length <= 210 ? '#10b981' : '#f59e0b'}; border:1px solid ${post1Text.length <= 210 ? 'rgba(16,185,129,0.3)' : 'rgba(245,158,11,0.3)'};">${post1Text.length} chars ${post1Text.length <= 210 ? '(1 WOS msg)' : '(splits)'}</span>
                             </div>
                             <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:11.5px; font-weight:700; color:${isPost1Checked ? '#10b981' : 'var(--text-muted)'}; background:rgba(255,255,255,0.04); padding:3px 8px; border-radius:6px; border:1px solid ${isPost1Checked ? 'rgba(16,185,129,0.35)' : 'var(--border)'};">
                                 <input type="checkbox" id="chkPost1" ${isPost1Checked ? 'checked' : ''} style="width:15px; height:15px; accent-color:#10b981; cursor:pointer;">
-                                <span>${isPost1Checked ? '✅ Posted to Discord' : 'Mark as Posted'}</span>
+                                <span>${isPost1Checked ? '✅ Posted' : 'Mark Posted'}</span>
                             </label>
                         </div>
                         <pre id="prePost1" style="margin:0; background:rgba(0,0,0,0.3); border:1px solid var(--border); border-radius:8px; padding:12px; color:var(--text-main); font-family:var(--mono, monospace); font-size:12px; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:140px; overflow-y:auto;">${window.escapeHTML(post1Text)}</pre>
@@ -21944,21 +21954,46 @@ https://tiny.cc/wosBDC`;
                     <!-- Post 2 Card -->
                     <div style="background:var(--bg-main, #0f172a); border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:8px;">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="font-size:14px;">🏆</span>
-                                <strong style="font-size:13px; color:var(--text-main);">Post 2: Showdown Leaderboard &amp; Top 4</strong>
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <span style="font-size:14px;">😴</span>
+                                <strong style="font-size:13px; color:var(--text-main);">Post 2: Inactive Chiefs</strong>
+                                <span style="font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:10px; background:rgba(16,185,129,0.12); color:${post2Text.length <= 210 ? '#10b981' : '#f59e0b'}; border:1px solid ${post2Text.length <= 210 ? 'rgba(16,185,129,0.3)' : 'rgba(245,158,11,0.3)'};">${post2Text.length} chars ${post2Text.length <= 210 ? '(1 WOS msg)' : '(auto-splits)'}</span>
                             </div>
                             <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:11.5px; font-weight:700; color:${isPost2Checked ? '#10b981' : 'var(--text-muted)'}; background:rgba(255,255,255,0.04); padding:3px 8px; border-radius:6px; border:1px solid ${isPost2Checked ? 'rgba(16,185,129,0.35)' : 'var(--border)'};">
                                 <input type="checkbox" id="chkPost2" ${isPost2Checked ? 'checked' : ''} style="width:15px; height:15px; accent-color:#10b981; cursor:pointer;">
-                                <span>${isPost2Checked ? '✅ Posted to Discord' : 'Mark as Posted'}</span>
+                                <span>${isPost2Checked ? '✅ Posted' : 'Mark Posted'}</span>
                             </label>
                         </div>
                         <pre id="prePost2" style="margin:0; background:rgba(0,0,0,0.3); border:1px solid var(--border); border-radius:8px; padding:12px; color:var(--text-main); font-family:var(--mono, monospace); font-size:12px; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:140px; overflow-y:auto;">${window.escapeHTML(post2Text)}</pre>
                         <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
-                            <button type="button" id="btnCopyPost2" style="background:linear-gradient(135deg, #06b6d4, #0891b2); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(6,182,212,0.3); transition:0.2s;">
+                            <button type="button" id="btnCopyPost2" style="background:linear-gradient(135deg, #f59e0b, #d97706); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(245,158,11,0.3); transition:0.2s;">
                                 📋 Copy Post 2
                             </button>
                             <button type="button" id="btnSendPost2Chat" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(16,185,129,0.3); transition:0.2s;">
+                                📢 Send to Chat
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Post 3 Card -->
+                    <div style="background:var(--bg-main, #0f172a); border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:8px;">
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <span style="font-size:14px;">🏆</span>
+                                <strong style="font-size:13px; color:var(--text-main);">Post 3: Showdown Leaderboard &amp; Top 4</strong>
+                                <span style="font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:10px; background:rgba(16,185,129,0.12); color:${post3Text.length <= 210 ? '#10b981' : '#f59e0b'}; border:1px solid ${post3Text.length <= 210 ? 'rgba(16,185,129,0.3)' : 'rgba(245,158,11,0.3)'};">${post3Text.length} chars ${post3Text.length <= 210 ? '(1 WOS msg)' : '(splits)'}</span>
+                            </div>
+                            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:11.5px; font-weight:700; color:${isPost3Checked ? '#10b981' : 'var(--text-muted)'}; background:rgba(255,255,255,0.04); padding:3px 8px; border-radius:6px; border:1px solid ${isPost3Checked ? 'rgba(16,185,129,0.35)' : 'var(--border)'};">
+                                <input type="checkbox" id="chkPost3" ${isPost3Checked ? 'checked' : ''} style="width:15px; height:15px; accent-color:#10b981; cursor:pointer;">
+                                <span>${isPost3Checked ? '✅ Posted' : 'Mark Posted'}</span>
+                            </label>
+                        </div>
+                        <pre id="prePost3" style="margin:0; background:rgba(0,0,0,0.3); border:1px solid var(--border); border-radius:8px; padding:12px; color:var(--text-main); font-family:var(--mono, monospace); font-size:12px; line-height:1.45; white-space:pre-wrap; word-break:break-word; max-height:140px; overflow-y:auto;">${window.escapeHTML(post3Text)}</pre>
+                        <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+                            <button type="button" id="btnCopyPost3" style="background:linear-gradient(135deg, #06b6d4, #0891b2); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(6,182,212,0.3); transition:0.2s;">
+                                📋 Copy Post 3
+                            </button>
+                            <button type="button" id="btnSendPost3Chat" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(16,185,129,0.3); transition:0.2s;">
                                 📢 Send to Chat
                             </button>
                         </div>
@@ -21968,11 +22003,11 @@ https://tiny.cc/wosBDC`;
                 <!-- Footer Action Buttons -->
                 <div style="padding:14px 20px; border-top:1px solid var(--border); background:rgba(0,0,0,0.25); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        <button type="button" id="btnCopyBothPosts" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:9px 18px; border-radius:8px; font-size:13px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
-                            🚀 Copy Both Posts (All-in-One)
+                        <button type="button" id="btnCopyAllPosts" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:9px 18px; border-radius:8px; font-size:13px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
+                            🚀 Copy All 3 Posts
                         </button>
-                        <button type="button" id="btnSendBothPostsChat" style="background:rgba(16,185,129,0.18); color:#34d399; border:1px solid rgba(16,185,129,0.45); padding:9px 14px; border-radius:8px; font-size:13px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-                            📢 Send Both to Chat
+                        <button type="button" id="btnSendAllPostsChat" style="background:rgba(16,185,129,0.18); color:#34d399; border:1px solid rgba(16,185,129,0.45); padding:9px 14px; border-radius:8px; font-size:13px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                            📢 Send All 3 to Chat
                         </button>
                         <button type="button" id="btnResetDayChecks" style="background:rgba(255,255,255,0.06); border:1px solid var(--border); color:var(--text-muted); padding:9px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;" title="Reset checkboxes for Day ${d}">
                             🔄 Reset Day Checks
@@ -22005,7 +22040,8 @@ https://tiny.cc/wosBDC`;
         const d = selectedDay;
         const post1Text = modal.querySelector('#prePost1')?.textContent || '';
         const post2Text = modal.querySelector('#prePost2')?.textContent || '';
-        const combinedText = `${post1Text}\n\n---\n\n${post2Text}`;
+        const post3Text = modal.querySelector('#prePost3')?.textContent || '';
+        const combinedText = `${post1Text}\n\n---\n\n${post2Text}\n\n---\n\n${post3Text}`;
 
         // Checkbox events
         modal.querySelector('#chkPost1')?.addEventListener('change', (e) => {
@@ -22020,9 +22056,15 @@ https://tiny.cc/wosBDC`;
             attachEvents();
         });
 
+        modal.querySelector('#chkPost3')?.addEventListener('change', (e) => {
+            setPostedState(`day${d}_post3`, e.target.checked);
+            modal.innerHTML = renderModalContent();
+            attachEvents();
+        });
+
         // Copy Post 1
         modal.querySelector('#btnCopyPost1')?.addEventListener('click', () => {
-            copyToClipboard(post1Text, 'btnCopyPost1', `📋 Day ${d} Post 1 copied & marked as posted!`);
+            copyToClipboard(post1Text, 'btnCopyPost1', `📋 Day ${d} Post 1 (Report) copied & marked posted!`);
             setPostedState(`day${d}_post1`, true);
             setTimeout(() => {
                 modal.innerHTML = renderModalContent();
@@ -22032,7 +22074,7 @@ https://tiny.cc/wosBDC`;
 
         // Copy Post 2
         modal.querySelector('#btnCopyPost2')?.addEventListener('click', () => {
-            copyToClipboard(post2Text, 'btnCopyPost2', `📋 Day ${d} Post 2 copied & marked as posted!`);
+            copyToClipboard(post2Text, 'btnCopyPost2', `📋 Day ${d} Post 2 (Inactive Chiefs) copied & marked posted!`);
             setPostedState(`day${d}_post2`, true);
             setTimeout(() => {
                 modal.innerHTML = renderModalContent();
@@ -22040,11 +22082,22 @@ https://tiny.cc/wosBDC`;
             }, 600);
         });
 
-        // Copy Both
-        modal.querySelector('#btnCopyBothPosts')?.addEventListener('click', () => {
-            copyToClipboard(combinedText, 'btnCopyBothPosts', `🚀 Day ${d} Both posts copied & marked as posted!`);
+        // Copy Post 3
+        modal.querySelector('#btnCopyPost3')?.addEventListener('click', () => {
+            copyToClipboard(post3Text, 'btnCopyPost3', `📋 Day ${d} Post 3 (Top 4) copied & marked posted!`);
+            setPostedState(`day${d}_post3`, true);
+            setTimeout(() => {
+                modal.innerHTML = renderModalContent();
+                attachEvents();
+            }, 600);
+        });
+
+        // Copy All 3
+        modal.querySelector('#btnCopyAllPosts')?.addEventListener('click', () => {
+            copyToClipboard(combinedText, 'btnCopyAllPosts', `🚀 Day ${d} All 3 posts copied & marked posted!`);
             setPostedState(`day${d}_post1`, true);
             setPostedState(`day${d}_post2`, true);
+            setPostedState(`day${d}_post3`, true);
             setTimeout(() => {
                 modal.innerHTML = renderModalContent();
                 attachEvents();
@@ -22055,6 +22108,7 @@ https://tiny.cc/wosBDC`;
         modal.querySelector('#btnResetDayChecks')?.addEventListener('click', () => {
             setPostedState(`day${d}_post1`, false);
             setPostedState(`day${d}_post2`, false);
+            setPostedState(`day${d}_post3`, false);
             modal.innerHTML = renderModalContent();
             attachEvents();
             if (window.showToast) window.showToast(`🔄 Reset posted checks for Day ${d}`, "info");
@@ -22072,13 +22126,16 @@ https://tiny.cc/wosBDC`;
         };
 
         modal.querySelector('#btnSendPost1Chat')?.addEventListener('click', () => {
-            openShowdownChatPrompt(`Send Showdown Day ${d} Update to Chat`, post1Text, true);
+            openShowdownChatPrompt(`Send Showdown Day ${d} Report to Chat`, post1Text, true);
         });
         modal.querySelector('#btnSendPost2Chat')?.addEventListener('click', () => {
-            openShowdownChatPrompt(`Send Showdown Day ${d} Leaderboard to Chat`, post2Text, false);
+            openShowdownChatPrompt(`Send Showdown Day ${d} Inactive Chiefs to Chat`, post2Text, false);
         });
-        modal.querySelector('#btnSendBothPostsChat')?.addEventListener('click', () => {
-            openShowdownChatPrompt(`Send Showdown Day ${d} Full Update to Chat`, combinedText, true);
+        modal.querySelector('#btnSendPost3Chat')?.addEventListener('click', () => {
+            openShowdownChatPrompt(`Send Showdown Day ${d} Leaderboard to Chat`, post3Text, false);
+        });
+        modal.querySelector('#btnSendAllPostsChat')?.addEventListener('click', () => {
+            openShowdownChatPrompt(`Send Showdown Day ${d} All 3 Posts to Chat`, combinedText, true);
         });
     };
 

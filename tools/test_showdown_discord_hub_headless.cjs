@@ -32,7 +32,7 @@ console.log("  ✅ PASS: Official Day 1-6 titles verified");
 assert(mainCode.includes('window.openShowdownDiscordPostModal = async'), 'window.openShowdownDiscordPostModal must be defined');
 assert(mainCode.includes('window.triggerBotHubShowdownSync = async'), 'window.triggerBotHubShowdownSync must be defined');
 assert(mainCode.includes('showdown_meta/sync_request'), 'BotHub sync trigger must write to showdown_meta/sync_request');
-assert(mainCode.includes('id="btnSendPost1Chat"') && mainCode.includes('id="btnSendPost2Chat"') && mainCode.includes('id="btnSendBothPostsChat"'), 'Showdown Discord Post Hub must include Send to Chat buttons');
+assert(mainCode.includes('id="btnSendPost1Chat"') && mainCode.includes('id="btnSendPost2Chat"') && mainCode.includes('id="btnSendPost3Chat"') && mainCode.includes('id="btnSendAllPostsChat"'), 'Showdown Discord Post Hub must include Send to Chat buttons for all 3 posts');
 assert(mainCode.includes('!window.isAdminUser()'), 'window.openShowdownDiscordPostModal must guard access with isAdminUser check');
 assert(mainCode.includes('showdownDiscordPostModal'), 'Modal id showdownDiscordPostModal must be present');
 assert(mainCode.includes('wos_sd_discord_posted_'), 'LocalStorage key pattern for posted tracking must be present');
@@ -51,20 +51,23 @@ console.log("  ✅ PASS: Verified Discord Post Hub & BotHub Sync are strictly be
 console.log("\nTest 3: Post Formatting Template Logic Assertions");
 
 // Post 1 Assertions
-assert(mainCode.includes('Day ${d} - ${dayTitle}\nvs ${enemyName}'), 'Post 1 must place vs enemy alliance on its own line');
-assert(mainCode.includes('Won or Lost:'), 'Post 1 must contain Won or Lost: field');
+assert(mainCode.includes('Alliance Showdown Report\n\nDay ${d} - ${dayTitle}\n${wonOrLostText}'), 'Post 1 must start with Alliance Showdown Report and place win/loss status directly without Won or Lost: label or vs enemy line');
+assert(!mainCode.includes('Won or Lost:'), 'Post 1 must omit Won or Lost: label to save characters');
 assert(mainCode.includes('Daily goal:'), 'Post 1 must contain Daily goal: field');
 assert(mainCode.includes('Goal Left:'), 'Post 1 must contain Goal Left: field');
 assert(mainCode.includes('Days Left:'), 'Post 1 must contain Days Left: field');
-assert(mainCode.includes('people who scored 0'), 'Post 1 must contain people who scored 0 section');
-console.log("  ✅ PASS: Post 1 battle summary template structure verified");
+console.log("  ✅ PASS: Post 1 (Alliance Showdown Report) template structure verified");
 
 // Post 2 Assertions
-assert(mainCode.includes('Showdown Leaderboard'), 'Post 2 must contain Showdown Leaderboard header');
-assert(mainCode.includes('Congrats Top 4'), 'Post 2 must contain Congrats Top 4 section');
-assert(mainCode.includes(': @${p.name}'), 'Post 2 must format top 4 with @ handles');
-assert(mainCode.includes('https://tiny.cc/wosBDC'), 'Post 2 must include https://tiny.cc/wosBDC link');
-console.log("  ✅ PASS: Post 2 leaderboard template structure verified");
+assert(mainCode.includes('Inactive Chiefs') && !mainCode.includes('people who scored 0'), 'Post 2 must use Inactive Chiefs label instead of people who scored 0');
+console.log("  ✅ PASS: Post 2 (Inactive Chiefs) template structure verified");
+
+// Post 3 Assertions
+assert(mainCode.includes('Showdown Leaderboard'), 'Post 3 must contain Showdown Leaderboard header');
+assert(mainCode.includes('Congrats Top 4'), 'Post 3 must contain Congrats Top 4 section');
+assert(mainCode.includes(': @${top4[r].name}') && mainCode.includes(': --'), 'Post 3 must format top 4 with @ handles and -- fallback for empty ranks');
+assert(mainCode.includes('https://tiny.cc/wosBDC'), 'Post 3 must include https://tiny.cc/wosBDC link');
+console.log("  ✅ PASS: Post 3 (Showdown Leaderboard) template structure verified");
 
 // 4. Missed Days Report Reset Bug Fix Assertions
 console.log("\nTest 4: Missed Days Report Reset Handling Assertions");
@@ -108,40 +111,41 @@ const daysLeft = 6 - day; // 5
 
 const diffStr = diff >= 0 ? `+${diff.toLocaleString()}` : diff.toLocaleString();
 
-let post1 = `Day ${day} - ${dayTitles[day]}\nvs ${enemyAllianceName}\n`;
-post1 += `Won or Lost: Won\n`;
+let post1 = `Alliance Showdown Report\n\nDay ${day} - ${dayTitles[day]}\n`;
+post1 += `Won (3,600,000 vs 1,000,000)\n`;
 post1 += `Daily goal: ${diffStr}\n`;
 post1 += `Goal Left: ${goalLeft.toLocaleString()}\n`;
-post1 += `Days Left: ${daysLeft}\n\n`;
-post1 += `people who scored 0\n`;
-post1 += `• ChiefZero\n`;
+post1 += `Days Left: ${daysLeft}`;
 
-assert(post1.includes('Day 1 - Rise of the city\nvs DragonSlayers [DS]'), 'Post 1 title and separate enemy line match specification');
+let post2 = `Inactive Chiefs\n\nChiefZero`;
+
+assert(post1.includes('Alliance Showdown Report\n\nDay 1 - Rise of the city\nWon (3,600,000 vs 1,000,000)'), 'Post 1 header, title, and compact win/loss comparison match specification');
+assert(post1.length <= 210, 'Post 1 must fit inside a single 210-char WOS chat message');
 assert(post1.includes('Daily goal: +766,667'), 'Post 1 daily goal diff formatted correctly');
 assert(post1.includes('Goal Left: 15,900,000'), 'Post 1 goal left calculated correctly');
 assert(post1.includes('Days Left: 5'), 'Post 1 days left calculated correctly');
-assert(post1.includes('• ChiefZero'), 'Post 1 includes zero-score chiefs list');
-console.log("  ✅ PASS: Post 1 generated cleanly matching specifications");
+assert(post2 === 'Inactive Chiefs\n\nChiefZero', 'Post 2 lists Inactive Chiefs names separately');
+console.log("  ✅ PASS: Post 1 & Post 2 generated cleanly matching specifications");
 
-// Post 2 Leaderboard Top 4
+// Post 3 Leaderboard Top 4
 const entries = Object.entries(mockSdLiveData).map(([name, s]) => ({
     name,
     score: Number(s['d' + day]) || 0
 })).sort((a, b) => b.score - a.score);
 
-let post2 = `Showdown Leaderboard\n\nCongrats Top 4\n\n`;
+let post3 = `Showdown Leaderboard\n\nCongrats Top 4\n\n`;
 for (let rank = 1; rank <= 4; rank++) {
     const entry = entries[rank - 1];
-    post2 += `${rank}: @${entry.name}\n`;
+    post3 += `${rank}: @${entry.name}\n`;
 }
-post2 += `\nSee all results at\n\nhttps://tiny.cc/wosBDC\n`;
+post3 += `\nSee all results at\n\nhttps://tiny.cc/wosBDC\n`;
 
-assert(post2.includes('1: @ChiefAlpha'), 'Rank 1 formatted with @ChiefAlpha');
-assert(post2.includes('2: @ChiefBeta'), 'Rank 2 formatted with @ChiefBeta');
-assert(post2.includes('3: @ChiefGamma'), 'Rank 3 formatted with @ChiefGamma');
-assert(post2.includes('4: @ChiefDelta'), 'Rank 4 formatted with @ChiefDelta');
-assert(post2.includes('https://tiny.cc/wosBDC'), 'Post 2 includes tiny link');
-console.log("  ✅ PASS: Post 2 leaderboard generated cleanly matching specifications");
+assert(post3.includes('1: @ChiefAlpha'), 'Rank 1 formatted with @ChiefAlpha');
+assert(post3.includes('2: @ChiefBeta'), 'Rank 2 formatted with @ChiefBeta');
+assert(post3.includes('3: @ChiefGamma'), 'Rank 3 formatted with @ChiefGamma');
+assert(post3.includes('4: @ChiefDelta'), 'Rank 4 formatted with @ChiefDelta');
+assert(post3.includes('https://tiny.cc/wosBDC'), 'Post 3 includes tiny link');
+console.log("  ✅ PASS: Post 3 leaderboard generated cleanly matching specifications");
 
 console.log("\n🎉 ALL SHOWDOWN DISCORD HUB & RESET REPORT TESTS PASSED 100%!");
 process.exit(0);

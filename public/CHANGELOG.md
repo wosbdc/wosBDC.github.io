@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.3.181] - 2026-12-02
+- 📝 **Showdown Posts**: Split into three compact WOS-safe posts.
+
 ## [3.3.180] - 2026-12-02
 - 🛡️ **Admin Check Fix**: Fixed officer guard blocking Showdown sync.
 - 🏆 **Compact Showdown**: Shortened DAY WINS column headers to WINS.
