@@ -1,7 +1,7 @@
 {
   "name": "wos-public-website",
   "private": true,
-  "version": "3.3.182",
+  "version": "3.3.183",
   "type": "module",
   "scripts": {
     "dev": "vite --host",

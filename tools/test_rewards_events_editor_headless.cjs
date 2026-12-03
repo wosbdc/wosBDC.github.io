@@ -529,6 +529,33 @@ async function runHeadlessBrowserVerification() {
     assert(modalClosed, 'Event Details Popup must close when Close button is clicked');
     console.log('  ✅ Calendar View clean cards (zero inline times) + click-to-open Event Details Popup verified in live DOM!');
 
+    // Verify Castle Battle linked Shields Up date auto-sync (preserving each shield's own UTC times)
+    const castleSyncTest = await page.evaluate(() => {
+      const baseCatalog = [
+        { id: 'rew_row_4', row: 4, section: 'timed', title: 'Castle Battle', startDate: '2026-12-05', endDate: '2026-12-05', startUtc: '12:00', endUtc: '17:00', repeatDays: 0 },
+        { id: 'rew_row_5', row: 5, section: 'timed', title: 'Castle Battle: Sheilds up ( before castle )', startDate: '2026-12-05', endDate: '2026-12-05', startUtc: '09:30', endUtc: '17:00', repeatDays: 0 },
+        { id: 'rew_row_6', row: 6, section: 'timed', title: "Shield's up 8h ( after castle )", startDate: '2026-12-05', endDate: '2026-12-05', startUtc: '09:30', endUtc: '12:00', repeatDays: 0 }
+      ];
+      const res = window.syncCastleBattleLinkedShieldDates(baseCatalog, 'Castle Battle', '2026-12-19', '2026-12-19', 14);
+      const shieldEditRes = window.syncCastleBattleLinkedShieldDates(res.catalog, "Shield's up 8h ( after castle )", '2026-12-20', '2026-12-20', 0);
+      return {
+        syncedCount: res.syncedItems.length,
+        beforeShield: res.catalog.find(i => i.row === 5),
+        afterShield: res.catalog.find(i => i.row === 6),
+        castleAfterShieldEdit: shieldEditRes.catalog.find(i => i.row === 4),
+        shieldEditSyncedCount: shieldEditRes.syncedItems.length
+      };
+    });
+    assert.strictEqual(castleSyncTest.syncedCount, 2, 'Castle Battle update must sync both before/after Shield events');
+    assert.strictEqual(castleSyncTest.beforeShield.startDate, '2026-12-19', 'Before-castle shield startDate must sync to 2026-12-19');
+    assert.strictEqual(castleSyncTest.beforeShield.repeatDays, 14, 'Before-castle shield repeatDays must sync to 14');
+    assert.strictEqual(castleSyncTest.beforeShield.startUtc, '09:30', 'Before-castle shield startUtc must remain preserved');
+    assert.strictEqual(castleSyncTest.afterShield.startDate, '2026-12-19', 'After-castle shield startDate must sync to 2026-12-19');
+    assert.strictEqual(castleSyncTest.afterShield.endUtc, '12:00', 'After-castle shield endUtc must remain preserved');
+    assert.strictEqual(castleSyncTest.shieldEditSyncedCount, 0, 'Editing a Shield event directly must not trigger Castle Battle sync');
+    assert.strictEqual(castleSyncTest.castleAfterShieldEdit.startDate, '2026-12-05', 'Castle Battle must not be overwritten by direct Shield edit');
+    console.log('  ✅ Castle Battle linked Shields Up auto-date sync verified!');
+
     // Responsive Layout Audit across 375px, 768px, 1280px with modal open
     const viewports = [
       { width: 375, height: 667, name: 'Mobile (375px)' },

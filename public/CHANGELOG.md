@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.3.183] - 2026-12-02
+- 🏰 **Auto Shield Dates**: Castle Battle auto-syncs both Shields Up dates.
+
 ## [3.3.182] - 2026-12-02
 - ⏱️ **Broadcast Delay**: Staggered multi-post WOS chat queue by 5 seconds.
 

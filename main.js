@@ -49935,6 +49935,44 @@ window.computeScheduleLiveFromRewardsCatalog = (catalogItems, existingLive = {})
   };
 };
 
+/** Returns true for primary Castle Battle / Sunfire Castle events (excluding shield sub-events). */
+window.isCastleBattlePrimaryTitle = (title) => {
+  const s = String(title || '').trim();
+  return /(?:castle\s*battle|sunfire\s*castle)/i.test(s) && !/(?:shield|sheild)/i.test(s);
+};
+
+/** Returns true for Castle Battle shield events (e.g. before/after castle shields up). */
+window.isCastleBattleShieldTitle = (title) => {
+  const s = String(title || '').trim();
+  return /(?:shield|sheild)/i.test(s) && /castle/i.test(s);
+};
+
+/**
+ * Syncs linked Castle Battle shield events' dates and repeat cycle to match Castle Battle,
+ * while preserving each shield event's own UTC/PDT time window.
+ */
+window.syncCastleBattleLinkedShieldDates = (catalogItems = [], sourceTitle = '', startDate = '', endDate = '', repeatDays = 0) => {
+  const list = Array.isArray(catalogItems) ? catalogItems : [];
+  if (!window.isCastleBattlePrimaryTitle(sourceTitle) || !startDate) {
+    return { catalog: list, syncedItems: [] };
+  }
+  const targetEnd = endDate || startDate;
+  const rDays = Math.max(0, parseInt(repeatDays, 10) || 0);
+  const syncedItems = [];
+  const updatedCatalog = list.map(item => {
+    if (!item || !window.isCastleBattleShieldTitle(item.title)) return item;
+    const updatedItem = {
+      ...item,
+      startDate,
+      endDate: targetEnd,
+      repeatDays: rDays
+    };
+    syncedItems.push(updatedItem);
+    return updatedItem;
+  });
+  return { catalog: updatedCatalog, syncedItems };
+};
+
 window.syncRewardsCatalogChangeEverywhere = async (catalogItems, queueOp = null, existingLive = {}) => {
   const todayIso = window.getLocalTodayIsoStr();
   const normalizedCatalog = (catalogItems || []).map(it => {
@@ -50007,29 +50045,38 @@ window.syncRewardsCatalogChangeEverywhere = async (catalogItems, queueOp = null,
   ]);
 
   // 3. Queue operation in Firebase (/rewards_editor_queue) & dispatch to Google Apps Script non-blockingly
-  if (queueOp && queueOp.action) {
+  const dispatchQueueOp = (queueOp) => {
+    if (!queueOp || !queueOp.action) return;
+    const { linkedSyncOps, ...cleanOp } = queueOp;
     window.saveFirebaseNodeWithFallback('rewards_editor_queue', {
-      ...queueOp,
+      ...cleanOp,
       timestamp: Date.now()
     }, 'POST').catch(qErr => console.warn('Queue push warning:', qErr));
 
     if (typeof API_BASE_URL !== 'undefined' && API_BASE_URL) {
-      const apiAction = queueOp.action === 'add'
+      const apiAction = cleanOp.action === 'add'
         ? 'addRewardsEditorItem'
-        : (queueOp.action === 'delete' ? 'deleteRewardsEditorItem' : 'saveRewardsEditorItem');
+        : (cleanOp.action === 'delete' ? 'deleteRewardsEditorItem' : 'saveRewardsEditorItem');
       const params = new URLSearchParams({
         api: apiAction,
-        row: String(queueOp.row || ''),
-        section: String(queueOp.section || ''),
-        title: String(queueOp.title || ''),
-        startDate: String(queueOp.startDate || ''),
-        endDate: String(queueOp.endDate || ''),
-        startUtc: String(queueOp.startUtc || ''),
-        endUtc: String(queueOp.endUtc || ''),
+        row: String(cleanOp.row || ''),
+        section: String(cleanOp.section || ''),
+        title: String(cleanOp.title || ''),
+        startDate: String(cleanOp.startDate || ''),
+        endDate: String(cleanOp.endDate || ''),
+        startUtc: String(cleanOp.startUtc || ''),
+        endUtc: String(cleanOp.endUtc || ''),
         repeatDays: String(queueOp.repeatDays || 0)
       });
       fetch(`${API_BASE_URL}?${params.toString()}`, { mode: 'no-cors' }).catch(() => null);
     }
+
+    if (Array.isArray(linkedSyncOps)) {
+      linkedSyncOps.forEach(linkedOp => dispatchQueueOp(linkedOp));
+    }
+  };
+  if (queueOp && queueOp.action) {
+    dispatchQueueOp(queueOp);
   }
 
   return { catalog: normalizedCatalog, scheduleLive: newScheduleLive };
@@ -50913,9 +50960,22 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
             repeatDays
           };
           catalogItems.push(newItem);
+          const shieldSync = window.syncCastleBattleLinkedShieldDates(catalogItems, title, startDate, endDate, repeatDays);
+          catalogItems = shieldSync.catalog;
+          const linkedSyncOps = shieldSync.syncedItems.map(si => ({
+            action: 'save',
+            row: si.row,
+            section: si.section || 'timed',
+            title: si.title,
+            startDate: si.startDate,
+            endDate: si.endDate,
+            startUtc: si.startUtc,
+            endUtc: si.endUtc,
+            repeatDays: si.repeatDays
+          }));
           const res = await window.syncRewardsCatalogChangeEverywhere(
             catalogItems,
-            { action: 'add', section, title, startDate, endDate, startUtc, endUtc, repeatDays },
+            { action: 'add', section, title, startDate, endDate, startUtc, endUtc, repeatDays, linkedSyncOps },
             liveData
           );
           catalogItems = res.catalog;
@@ -50926,7 +50986,12 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
           currentHolidays.length = 0; currentHolidays.push(...(liveData.holidays || []));
           isAddRewardMode = false;
           selectedRewardRow = newRow;
-          if (window.showToast) window.showToast(`➕ Added "${title}" & updated live schedule!`, "success");
+          if (window.showToast) {
+            const msg = shieldSync.syncedItems.length > 0
+              ? `➕ Added "${title}" & synced ${shieldSync.syncedItems.length} linked Shield event(s) to ${startDate}!`
+              : `➕ Added "${title}" & updated live schedule!`;
+            window.showToast(msg, "success");
+          }
         } else {
           const idx = catalogItems.findIndex(i => i.row === selectedRewardRow);
           if (idx === -1) {
@@ -50944,9 +51009,22 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
             endPdt: window.utcTimeToPdtStr(endUtc),
             repeatDays
           };
+          const shieldSync = window.syncCastleBattleLinkedShieldDates(catalogItems, title, startDate, endDate, repeatDays);
+          catalogItems = shieldSync.catalog;
+          const linkedSyncOps = shieldSync.syncedItems.map(si => ({
+            action: 'save',
+            row: si.row,
+            section: si.section || 'timed',
+            title: si.title,
+            startDate: si.startDate,
+            endDate: si.endDate,
+            startUtc: si.startUtc,
+            endUtc: si.endUtc,
+            repeatDays: si.repeatDays
+          }));
           const res = await window.syncRewardsCatalogChangeEverywhere(
             catalogItems,
-            { action: 'save', row: selectedRewardRow, section: catalogItems[idx].section || '', title, startDate, endDate, startUtc, endUtc, repeatDays },
+            { action: 'save', row: selectedRewardRow, section: catalogItems[idx].section || '', title, startDate, endDate, startUtc, endUtc, repeatDays, linkedSyncOps },
             liveData
           );
           catalogItems = res.catalog;
@@ -50955,7 +51033,12 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
           currentRewards.length = 0; currentRewards.push(...(liveData.rewards || []));
           currentSignups.length = 0; currentSignups.push(...(liveData.signups || []));
           currentHolidays.length = 0; currentHolidays.push(...(liveData.holidays || []));
-          if (window.showToast) window.showToast(`💾 Updated "${title}" & synced live schedule!`, "success");
+          if (window.showToast) {
+            const msg = shieldSync.syncedItems.length > 0
+              ? `💾 Updated "${title}" & auto-synced ${shieldSync.syncedItems.length} linked Shield event(s) to ${startDate}!`
+              : `💾 Updated "${title}" & synced live schedule!`;
+            window.showToast(msg, "success");
+          }
         }
       } catch (saveErr) {
         console.error('Error saving schedule catalog item:', saveErr);
@@ -51089,6 +51172,17 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
         emoji: emoji,
         repeatDays: repeatDays
       });
+
+      if (window.isCastleBattlePrimaryTitle(name)) {
+        currentEvents.forEach(ev => {
+          if (ev && window.isCastleBattleShieldTitle(ev.eventName)) {
+            ev.dateStr = dateStr;
+            ev.isoDate = isoDate;
+            ev.endIsoDate = isoDate;
+            ev.repeatDays = repeatDays;
+          }
+        });
+      }
 
       renderModalContent();
     });

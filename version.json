@@ -1,14 +1,13 @@
 {
-  "version": "3.3.182",
+  "version": "3.3.183",
   "releaseDate": "2026-12-02",
   "forceReload": true,
-  "title": "What's New in v3.3.182",
+  "title": "What's New in v3.3.183",
   "notes": [
-    "Added automatic 5-second staggered dispatch when queuing all 3 Showdown posts to GateKeeper chat.",
-    "Post 1 tags @All once while Post 2 (Inactive Chiefs) and Post 3 (Top 4 Leaderboard) follow cleanly 5 seconds apart."
+    "Setting Castle Battle date automatically syncs both linked Shields Up event dates."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.182",
+    "version": "3.3.183",
     "latestChanges": [
       "v3.3.182: Staggered multi-post Send All 3 to Chat into 3 separate GateKeeper queue items with 5s auto-delay",
       "v3.3.181: Split Showdown Discord & WOS Chat Hub into 3 compact posts (Report, Inactive Chiefs, Leaderboard)",
