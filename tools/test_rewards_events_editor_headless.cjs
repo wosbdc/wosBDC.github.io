@@ -334,6 +334,31 @@ async function runHeadlessBrowserVerification() {
     assert(expiredFiltered[0].includes('Snowbusters'), 'Expired item must be Snowbusters');
     console.log('  ✅ Status filter pills verified (❌ Expired -> Snowbusters)');
 
+    // Verify opening calendar on expired Snowbusters (2026-09-29) auto-jumps to current month & year
+    await page.click('.sch-search-item');
+    await page.click('#schSearchStartDate');
+    await page.waitForSelector('#schCalendarPopover', { visible: true, timeout: 3000 });
+    const expiredCalHeader = await page.$eval('#schCalendarPopover', el => el.textContent);
+    const expectedMonthYear = await page.evaluate(() => {
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const [y, m] = window.getLocalTodayIsoStr().split('-').map(Number);
+      return `${monthNames[m - 1]} ${y}`;
+    });
+    assert(expiredCalHeader.includes(expectedMonthYear), `Expired event calendar must auto-open on current month "${expectedMonthYear}", got: ${expiredCalHeader}`);
+    assert(!expiredCalHeader.includes('September 2026'), 'Expired event calendar must NOT stay stuck on September 2026');
+
+    // Verify future date still opens on its scheduled month (February 2027)
+    await page.evaluate(() => {
+      const inp = document.getElementById('schSearchStartDate');
+      inp.value = '2027-02-15';
+      window.openSchPopupCalendar('schSearchStartDate');
+    });
+    await page.waitForSelector('#schCalendarPopover', { visible: true, timeout: 3000 });
+    const futureCalHeader = await page.$eval('#schCalendarPopover', el => el.textContent);
+    assert(futureCalHeader.includes('February 2027'), `Future event calendar must open on "February 2027", got: ${futureCalHeader}`);
+    await page.evaluate(() => window.closeSchPopovers());
+    console.log(`  ✅ Smart Calendar auto-detection verified (expired -> ${expectedMonthYear}, future -> February 2027)`);
+
     // Reset Status Filter to All
     await page.click('.sch-status-pill[data-status="all"]');
 

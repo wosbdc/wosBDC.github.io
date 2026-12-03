@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.3.184] - 2026-12-03
+- 📅 **Smart Calendar**: Expired events auto-open calendar on current month.
+
 ## [3.3.183] - 2026-12-02
 - 🏰 **Auto Shield Dates**: Castle Battle auto-syncs both Shields Up dates.
 

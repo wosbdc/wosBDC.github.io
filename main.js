@@ -49303,8 +49303,17 @@ window.openSchPopupCalendar = (targetInputId) => {
     return '';
   };
 
-  let selectedIso = parseIsoOrMd(inputEl.value) || todayIso;
-  let [viewYear, viewMonth] = selectedIso.split('-').map(Number);
+  const rawSelectedIso = parseIsoOrMd(inputEl.value);
+  let pairedStartIso = '';
+  if (targetInputId === 'schSearchEndDate') {
+    pairedStartIso = parseIsoOrMd(document.getElementById('schSearchStartDate')?.value || '');
+  } else if (targetInputId === 'schNewEndDate') {
+    pairedStartIso = parseIsoOrMd(document.getElementById('schNewDate')?.value || '');
+  }
+  const initialViewIso = (rawSelectedIso && rawSelectedIso >= todayIso)
+    ? rawSelectedIso
+    : ((pairedStartIso && pairedStartIso >= todayIso) ? pairedStartIso : todayIso);
+  let [viewYear, viewMonth] = initialViewIso.split('-').map(Number);
   if (!viewYear || !viewMonth) {
     const [ty, tm] = todayIso.split('-').map(Number);
     viewYear = ty;
