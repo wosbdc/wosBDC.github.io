@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.3.179] - 2026-12-02
+- 🤖 **BotHub Sync**: Trigger remote Showdown sync in Admin.
+- 📢 **Showdown Chat**: Send Daily Update and Top 4 to chat.
+
 ## [3.3.178] - 2026-12-02
 - 🎺 **Compact Showdown**: Shortened Total Horns labels to Horns.
 

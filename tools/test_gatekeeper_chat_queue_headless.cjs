@@ -36,7 +36,7 @@ const chromePath = [
 
 function runStaticVerification() {
   console.log('🧪 Static & Config Verification: GateKeeper Event Summary Chat Queue & Calendar Sync...');
-  const mainJs = fs.readFileSync(path.join(ROOT_DIR, 'main.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT_DIR, 'main.js'), 'utf8').replace(/\r\n/g, '\n');
   const rulesJson = fs.readFileSync(path.join(ROOT_DIR, 'database.rules.json'), 'utf8');
 
   const lines = mainJs.split('\n');
@@ -164,6 +164,13 @@ async function runHeadlessVerification() {
         window._unsubCounts[queueId] = 0;
         return () => { window._unsubCounts[queueId] = (window._unsubCounts[queueId] || 0) + 1; };
       };
+      window._sdSyncListeners = {};
+      window._sdSyncUnsubCounts = {};
+      window.subscribeShowdownSyncRequest = (reqId, cb) => {
+        window._sdSyncListeners[reqId] = cb;
+        window._sdSyncUnsubCounts[reqId] = 0;
+        return () => { window._sdSyncUnsubCounts[reqId] = (window._sdSyncUnsubCounts[reqId] || 0) + 1; };
+      };
 
       window.fetchChampionshipMatchups = async () => ({
         seasonName: 'Upcoming Season',
@@ -269,6 +276,7 @@ async function runHeadlessVerification() {
     assert.strictEqual(sdPayload.payload.eventName, 'Alliance Showdown');
     await page.click('#gkSendDialogCloseX');
     await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+    await page.evaluate(() => document.getElementById('showdownMissedReportModal')?.remove());
     console.log('  ✅ Showdown Missed Days Report side-by-side Send to Chat flow passed!');
 
     // 3. Championship Matchups Round & Full Report fallback Send to Chat flow
@@ -313,6 +321,68 @@ async function runHeadlessVerification() {
     await page.click('#gkSendChatCancelBtn');
     await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
     console.log('  ✅ Championship Matchups Round & Full Report fallback Send to Chat flow passed!');
+
+    // 4. Showdown Admin BotHub Sync Trigger & Discord Post Hub Send to Chat flow
+    await page.evaluate(async () => {
+      document.querySelectorAll('.modal-overlay, dialog, #showdownMissedReportModal, #showdownDiscordPostModal').forEach(el => el.remove());
+      window.fetchMergedShowdown = async () => ({
+        sdLiveData: {
+          Guardian: { name: 'Guardian', d1: 4200000, d2: 0, d3: 0, d4: 0, d5: 0, d6: 0 },
+          Alpha: { name: 'Alpha', d1: 2000000, d2: 0, d3: 0, d4: 0, d5: 0, d6: 0 }
+        }
+      });
+      window._currentSdLiveData = {
+        Guardian: { name: 'Guardian', d1: 4200000, d2: 0, d3: 0, d4: 0, d5: 0, d6: 0 },
+        Alpha: { name: 'Alpha', d1: 2000000, d2: 0, d3: 0, d4: 0, d5: 0, d6: 0 }
+      };
+      await views.showdownAdmin();
+    });
+    await page.waitForSelector('#btnTriggerBotHubSdSync', { visible: true, timeout: 5000 });
+    await page.evaluate(() => {
+      document.querySelectorAll('.toast, #toast-container > *').forEach(el => el.remove());
+      const b = document.getElementById('btnTriggerBotHubSdSync');
+      if (b) b.scrollIntoView({ block: 'center', inline: 'center' });
+    });
+    await page.click('#btnTriggerBotHubSdSync');
+    await page.waitForFunction(() => window._queuedPayloads.some(p => p.nodePath === 'showdown_meta/sync_request'), { timeout: 3000 });
+    const syncReqPayload = await page.evaluate(() => [...window._queuedPayloads].reverse().find(p => p.nodePath === 'showdown_meta/sync_request'));
+    assert.strictEqual(syncReqPayload.payload.status, 'pending');
+    assert.strictEqual(syncReqPayload.payload.day, 1);
+
+    const sdReqId = syncReqPayload.payload.requestId;
+    await page.evaluate((id) => window._sdSyncListeners[id]({ requestId: id, status: 'done', message: 'Synced Day 1 on BDC-SERVER' }), sdReqId);
+    const syncBtnDoneText = await page.$eval('#btnTriggerBotHubSdSync', el => el.textContent.trim());
+    const sdUnsubCnt = await page.evaluate((id) => window._sdSyncUnsubCounts[id] || 0, sdReqId);
+    assert(syncBtnDoneText.includes('BotHub Synced'), `Expected synced button label, got "${syncBtnDoneText}"`);
+    assert(sdUnsubCnt >= 1, 'Showdown BotHub sync must unsubscribe listener upon done ack');
+
+    await page.evaluate(() => window.openShowdownDiscordPostModal(1));
+    await page.waitForSelector('#btnSendPost1Chat', { timeout: 5000 });
+    await page.waitForSelector('#btnSendPost2Chat', { timeout: 5000 });
+    await page.waitForSelector('#btnSendBothPostsChat', { timeout: 5000 });
+
+    await page.click('#btnSendPost1Chat');
+    await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
+    const p1DlgTxt = await page.$eval('#gkSendChatText', el => el.value);
+    assert(p1DlgTxt.includes('Day 1 - Rise of the city') && p1DlgTxt.includes('Daily goal:'), 'Post 1 Send to Chat must populate Day 1 Update text');
+    await page.click('#gkSendDialogCloseX');
+    await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+
+    await page.click('#btnSendPost2Chat');
+    await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
+    const p2DlgTxt = await page.$eval('#gkSendChatText', el => el.value);
+    assert(p2DlgTxt.includes('Showdown Leaderboard') && p2DlgTxt.includes('@Guardian') && p2DlgTxt.includes('https://tiny.cc/wosBDC'), 'Post 2 Send to Chat must populate Leaderboard text');
+    await page.click('#gkSendChatCancelBtn');
+    await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+
+    for (const vp of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }]) {
+      await page.setViewport(vp);
+      const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert(ov <= 1, `Horizontal overflow detected in Showdown Discord hub at ${vp.width}px: ${ov}px`);
+    }
+    await page.setViewport({ width: 1280, height: 900 });
+    await page.evaluate(() => document.getElementById('showdownDiscordPostModal')?.remove());
+    console.log('  ✅ Showdown Admin BotHub Sync & Discord Hub Send to Chat flows passed!');
 
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);
