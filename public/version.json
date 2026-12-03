@@ -1,16 +1,16 @@
 {
-  "version": "3.3.179",
+  "version": "3.3.180",
   "releaseDate": "2026-12-02",
   "forceReload": true,
-  "title": "What's New in v3.3.179",
+  "title": "What's New in v3.3.180",
   "notes": [
-    "Added manager BotHub Showdown sync trigger in Admin Menu.",
-    "Added Send to Chat buttons inside Showdown Discord Post Hub.",
-    "Shortened Showdown 'Total Horns' headers and labels to 'Horns' to save space."
+    "Fixed zero-argument officer permission check blocking Showdown BotHub sync and Discord Hub.",
+    "Shortened Showdown 'DAY WINS' column headers to 'WINS'."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.179",
+    "version": "3.3.180",
     "latestChanges": [
+      "v3.3.180: Fixed zero-arg isAdminUser() fallback blocking Showdown BotHub sync and Discord Post Hub",
       "v3.3.179: Added manager BotHub Showdown sync button and Showdown Send to Chat controls",
       "v3.3.178: Shortened Showdown 'Total Horns' headers and labels to 'Horns' to save space.",
       "v3.3.177: Paused Firebase connections on hidden tabs and cleaned up duplicate listeners",

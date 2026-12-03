@@ -11305,7 +11305,10 @@ window.getAdminLevel = (user) => {
   };
 
 window.isAdminUser = (user) => {
-  return window.getAdminLevel(user) !== false;
+  const resolvedUser = user === undefined
+    ? ((typeof currentUser !== 'undefined' && currentUser) || window.currentUser)
+    : user;
+  return window.getAdminLevel(resolvedUser) !== false;
 };
 
 window.isGoogleAuthVerified = async () => {
@@ -16372,7 +16375,7 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
         mainContent = `${allTimeMvpHtml}
             <div class="card-table-scroll" style="max-height:55vh;">
                <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
-                  <th style="text-align:center;">RANK</th><th>NAME</th><th>HORNS</th><th>DAY WINS</th><th>TOTAL SCORE</th>
+                  <th style="text-align:center;">RANK</th><th>NAME</th><th>HORNS</th><th>WINS</th><th>TOTAL SCORE</th>
                </tr></thead><tbody>${tableRows}</tbody></table>
             </div>`;
     } else {
@@ -16612,7 +16615,7 @@ window.buildShowdownHistoryCardHtml = (activeFilter = 'all') => {
         contentHtml = `${allTimeMvpHtml}
             <div class="card-table-scroll">
                <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
-                  <th>RANK</th><th>NAME</th><th>HORNS</th><th>DAY WINS</th><th>TOTAL</th>
+                  <th>RANK</th><th>NAME</th><th>HORNS</th><th>WINS</th><th>TOTAL</th>
                </tr></thead><tbody>${tableRows}</tbody></table>
             </div>`;
     } else {
@@ -22089,7 +22092,11 @@ https://tiny.cc/wosBDC`;
 };
 
 window.triggerBotHubShowdownSync = async (btnEl = null) => {
-    if (typeof window.isAdminUser === 'function' && !window.isAdminUser()) {
+    const activeUser = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+    const isOfficer = (typeof window.isAdminUser === 'function' && window.isAdminUser(activeUser)) ||
+                      (typeof window.getAdminLevel === 'function' && ['R5', 'R4'].includes(window.getAdminLevel(activeUser))) ||
+                      Boolean(activeUser && activeUser.isAdmin);
+    if (!isOfficer) {
         if (window.showToast) window.showToast("Access Restricted: BotHub remote sync requires officer permissions.", "error");
         return false;
     }
@@ -22109,12 +22116,12 @@ window.triggerBotHubShowdownSync = async (btnEl = null) => {
                 break;
             }
         }
-        const activeUser = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser || {};
+        const senderUser = activeUser || {};
         const reqId = `sd_${Date.now()}`;
         const payload = {
             requestId: reqId,
             day: activeDay,
-            requestedBy: activeUser.chiefName || activeUser.name || 'Admin',
+            requestedBy: senderUser.chiefName || senderUser.name || 'Admin',
             requestedAt: Date.now(),
             status: 'pending'
         };
@@ -45154,7 +45161,7 @@ window.resetBearTrapEvent = async () => {
           ${mvpBannerHtml}
           <div class="card-table-scroll">
             <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
-               <th>RANK</th><th>NAME</th><th>HORNS</th><th>DAY WINS</th><th>TOTAL</th>
+               <th>RANK</th><th>NAME</th><th>HORNS</th><th>WINS</th><th>TOTAL</th>
             </tr></thead><tbody>`;
           
                     if (liveDisplayList.length === 0) {
@@ -45241,7 +45248,7 @@ window.resetBearTrapEvent = async () => {
               ${allTimeMvpHtml}
               <div class="card-table-scroll">
                 <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
-                   <th>RANK</th><th>NAME</th><th>HORNS</th><th>DAY WINS</th><th>TOTAL</th>
+                   <th>RANK</th><th>NAME</th><th>HORNS</th><th>WINS</th><th>TOTAL</th>
                 </tr></thead><tbody>`;
               let currentAllTimeRank = 1;
               allTimeDisplayList.forEach((p, index) => {

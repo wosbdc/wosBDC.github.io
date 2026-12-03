@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.3.180] - 2026-12-02
+- 🛡️ **Admin Check Fix**: Fixed officer guard blocking Showdown sync.
+- 🏆 **Compact Showdown**: Shortened DAY WINS column headers to WINS.
+
 ## [3.3.179] - 2026-12-02
 - 🤖 **BotHub Sync**: Trigger remote Showdown sync in Admin.
 - 📢 **Showdown Chat**: Send Daily Update and Top 4 to chat.

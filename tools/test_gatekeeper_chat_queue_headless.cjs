@@ -141,16 +141,37 @@ async function runHeadlessVerification() {
     await page.goto(`http://localhost:${PORT}/index.html`, { waitUntil: 'domcontentloaded', timeout: 15000 });
     await page.waitForFunction(() => typeof window.openSendToGateKeeperModal === 'function', { timeout: 10000 });
 
-    await page.evaluate(() => {
+    const realAdminChecks = await page.evaluate(() => {
+      window.systemAdmins = window.systemAdmins || {};
+      window.currentUser = { gameId: '318843189' };
+      const rootZeroArg = window.isAdminUser();
+      const rootExplicit = window.isAdminUser(window.currentUser);
+      const explicitNull = window.isAdminUser(null);
+
+      window.currentUser = { gameId: '999999999' };
+      const nonAdminZeroArg = window.isAdminUser();
+
+      window.systemAdmins['555000111'] = 'R4';
+      window.currentUser = { gameId: '555000111' };
+      const r4ZeroArg = window.isAdminUser();
+      delete window.systemAdmins['555000111'];
+
       window.currentUser = { uid: 'adm1', email: 'briandivacox@gmail.com', displayName: 'BrianDCox', gameId: '318843189', isAdmin: true };
-      window.getAdminLevel = () => 'R5';
-      window.isAdminUser = () => true;
       window.idToNameMap = { '318843189': 'BrianDCox' };
       window.isPlayerActiveMember = () => true;
       window.isSleepingMember = () => false;
       window.isBotAccount = () => false;
       window.cleanChiefName = n => n;
       window.flushAutoSaveSdEntry = () => {};
+      return { rootZeroArg, rootExplicit, explicitNull, nonAdminZeroArg, r4ZeroArg };
+    });
+    assert.strictEqual(realAdminChecks.rootZeroArg, true, 'Real unmocked window.isAdminUser() must return true for R5 root admin');
+    assert.strictEqual(realAdminChecks.rootExplicit, true, 'Real window.isAdminUser(user) must return true for R5 root admin');
+    assert.strictEqual(realAdminChecks.explicitNull, false, 'Real window.isAdminUser(null) must stay strict false');
+    assert.strictEqual(realAdminChecks.nonAdminZeroArg, false, 'Real window.isAdminUser() must return false for non-admin user');
+    assert.strictEqual(realAdminChecks.r4ZeroArg, true, 'Real window.isAdminUser() must return true for R4 officer');
+
+    await page.evaluate(() => {
 
       window._queuedPayloads = [];
       window._queueListeners = {};
