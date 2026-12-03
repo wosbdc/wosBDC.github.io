@@ -2643,7 +2643,7 @@ window.submitBulkMembershipManager = async () => {
     }
 };
 
-const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbxPPF7J8IwzFHBdbOvPGM_ZQ_7CfgFr0c3vulQU22jMPIC4t-5J9V1CRXll6Cjw7lw/exec';
+const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbxXcu1MkO8eApCCRBJfG_dg4TzdFHoh9xdmlBDgO1H9ZKA3fPJSsBojI1iQ6Aj2eac/exec';
 const VERCEL_API_BASE = 'https://wos-vercel-proxy.vercel.app/api';
 const VERIFY_PROXY_URL = `${VERCEL_API_BASE}/verify`; // Fallback / secondary proxy
 window.BDC_API_URL = window.BDC_API_URL || 'http://localhost:3188/api';
@@ -50008,6 +50008,7 @@ window.syncRewardsCatalogChangeEverywhere = async (catalogItems, queueOp = null,
       startPdt: it.startPdt || window.utcTimeToPdtStr(sUtc),
       endPdt: it.endPdt || window.utcTimeToPdtStr(eUtc),
       repeatDays: rDays,
+      ...(typeof it.syncToCalendar === 'boolean' ? { syncToCalendar: it.syncToCalendar } : {}),
       status
     };
   });
@@ -50053,11 +50054,11 @@ window.syncRewardsCatalogChangeEverywhere = async (catalogItems, queueOp = null,
     }, 'PUT').catch(e => console.warn('rewards_editor_catalog save warning:', e))
   ]);
 
-  // 3. Queue operation in Firebase (/rewards_editor_queue) & dispatch to Google Apps Script non-blockingly
+  // 3. Queue operation in Firebase (/rewards_editor_queue) & dispatch to Google Apps Script (fallback to queue only if HTTP fails)
   const dispatchQueueOp = (queueOp) => {
     if (!queueOp || !queueOp.action) return;
     const { linkedSyncOps, ...cleanOp } = queueOp;
-    window.saveFirebaseNodeWithFallback('rewards_editor_queue', {
+    const pushFallbackQueue = () => window.saveFirebaseNodeWithFallback('rewards_editor_queue', {
       ...cleanOp,
       timestamp: Date.now()
     }, 'POST').catch(qErr => console.warn('Queue push warning:', qErr));
@@ -50075,9 +50076,12 @@ window.syncRewardsCatalogChangeEverywhere = async (catalogItems, queueOp = null,
         endDate: String(cleanOp.endDate || ''),
         startUtc: String(cleanOp.startUtc || ''),
         endUtc: String(cleanOp.endUtc || ''),
-        repeatDays: String(queueOp.repeatDays || 0)
+        repeatDays: String(queueOp.repeatDays || 0),
+        syncToCalendar: cleanOp.syncToCalendar !== undefined ? (cleanOp.syncToCalendar ? '1' : '0') : ''
       });
-      fetch(`${API_BASE_URL}?${params.toString()}`, { mode: 'no-cors' }).catch(() => null);
+      fetch(`${API_BASE_URL}?${params.toString()}`, { mode: 'no-cors' }).catch(() => pushFallbackQueue());
+    } else {
+      pushFallbackQueue();
     }
 
     if (Array.isArray(linkedSyncOps)) {
@@ -50089,6 +50093,31 @@ window.syncRewardsCatalogChangeEverywhere = async (catalogItems, queueOp = null,
   }
 
   return { catalog: normalizedCatalog, scheduleLive: newScheduleLive };
+};
+
+window.DEFAULT_GCAL_SYNC_TITLES = [
+  'castle battle',
+  'castle battle: sheilds up',
+  "shield's up 8h ( after castle )",
+  '🐻 bear trap #1 🪤',
+  '🐻 bear trap #2 🪤',
+  'crazy joe round 1',
+  'fortress',
+  'foundry battle 1',
+  'foundry battle 2',
+  'canyon clash ( legion 1 )',
+  'alliance championship',
+  'canyon clash ( legion 2 )',
+  'brothers in arms k. e.',
+  "m.p. capain's unlocked",
+  'alliance showdown',
+  'wos update ⛑'
+];
+window.isItemSyncedToGoogleCalendar = (item) => {
+  if (!item) return false;
+  if (typeof item.syncToCalendar === 'boolean') return item.syncToCalendar;
+  const norm = String(item.title || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  return window.DEFAULT_GCAL_SYNC_TITLES.includes(norm);
 };
 
 window.openScheduleEditorModal = async (initialTab = 'search') => {
@@ -50222,6 +50251,7 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
     const curStartPdt = window.utcTimeToPdtStr(curStartUtc);
     const curEndPdt = window.utcTimeToPdtStr(curEndUtc);
     const curRepeatDays = isAddRewardMode ? 0 : Math.max(0, parseInt(selectedItem?.repeatDays, 10) || 0);
+    const curSyncToCal = isAddRewardMode ? (addModeSection === 'timed') : (typeof window.isItemSyncedToGoogleCalendar === 'function' ? window.isItemSyncedToGoogleCalendar(selectedItem) : false);
     const repeatPresets = [
       { days: 0, label: 'Off (One-Time)' },
       { days: 2, label: '🔁 Every 2 Days (48h BT)' },
@@ -50333,11 +50363,13 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
                 }
                 const secMeta = sectionBadgeMeta(item.section);
                 const itemRepeat = Math.max(0, parseInt(item.repeatDays, 10) || 0);
+                const itemGCal = typeof window.isItemSyncedToGoogleCalendar === 'function' ? window.isItemSyncedToGoogleCalendar(item) : false;
                 return `
                   <div class="sch-search-item" data-row="${item.row}" style="padding:10px 12px; border-radius:8px; background:${isSel ? 'rgba(14,165,233,0.16)' : 'var(--card-bg)'}; border:1px solid ${isSel ? 'var(--accent)' : 'var(--border)'}; border-left:4px solid ${statusColor}; cursor:pointer; display:flex; flex-direction:column; gap:4px; transition:0.15s;">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                       <span style="font-weight:bold; font-size:13px; color:var(--text-main);">${escapeHTML(item.title)}</span>
                       <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                        ${itemGCal ? `<span style="font-size:10px; font-weight:800; padding:2px 6px; border-radius:4px; background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; white-space:nowrap;">📅 GCal</span>` : ''}
                         ${itemRepeat > 0 ? `<span style="font-size:10px; font-weight:800; padding:2px 6px; border-radius:4px; background:rgba(16,185,129,0.18); border:1px solid rgba(16,185,129,0.35); color:#34d399; white-space:nowrap;">🔁 Every ${itemRepeat}d</span>` : ''}
                         <span style="font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px; background:${secMeta.bg}; color:${secMeta.color}; white-space:nowrap;">${secMeta.icon} ${secMeta.label}</span>
                       </div>
@@ -50431,6 +50463,15 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
                   ${getRepeatStatusHtml(curRepeatDays)}
                 </div>
               </div>
+
+              <!-- Google Calendar Allowlist Toggle -->
+              <label for="schSyncToCalendarToggle" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px; border:1px solid ${curSyncToCal ? 'rgba(56,189,248,0.45)' : 'var(--border)'}; background:${curSyncToCal ? 'rgba(56,189,248,0.08)' : 'rgba(255,255,255,0.02)'}; cursor:pointer;">
+                <div style="display:flex; flex-direction:column; gap:2px;">
+                  <span style="font-size:12px; font-weight:800; color:${curSyncToCal ? '#38bdf8' : 'var(--text-main)'};">📅 Sync to Google Calendar</span>
+                  <span style="font-size:11px; color:var(--text-muted); line-height:1.35;">Only checked events sync to the alliance Google Calendar. Check this on any existing or new event to add it.</span>
+                </div>
+                <input type="checkbox" id="schSyncToCalendarToggle" ${curSyncToCal ? 'checked' : ''} style="width:18px; height:18px; accent-color:#38bdf8; cursor:pointer; flex-shrink:0;">
+              </label>
 
               <!-- Time Configuration (Locked All-Day for Rewards vs Locked Sheet Times / Unlocked for Timed Events) -->
               ${isRewardLike ? `
@@ -50921,12 +50962,14 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
       const endUtcEl = modal.querySelector('#schSearchEndUtc');
       const secEl = modal.querySelector('#schEditorSectionSelect');
       const repeatEl = modal.querySelector('#schSearchRepeatDays');
+      const gcalEl = modal.querySelector('#schSyncToCalendarToggle');
       const saveBtn = modal.querySelector('#schSaveSearchItemBtn');
 
       const title = String(titleEl?.value || '').trim();
       const startDate = String(startEl?.value || '').trim();
       const endDate = String(endEl?.value || '').trim() || startDate;
       const repeatDays = Math.max(0, parseInt(repeatEl?.value || '0', 10) || 0);
+      const syncToCalendar = Boolean(gcalEl?.checked);
       const itemSec = isAddRewardMode ? String(secEl?.value || 'rewards').trim() : (selectedItem?.section || 'rewards');
       const isItemRewardLike = itemSec !== 'timed';
       const startUtc = window.normalize24HrTimeStr(utcEl?.value || (isItemRewardLike ? '00:00' : '16:00'), isItemRewardLike ? '00:00' : '16:00');
@@ -50966,7 +51009,8 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
             endUtc,
             startPdt: window.utcTimeToPdtStr(startUtc),
             endPdt: window.utcTimeToPdtStr(endUtc),
-            repeatDays
+            repeatDays,
+            syncToCalendar
           };
           catalogItems.push(newItem);
           const shieldSync = window.syncCastleBattleLinkedShieldDates(catalogItems, title, startDate, endDate, repeatDays);
@@ -50984,7 +51028,7 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
           }));
           const res = await window.syncRewardsCatalogChangeEverywhere(
             catalogItems,
-            { action: 'add', section, title, startDate, endDate, startUtc, endUtc, repeatDays, linkedSyncOps },
+            { action: 'add', section, title, startDate, endDate, startUtc, endUtc, repeatDays, syncToCalendar, linkedSyncOps },
             liveData
           );
           catalogItems = res.catalog;
@@ -51016,7 +51060,8 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
             endUtc,
             startPdt: window.utcTimeToPdtStr(startUtc),
             endPdt: window.utcTimeToPdtStr(endUtc),
-            repeatDays
+            repeatDays,
+            syncToCalendar
           };
           const shieldSync = window.syncCastleBattleLinkedShieldDates(catalogItems, title, startDate, endDate, repeatDays);
           catalogItems = shieldSync.catalog;
@@ -51033,7 +51078,7 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
           }));
           const res = await window.syncRewardsCatalogChangeEverywhere(
             catalogItems,
-            { action: 'save', row: selectedRewardRow, section: catalogItems[idx].section || '', title, startDate, endDate, startUtc, endUtc, repeatDays, linkedSyncOps },
+            { action: 'save', row: selectedRewardRow, section: catalogItems[idx].section || '', title, startDate, endDate, startUtc, endUtc, repeatDays, syncToCalendar, linkedSyncOps },
             liveData
           );
           catalogItems = res.catalog;
@@ -51270,12 +51315,14 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
       window._cachedScheduleLive = scheduleObj;
       const ok = await window.saveScheduleToFirebase(scheduleObj);
       if (ok) {
-        window.saveFirebaseNodeWithFallback('rewards_editor_queue', {
+        const pushSyncAllFallback = () => window.saveFirebaseNodeWithFallback('rewards_editor_queue', {
           action: 'syncAll',
           timestamp: Date.now()
         }, 'POST').catch(() => null);
         if (typeof API_BASE_URL !== 'undefined' && API_BASE_URL) {
-          fetch(`${API_BASE_URL}?api=syncScheduleToCalendar`, { mode: 'no-cors' }).catch(() => null);
+          fetch(`${API_BASE_URL}?api=syncScheduleToCalendar`, { mode: 'no-cors' }).catch(() => pushSyncAllFallback());
+        } else {
+          pushSyncAllFallback();
         }
         closeModal();
         if (window.activeViewFunc) window.activeViewFunc();
