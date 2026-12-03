@@ -22114,12 +22114,13 @@ https://tiny.cc/wosBDC`;
             if (window.showToast) window.showToast(`🔄 Reset posted checks for Day ${d}`, "info");
         });
 
-        const openShowdownChatPrompt = (chatTitle, chatBody, defaultTagAll) => {
+        const openShowdownChatPrompt = (chatTitle, chatBody, defaultTagAll, multiPosts = null) => {
             if (typeof window.openSendToGateKeeperModal === 'function') {
                 window.openSendToGateKeeperModal({
                     title: chatTitle,
                     eventName: 'Alliance Showdown',
                     text: chatBody,
+                    posts: multiPosts,
                     defaultTagAll
                 });
             }
@@ -22135,7 +22136,7 @@ https://tiny.cc/wosBDC`;
             openShowdownChatPrompt(`Send Showdown Day ${d} Leaderboard to Chat`, post3Text, false);
         });
         modal.querySelector('#btnSendAllPostsChat')?.addEventListener('click', () => {
-            openShowdownChatPrompt(`Send Showdown Day ${d} All 3 Posts to Chat`, combinedText, true);
+            openShowdownChatPrompt(`Send Showdown Day ${d} All 3 Posts to Chat`, combinedText, true, [post1Text, post2Text, post3Text]);
         });
     };
 
@@ -48788,7 +48789,7 @@ window.estimateGateKeeperChunks = (rawText) => {
   return { cleanText: sanitized, chunks: count };
 };
 
-window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', eventName = 'Event Summary', text = '', defaultTagAll = true } = {}) => {
+window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', eventName = 'Event Summary', text = '', posts = null, defaultTagAll = true } = {}) => {
   const activeUser = currentUser || window.currentUser;
   const isMgr = (typeof window.isAdminUser === 'function' && window.isAdminUser()) ||
                 (typeof window.getAdminLevel === 'function' && ['R5', 'R4'].includes(window.getAdminLevel(activeUser))) ||
@@ -48865,13 +48866,26 @@ window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', even
 
   if (textarea) textarea.value = String(text || '');
 
+  const multiPosts = Array.isArray(posts)
+    ? posts.map(p => String(p || '').trim()).filter(Boolean)
+    : [];
+
   const refreshMeta = () => {
+    if (multiPosts.length >= 2) {
+      if (metaEl) {
+        metaEl.textContent = `${multiPosts.length} separate WOS broadcasts • 5s auto-delay between posts`;
+      }
+      return;
+    }
     const est = window.estimateGateKeeperChunks(textarea?.value || '');
     if (metaEl) {
       metaEl.textContent = `${est.cleanText.length} chars • ${est.chunks} WOS msg${est.chunks === 1 ? '' : 's'}`;
     }
   };
   refreshMeta();
+  if (multiPosts.length >= 2 && textarea) {
+    textarea.readOnly = true;
+  }
   textarea?.addEventListener('input', refreshMeta);
 
   let activeUnsub = null;
@@ -48934,36 +48948,56 @@ window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', even
       return;
     }
 
-    const queueId = `gk_msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const baseMs = Date.now();
+    const batchItems = multiPosts.length >= 2
+      ? multiPosts
+      : [msgText];
+    const baseId = `gk_msg_${baseMs}_${Math.random().toString(36).slice(2, 7)}`;
     const reqBy = (activeUser && activeUser.gameId && window.idToNameMap?.[activeUser.gameId]) ||
                   activeUser?.displayName || activeUser?.name || activeUser?.email || 'Admin';
-    const payload = {
-      id: queueId,
-      eventName: String(eventName || 'Event Summary'),
-      text: msgText,
-      tagAll: Boolean(tagAllEl?.checked),
+    const queuePayloads = batchItems.map((itemText, idx) => ({
+      id: batchItems.length > 1 ? `${baseId}_${idx + 1}` : baseId,
+      eventName: batchItems.length > 1 ? `${String(eventName || 'Event Summary')} (Post ${idx + 1}/${batchItems.length})` : String(eventName || 'Event Summary'),
+      text: itemText,
+      tagAll: idx === 0 ? Boolean(tagAllEl?.checked) : false,
       status: 'pending',
-      createdAt: Date.now(),
+      createdAt: baseMs + (idx * 10),
       requestedBy: String(reqBy),
       source: 'website_event_summary'
-    };
+    }));
+    const queueId = queuePayloads[queuePayloads.length - 1].id;
 
     if (submitBtn) {
       submitBtn.disabled = true;
       submitBtn.textContent = '⏳ Queueing...';
     }
-    setStatusBanner('⏳ Queued! Waiting for GateKeeper Pro (Laptop R15)...', 'pending');
+    setStatusBanner(
+      queuePayloads.length > 1
+        ? `⏳ Queuing ${queuePayloads.length} separate posts (5s staggered dispatch)...`
+        : '⏳ Queued! Waiting for GateKeeper Pro (Laptop R15)...',
+      'pending'
+    );
 
     function applyQueueUpdate(val) {
       if (!val || typeof val !== 'object') return;
       const st = String(val.status || '').toLowerCase();
       if (st === 'pending') {
-        setStatusBanner('⏳ Queued! Waiting for GateKeeper Pro (Laptop R15)...', 'pending');
+        setStatusBanner(
+          queuePayloads.length > 1
+            ? `⏳ Queued ${queuePayloads.length} posts! Waiting for GateKeeper Pro (5s delay between posts)...`
+            : '⏳ Queued! Waiting for GateKeeper Pro (Laptop R15)...',
+          'pending'
+        );
       } else if (st === 'sending') {
         setStatusBanner('⚡ GateKeeper Pro is posting to Alliance Chat...', 'sending');
       } else if (st === 'sent') {
         const ch = val.chunks || 1;
-        setStatusBanner(`✅ Posted to Alliance Chat! (${ch} message${ch === 1 ? '' : 's'})`, 'sent');
+        setStatusBanner(
+          queuePayloads.length > 1
+            ? `✅ Posted all ${queuePayloads.length} messages to Alliance Chat!`
+            : `✅ Posted to Alliance Chat! (${ch} message${ch === 1 ? '' : 's'})`,
+          'sent'
+        );
         if (submitBtn) submitBtn.textContent = '✅ Sent to Chat!';
         cleanupQueueListener();
       } else if (st === 'failed' || st === 'expired') {
@@ -48977,10 +49011,12 @@ window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', even
     }
 
     try {
-      const ok = typeof window.saveFirebaseNodeWithFallback === 'function'
-        ? await window.saveFirebaseNodeWithFallback(`gatekeeper_chat_queue/${queueId}`, payload, 'PUT')
-        : (await set(ref(db, `gatekeeper_chat_queue/${queueId}`), payload), true);
-      if (!ok) throw new Error('Failed to write gatekeeper_chat_queue entry');
+      for (const payload of queuePayloads) {
+        const ok = typeof window.saveFirebaseNodeWithFallback === 'function'
+          ? await window.saveFirebaseNodeWithFallback(`gatekeeper_chat_queue/${payload.id}`, payload, 'PUT')
+          : (await set(ref(db, `gatekeeper_chat_queue/${payload.id}`), payload), true);
+        if (!ok) throw new Error('Failed to write gatekeeper_chat_queue entry');
+      }
 
       if (submitBtn) submitBtn.textContent = '✅ Queued';
 
@@ -53215,7 +53251,7 @@ window.showIosInstallGuide = function() {
       box-shadow: 0 15px 40px rgba(0,0,0,0.8), 0 0 25px ${isApple ? 'rgba(255, 215, 0, 0.25)' : 'rgba(34, 197, 94, 0.25)'};
       border-radius: 20px;
       padding: 14px 18px;
-      z-index: 999999;
+      z-index: 950;
       color: #f1f5f9;
       display: flex;
       align-items: center;

@@ -1,15 +1,16 @@
 {
-  "version": "3.3.181",
+  "version": "3.3.182",
   "releaseDate": "2026-12-02",
   "forceReload": true,
-  "title": "What's New in v3.3.181",
+  "title": "What's New in v3.3.182",
   "notes": [
-    "Split Showdown chat broadcasts into 3 compact WOS-safe posts: Alliance Showdown Report, Inactive Chiefs, and Showdown Leaderboard.",
-    "Removed redundant Won/Lost label and emojis to save WOS chat characters and padded Top 4 to four lines."
+    "Added automatic 5-second staggered dispatch when queuing all 3 Showdown posts to GateKeeper chat.",
+    "Post 1 tags @All once while Post 2 (Inactive Chiefs) and Post 3 (Top 4 Leaderboard) follow cleanly 5 seconds apart."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.181",
+    "version": "3.3.182",
     "latestChanges": [
+      "v3.3.182: Staggered multi-post Send All 3 to Chat into 3 separate GateKeeper queue items with 5s auto-delay",
       "v3.3.181: Split Showdown Discord & WOS Chat Hub into 3 compact posts (Report, Inactive Chiefs, Leaderboard)",
       "v3.3.180: Fixed zero-arg isAdminUser() fallback blocking Showdown BotHub sync and Discord Post Hub",
       "v3.3.179: Added manager BotHub Showdown sync button and Showdown Send to Chat controls",

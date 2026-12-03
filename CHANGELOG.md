@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.3.182] - 2026-12-02
+- ⏱️ **Broadcast Delay**: Staggered multi-post WOS chat queue by 5 seconds.
+
 ## [3.3.181] - 2026-12-02
 - 📝 **Showdown Posts**: Split into three compact WOS-safe posts.
 

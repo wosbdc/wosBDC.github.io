@@ -404,6 +404,22 @@ async function runHeadlessVerification() {
     await page.click('#gkSendChatCancelBtn');
     await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
 
+    const beforeQueueLen = await page.evaluate(() => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).length);
+    await page.click('#btnSendAllPostsChat');
+    await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
+    const multiMeta = await page.$eval('#gkSendChatMeta', el => el.textContent);
+    assert(multiMeta.includes('3 separate WOS broadcasts') && multiMeta.includes('5s'), `Expected 5s multi-post meta note, got "${multiMeta}"`);
+    await page.click('#gkSendChatSubmitBtn');
+    await page.waitForFunction((prev) => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).length >= prev + 3, { timeout: 3000 }, beforeQueueLen);
+    const sdBatchPayloads = await page.evaluate((prev) => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).slice(prev), beforeQueueLen);
+    assert.strictEqual(sdBatchPayloads.length, 3, 'Send All 3 to Chat must enqueue 3 separate GateKeeper queue items');
+    assert(sdBatchPayloads[0].payload.text.includes('Alliance Showdown Report') && sdBatchPayloads[0].payload.tagAll === true, 'Batch item 1 must be Report with @All=true');
+    assert(sdBatchPayloads[1].payload.text.includes('Inactive Chiefs') && sdBatchPayloads[1].payload.tagAll === false, 'Batch item 2 must be Inactive Chiefs with @All=false');
+    assert(sdBatchPayloads[2].payload.text.includes('Showdown Leaderboard') && sdBatchPayloads[2].payload.tagAll === false, 'Batch item 3 must be Leaderboard with @All=false');
+    assert(sdBatchPayloads[0].payload.createdAt < sdBatchPayloads[1].payload.createdAt && sdBatchPayloads[1].payload.createdAt < sdBatchPayloads[2].payload.createdAt, 'Batch createdAt timestamps must preserve chronological 1->2->3 order');
+    await page.click('#gkSendDialogCloseX');
+    await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+
     for (const vp of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }]) {
       await page.setViewport(vp);
       const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
