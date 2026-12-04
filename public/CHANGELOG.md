@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [3.3.186] - 2026-12-03
+- 📅 **Bulk Calendar Sync**: Added 1-click full-database Google Calendar sync button.
+- 🛡️ **Shields Up Match**: Included before-castle Shields Up in calendar allowlist.
+
+## [3.3.185] - 2026-12-03
+- 📅 **Google Calendar Allowlist**: Added 16-event sync allowlist with toggle.
+- 🐻 **Bear Trap Fix**: Eliminated duplicate recurring Google Calendar series.
+
 ## [3.3.184] - 2026-12-03
 - 📅 **Smart Calendar**: Expired events auto-open calendar on current month.
 
