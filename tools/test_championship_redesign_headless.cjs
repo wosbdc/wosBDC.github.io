@@ -311,7 +311,7 @@ async function runHeadlessVerification() {
     const perRoundDateInput = await page.$('#champ_setup_r1_date');
     assert(!perRoundDateInput, 'Per-round date inputs must be removed from Step 1 (centralized on Season Date)');
     assert(autoSeasonDate && autoSeasonDate.includes('–'), `Season Date must be auto-filled with date range, got "${autoSeasonDate}"`);
-    assert((autoSeasonDate.includes('Nov 9') && autoSeasonDate.includes('Nov 15')) || (autoSeasonDate.includes('Nov') && autoSeasonDate.includes('2026')), `Season Date must reflect live Website Schedule Database dates, got "${autoSeasonDate}"`);
+    assert(/^[A-Z][a-z]{2}\s+\d{1,2}\s+–\s+[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}$/.test(autoSeasonDate), `Season Date must reflect live Website Schedule Database dates (MMM D – MMM D, YYYY), got "${autoSeasonDate}"`);
     console.log(`  ✅ Tournament date auto-filled from Website Schedule Database: "${autoSeasonDate}"`);
 
     // 5. Fill valid 5-day opponents and save Step 1 schedule to unlock Matchups

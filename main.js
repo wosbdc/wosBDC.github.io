@@ -5401,6 +5401,11 @@ window.openMercenaryRallyReportModal = async () => {
         broadcastMsg = `🏆 MERCENARY PRESTIGE ALLIANCE UPDATE 🏆\n🎉 ALL 5 PHAETHON BOSSES ARE UNLOCKED!\n⚔️ Next Goal: Final Push for 25/25 Phaethon Masters!\nGreat work alliance! Claim your boss rally rewards! 🛡️🔥`;
     }
 
+    const activeMercUser = currentUser || window.currentUser;
+    const isMercChatMgr = (typeof window.isAdminUser === 'function' && window.isAdminUser()) ||
+                          (typeof window.getAdminLevel === 'function' && ['R5', 'R4'].includes(window.getAdminLevel(activeMercUser))) ||
+                          Boolean(activeMercUser && activeMercUser.isAdmin);
+
     const overlay = document.createElement('div');
     overlay.id = 'mercRallyReportModal';
     overlay.style.cssText = `
@@ -5501,9 +5506,16 @@ window.openMercenaryRallyReportModal = async () => {
             <!-- Modal Footer -->
             <div style="padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--bg-main); flex-wrap: wrap; gap: 10px;">
                 <button onclick="document.getElementById('mercRallyReportModal').remove()" style="background: transparent; border: 1px solid var(--border); color: var(--text-main); padding: 8px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px;">Close</button>
-                <button id="mercCopyBroadcastBtn" onclick="window.copyMercenaryRallyBroadcast()" style="background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; padding: 9px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(16,185,129,0.3); transition: 0.2s;">
-                    📋 Copy Alliance Chat Broadcast
-                </button>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <button id="mercCopyBroadcastBtn" onclick="window.copyMercenaryRallyBroadcast()" style="background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; padding: 9px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 4px 12px rgba(16,185,129,0.3); transition: 0.2s;">
+                        📋 Copy Alliance Chat Broadcast
+                    </button>
+                    ${isMercChatMgr ? `
+                        <button id="mercSendBroadcastChatBtn" type="button" onclick="window.sendMercenaryRallyToChat()" style="background: linear-gradient(135deg, #0ea5e9, #2563eb); color: white; border: none; padding: 9px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 4px 12px rgba(14,165,233,0.3); transition: 0.2s;">
+                            📢 Send to Chat
+                        </button>
+                    ` : ''}
+                </div>
             </div>
 
         </div>
@@ -5530,6 +5542,23 @@ window.openMercenaryRallyReportModal = async () => {
             fallback(text);
         }
     };
+};
+
+window.sendMercenaryRallyToChat = () => {
+    const ta = document.getElementById('mercRallyBroadcastText');
+    const text = ta ? ta.value : '';
+    if (!text.trim()) {
+        if (window.showToast) window.showToast("No rally broadcast message available to send.", "error");
+        return;
+    }
+    if (typeof window.openSendToGateKeeperModal === 'function') {
+        window.openSendToGateKeeperModal({
+            title: 'Send Mercenary Rally to Chat',
+            eventName: 'Mercenary Prestige',
+            text,
+            defaultTagAll: true
+        });
+    }
 };
 
 window.syncBossProgressFromMasters = async (rosterMasterCount) => {

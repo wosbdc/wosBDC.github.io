@@ -76,6 +76,8 @@ function runStaticVerification() {
   assert(mainJs.includes('id="adm_champ_send_full_chat_btn"'), 'Admin Matchups bottom bar must include Send Full Report button');
   assert(mainJs.includes('id="pub_champ_r${rNum}_send_chat_btn"'), 'Public Matchups round card must include manager-gated Send to Chat button');
   assert(mainJs.includes('id="pub_champ_send_full_chat_btn"'), 'Public Matchups banner must include manager-gated Send Full Report button');
+  assert(mainJs.includes('window.sendMercenaryRallyToChat ='), 'main.js must define window.sendMercenaryRallyToChat');
+  assert(mainJs.includes('id="mercSendBroadcastChatBtn"'), 'Mercenary Rally Report modal must include #mercSendBroadcastChatBtn');
   console.log('  ✅ All static bindings & security rules verified!');
 }
 
@@ -428,6 +430,51 @@ async function runHeadlessVerification() {
     await page.setViewport({ width: 1280, height: 900 });
     await page.evaluate(() => document.getElementById('showdownDiscordPostModal')?.remove());
     console.log('  ✅ Showdown Admin BotHub Sync & Discord Hub Send to Chat flows passed!');
+
+    // Mercenary Prestige Live Rally Report -> Send to Chat + R2 non-admin gate verification
+    await page.evaluate(async () => {
+      window.fetchMercenaryData = async () => ({
+        '318843189': { scoutLevel: 15, signedUp: true },
+        '345120987': { scoutLevel: 5, signedUp: true }
+      });
+      window.fetchMercenaryBossProgress = async () => ({ lv1: 10, lv2: 8, lv3: 4, lv4: 0, lv5: 0 });
+      await window.openMercenaryRallyReportModal();
+    });
+    await page.waitForSelector('#mercSendBroadcastChatBtn', { timeout: 5000 });
+    const mercBeforeLen = await page.evaluate(() => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).length);
+    await page.click('#mercSendBroadcastChatBtn');
+    await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
+    const mercDlgTxt = await page.$eval('#gkSendChatText', el => el.value);
+    assert(mercDlgTxt.includes('MERCENARY PRESTIGE'), `Expected Mercenary Prestige rally broadcast text, got "${mercDlgTxt}"`);
+    await page.click('#gkSendChatSubmitBtn');
+    await page.waitForFunction((prev) => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).length > prev, { timeout: 3000 }, mercBeforeLen);
+    const mercQueued = await page.evaluate(() => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).pop());
+    assert.strictEqual(mercQueued.payload.eventName, 'Mercenary Prestige', 'Queued payload eventName must be Mercenary Prestige');
+    assert.strictEqual(mercQueued.payload.tagAll, true, 'Mercenary Rally Send to Chat must default to @All = true');
+    await page.click('#gkSendDialogCloseX');
+    await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+    await page.evaluate(() => document.getElementById('mercRallyReportModal')?.remove());
+
+    // Confirm non-admin R2 user does NOT see #mercSendBroadcastChatBtn
+    const r2SeesMercChatBtn = await page.evaluate(async () => {
+      const origUser = window.currentUser;
+      const origIsAdmin = window.isAdminUser;
+      const origGetLvl = window.getAdminLevel;
+      try {
+        window.currentUser = { uid: 'r2_uid', name: 'RegularMember', isAdmin: false, adminLevel: 'R2' };
+        window.isAdminUser = () => false;
+        window.getAdminLevel = () => 'R2';
+        await window.openMercenaryRallyReportModal();
+        return document.getElementById('mercSendBroadcastChatBtn') !== null;
+      } finally {
+        document.getElementById('mercRallyReportModal')?.remove();
+        window.currentUser = origUser;
+        window.isAdminUser = origIsAdmin;
+        window.getAdminLevel = origGetLvl;
+      }
+    });
+    assert.strictEqual(r2SeesMercChatBtn, false, 'Non-admin R2 member must NOT see #mercSendBroadcastChatBtn in Live Rally Report');
+    console.log('  ✅ Mercenary Prestige Live Rally Report Send to Chat + R4/R5 manager gate passed!');
 
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);

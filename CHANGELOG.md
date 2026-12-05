@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.3.187] - 2026-12-05
+- 📢 **Mercenary Chat**: Added Send to Chat in Live Rally Report.
+
 ## [3.3.186] - 2026-12-03
 - 📅 **Bulk Calendar Sync**: Added 1-click full-database Google Calendar sync button.
 - 🛡️ **Shields Up Match**: Included before-castle Shields Up in calendar allowlist.

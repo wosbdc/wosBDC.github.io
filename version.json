@@ -1,13 +1,13 @@
 {
-  "version": "3.3.186",
-  "releaseDate": "2026-12-03",
+  "version": "3.3.187",
+  "releaseDate": "2026-12-05",
   "forceReload": true,
-  "title": "What's New in v3.3.186",
+  "title": "What's New in v3.3.187",
   "notes": [
-    "Added 1-click bulk Google Calendar sync button and pre-castle Shields Up allowlist match."
+    "Added Send to Chat button in Mercenary Prestige Live Rally Report modal wired to GateKeeper queue."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.186",
+    "version": "3.3.187",
     "latestChanges": [
       "v3.3.182: Staggered multi-post Send All 3 to Chat into 3 separate GateKeeper queue items with 5s auto-delay",
       "v3.3.181: Split Showdown Discord & WOS Chat Hub into 3 compact posts (Report, Inactive Chiefs, Leaderboard)",
