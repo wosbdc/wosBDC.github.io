@@ -1,36 +1,42 @@
-# Implementation Plan: Live Countdown Timer for Verification Rate Limits (Cooldown)
+# Implementation Plan: Global Auto-Sleep Bandwidth Shield (`v3.4.0`)
 
 ## Problem Statement
-When players request or verify in-game codes too frequently, Century Games returns error `101031018` ("Too many requests. Please wait about 30–60 seconds and try again").
-Currently, the website displays this as an error message or toast, leaving the user guessing when they can retry. The user requested:
-*"can we build a count down if we get the cooldown msg somewhere there"* (showing the modal feedback box and action buttons).
+Unattended visitor browsers keep Firebase RTDB WebSockets open and run periodic background intervals (`version.json` checks, presence heartbeats, GitHub status checks, and live countdown tickers), consuming continuous database bandwidth and battery. Meanwhile, kiosk displays (`?kiosk=1`) or explicit keep-alive tabs (`?keepalive=1`) must remain permanently awake.
 
-## Solution Architecture
-1. **Helper Functions**:
-   - `window.isWosRateLimitError(err, data)`: Robust check for rate limit error codes (`101031018`, `40001`, `40003`, or `"too many requests"` / `"rate limit"` strings).
-   - `window.startVerificationCooldownTimer({ durationSec = 60, feedbackEl, buttons = [], onComplete })`:
-     - Updates `feedbackEl` live every second with an amber countdown badge: `⏳ [Code 101031018] Too many requests. Cooldown remaining: <span ...>Xs</span>`.
-     - Disables action buttons (such as `Send Code`, `Verify & Bind`, `Resend`) and sets their text to `⏳ Wait Xs...`.
-     - When countdown reaches 0s, clears timer, restores original button states/HTML, and displays `✅ Cooldown complete! You may now request or verify a code.`.
-2. **Integration Surfaces**:
-   - **Account Hub 30-Day Sync Modal** (`openAccountHubVerifyModal`):
-     - `sendBtn` catch block: triggers cooldown timer for `[sendBtn, submitCodeBtn]` if rate limited.
-     - `submitCodeBtn` catch block: triggers cooldown timer for `[submitCodeBtn, sendBtn]` if rate limited.
-   - **Alt Character 30-Day Sync Modal** (`openAltVerifyModal`):
-     - `sendBtn` catch block: triggers cooldown timer for `[sendBtn, submitCodeBtn]` if rate limited.
-     - `submitCodeBtn` catch block: triggers cooldown timer for `[submitCodeBtn, sendBtn]` if rate limited.
-   - **Account Settings / Verification Fallback Modal** (lines ~12340–12460):
-     - `resendBtn` and `submitBtn` catch blocks: triggers cooldown timer on `feedback`.
-   - **Auth / Register Page In-Game Verification Box** (lines ~28210–28350):
-     - `resendBtn`, `confirmBtn`, and `verifyBtn`: triggers cooldown timer on `feedback` / `verificationArea`.
-   - **Alt Auto Link Modal** (lines ~37690–37770):
-     - `altAutoSendCodeBtn` and `altAutoConfirmCodeBtn`: triggers cooldown timer on `altAutoFeedback`.
-3. **Automated Verification**:
-   - Dedicated headless test script (`tools/test_cooldown_countdown.cjs`) simulating rate limit response (`101031018`), verifying timer starts, updates DOM every second, disables buttons, and restores on completion.
-   - Run full website build and test suite (`npm run build`).
-4. **App Store Style Changelog & Version Bump**:
-   - Bump version to `3.3.88` across `package.json`, `version.json`, and `public/version.json`.
-   - Add App Store style bullets in `CHANGELOG.md` & `public/CHANGELOG.md` (strictly $\le 10$ words per bullet).
-5. **Git Commit & Push**:
-   - Title: `v3.3.88 : Added live countdown timer for in-game verification rate limits`
-   - Include multi-line `Mini Summary:` bullets.
+## Architecture & Implementation Details
+
+### 1. Exemption & State Management (`main.js`)
+- Define `window.__WOS_AUTO_SLEEP__ = false` at startup.
+- Implement `isExempt()` checking `window.location.search` for `kiosk=1` or `keepalive=1` (via `URLSearchParams` and regex boundary check).
+- Expose `window.__WOS_SLEEP_SHIELD__ = { enterSleep, wake, isSleeping, isExempt }`.
+- Unify with existing `window.handleFirebaseVisibilityChange`, `window.getFirebaseBandwidthGuardState`, and `window._fbVisibilityPauseDelayMs` (updated default `60000`ms = 60s grace) so existing Phase 7 tests in `tools/test_bot_radar_headless.cjs` pass seamlessly.
+
+### 2. Hidden-Tab (60s Grace) & Visible-Tab Idle (15 min) Triggers (`main.js`)
+- **Hidden-Tab Auto-Sleep**: Listen to `visibilitychange` and `pagehide`. When hidden (and not exempt), start a `60,000ms` timer (`window._fbVisibilityPauseDelayMs`); if still hidden when it fires, call `enterSleep('hidden')`.
+- **Visible-Tab Idle Sleep**: Listen to `pointerdown`, `keydown`, `scroll`, `touchstart`, and `mousemove` (activity timer reset throttled `>= 2000ms`). If visible and untouched for `15 minutes` (`900,000ms`, configurable via `window._wosIdleSleepDelayMs`), call `enterSleep('idle')`.
+- **On `enterSleep(reason)`**:
+  - Refuse if `isExempt()` returns `true`.
+  - Set `sleeping = true` and `window.__WOS_AUTO_SLEEP__ = true`.
+  - Sever Firebase RTDB connection cleanly via `goOffline(db)` and sync `window._fbVisibilityState`.
+  - Short-circuit all background `setInterval` loops while `window.__WOS_AUTO_SLEEP__` is `true`:
+    - `src/firebase.js`: `_wosPresenceHeartbeatInterval` (45s heartbeat).
+    - `main.js`: `checkAppVersion` (30s `version.json` poll), `checkDeploymentStatus` (60s dev poll), `updateNewMemberBadge`, `_botRadarInterval`, `maintenanceCountdownInterval`, `_champCooldownInterval`, `_shieldTickerInterval`, `_autoJoinTickerInterval`, `_bellCountdownInterval`, `_eventReminderTickerInterval`, `_homeCountdownInterval`, `_scheduleCountdownTimer`, `updateGlobalTimers`, FC badge scanner, and `pollInterval`.
+  - Render/show `#autoSleepBanner` (sleek dark-glass bottom banner, responsive across 375px/768px/1280px):
+    `'💤 Live updates paused to save bandwidth — tap or move mouse to resume'`.
+
+### 3. Instant Seamless Wake (`main.js`)
+- On `visibilitychange` back to `'visible'`, `pageshow` when visible, OR any user interaction (`pointerdown`, `click`, `keydown`, `scroll`, `touchstart`, `mousemove`) while `sleeping === true`:
+  - Set `sleeping = false` and `window.__WOS_AUTO_SLEEP__ = false`.
+  - Hide/remove `#autoSleepBanner`.
+  - Reconnect Firebase RTDB via `goOnline(db)` and sync `window._fbVisibilityState`.
+  - Trigger cooldown-guarded fresh sync (`>= 10s` anti-thrash cooldown) refreshing schedule/badge/id-map caches and calling `checkAppVersion()` (preserving 60s `wos_last_auto_reload_ts` anti-loop reload guard).
+
+### 4. Styling (`style.css`)
+- Add responsive dark-glass styling for `#autoSleepBanner` ensuring `max-width: calc(100vw - 24px)`, clean wrapping on 375px mobile, high contrast, and zero horizontal overflow.
+
+### 5. Verification, Versioning & Deployment
+- Clean house in `backups/`: remove `wos_website_backup_pre_v3.3.184.tar.gz`, create `wos_website_backup_pre_v3.4.0.tar.gz` (retaining strictly 2 backups).
+- Bump version cleanly under `.99` rollover cap to `3.4.0` in `package.json`, `version.json`, `public/version.json`, `public/sw.js`, `index.html`, `main.js`, `CHANGELOG.md`, and `public/CHANGELOG.md`.
+- Add headless Chrome test suite `tools/test_auto_sleep_shield_headless.cjs` and wire into `package.json` `build` script.
+- Run full `npm run build` (all unit + headless Chrome suites), verify 0 console/page/404/500 errors and 0 horizontal overflow across 375px, 768px, 1280px.
+- Commit and push to `origin/main` (GitHub Pages) and check Firebase Hosting configuration.

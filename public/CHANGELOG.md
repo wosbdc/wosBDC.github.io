@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.0] - 2026-12-05
+- 💤 **Auto-Sleep**: Pauses Firebase and polls on idle tabs.
+- ⚡ **Instant Wake**: Tap or move mouse to resume.
+- 🖥️ **Kiosk Exempt**: Keep `?kiosk=1` and `?keepalive=1` tabs always live.
+
 ## [3.3.187] - 2026-12-05
 - 📢 **Mercenary Chat**: Added Send to Chat in Live Rally Report.
 
