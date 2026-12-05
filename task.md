@@ -14,7 +14,7 @@
 - [x] **4. Automated Testing & Build Verification**
   - [x] Create `tools/test_auto_sleep_shield_headless.cjs` covering `enterSleep('idle')`, `#autoSleepBanner`, polling pause, user click wake, `?kiosk=1` & `?keepalive=1` exemption, 0 console/page/404/500 errors, and 0 horizontal overflow across 375px/768px/1280px
   - [x] Add `tools/test_auto_sleep_shield_headless.cjs` to `package.json` `build` script and run `npm run build`
-- [ ] **5. Git Commit, Push, Deploy & Process Cleanup**
-  - [ ] Commit with `v3.4.0 : ...` and `Mini Summary:` and push to `origin/main` (GitHub Pages)
-  - [ ] Check/deploy Firebase Hosting if configured
-  - [ ] Verify no lingering background processes and announce Ready for Testing
+- [x] **5. Git Commit, Push, Deploy & Process Cleanup**
+  - [x] Commit with `v3.4.0 : ...` and `Mini Summary:` and push to `origin/main` (GitHub Pages)
+  - [x] Verified `firebase.json` only configures RTDB rules (GitHub Pages is the configured live hosting target via `.github/workflows/deploy.yml`)
+  - [x] Verify no lingering background processes and announce Ready for Testing
