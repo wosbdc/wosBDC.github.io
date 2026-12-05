@@ -1,14 +1,16 @@
 {
-  "version": "3.3.187",
+  "version": "3.4.0",
   "releaseDate": "2026-12-05",
   "forceReload": true,
-  "title": "What's New in v3.3.187",
+  "title": "What's New in v3.4.0",
   "notes": [
-    "Added Send to Chat button in Mercenary Prestige Live Rally Report modal wired to GateKeeper queue."
+    "Added global Auto-Sleep Bandwidth Shield for hidden and idle tabs.",
+    "Added instant tap/mouse wake and ?kiosk=1 / ?keepalive=1 exemptions."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.3.187",
+    "version": "3.4.0",
     "latestChanges": [
+      "v3.4.0: Global Auto-Sleep Bandwidth Shield for unattended and background tabs",
       "v3.3.182: Staggered multi-post Send All 3 to Chat into 3 separate GateKeeper queue items with 5s auto-delay",
       "v3.3.181: Split Showdown Discord & WOS Chat Hub into 3 compact posts (Report, Inactive Chiefs, Leaderboard)",
       "v3.3.180: Fixed zero-arg isAdminUser() fallback blocking Showdown BotHub sync and Discord Post Hub",

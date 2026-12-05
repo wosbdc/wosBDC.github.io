@@ -1,25 +1,20 @@
-# Task List: Mercenary Prestige Remodel (`v3.3.133`)
+# Task List: Global Auto-Sleep Bandwidth Shield (`v3.4.0`)
 
 - [x] **1. Clean House & Pre-Change Backup**
-  - [x] Delete `wos_website_backup_pre_v3.3.131.tar.gz` and create `wos_website_backup_pre_v3.3.133.tar.gz` (strict 2-backup retention: `pre_v3.3.132` & `pre_v3.3.133`)
-- [x] **2. Core Data & Boss Auto-Sync Engine in `main.js`**
-  - [x] Update `fetchMercenaryData` to read `scoutLevel` (0, 5, 10, 15, 20, 25)
-  - [x] Create `window.updateMercenaryScoutLevel(gameId, level)` with automatic `signedUp` synchronization
-  - [x] Implement `window.computeAndSyncMercenaryBossProgress()` evaluating actual Scout Levels against Boss Unlock thresholds (5, 10, 15, 20) with background Firebase sync
-  - [x] Update `window.executeMercenaryReset` pipeline to reset `scoutLevel` to 0
-- [x] **3. UI Remodel in `views.mercenaryAdmin` & `views.mercenary`**
-  - [x] Elevate the 5 Phaethon Boss Unlock meters to the top Command Deck
-  - [x] Add 1-Tap Milestone Pills `[ 0 ] [ 5 ] [ 10 ] [ 15 ] [ 20 ] [ 25 ★ Done ]` to each roster row
-  - [x] Add Quick Filter Pills above roster: `All | 🔥 Needs Push | ★ Completed 25`
-  - [x] Implement `window.openMercenaryRallyReportModal()` with gap analysis, member callouts, and 1-click in-game broadcast generator
-  - [x] Update public view `views.mercenary` to display milestone badges and top command deck
-- [x] **4. Test Suite & Headless Chrome Verification**
-  - [x] Create `tools/test_mercenary_remodel_headless.cjs` to test milestone clicks, real-time boss recalculation, modal broadcast, and mobile/desktop responsiveness
-  - [x] Run full project build (`cmd /c npm run build`) - 100% pass across all test suites
-- [x] **5. Version Bump & App Store Changelog (`v3.3.133`)**
-  - [x] Bump version to `3.3.133` in `package.json`, `version.json`, and `public/version.json`
-  - [x] Update `CHANGELOG.md` and `public/CHANGELOG.md` with App Store style notes ($\le 10$ words per bullet)
-- [x] **6. Git Commit, Push & Process Cleanup**
-  - [x] Commit and push to GitHub `origin/main` with `v3.3.133 : Remodeled Mercenary Prestige Tracker with milestone scout levels and real-time rally deck`
-  - [x] Proactively terminate background tasks and processes
-  - [x] Explicitly announce "Ready for Testing" to the user
+  - [x] Delete `backups/wos_website_backup_pre_v3.3.184.tar.gz` and create `backups/wos_website_backup_pre_v3.4.0.tar.gz` (excluding `.git`, `node_modules`, `dist`, `backups`) keeping strictly 2 backups
+- [x] **2. Implement Auto-Sleep Bandwidth Shield (`src/firebase.js`, `main.js`, `style.css`)**
+  - [x] Guard `window._wosPresenceHeartbeatInterval` in `src/firebase.js` with `!window.__WOS_AUTO_SLEEP__`
+  - [x] Implement exemption (`?kiosk=1`, `?keepalive=1`), 60s hidden-tab sleep (`visibilitychange`, `pagehide`), 15-min visible-tab idle sleep (throttled `>= 2s` activity tracking), `enterSleep(reason)`, `wake(reason)`, and `window.__WOS_SLEEP_SHIELD__` in `main.js`
+  - [x] Guard all background `setInterval` polls (`checkAppVersion`, `checkDeploymentStatus`, timers, tickers) while `window.__WOS_AUTO_SLEEP__` is `true`
+  - [x] Implement `#autoSleepBanner` sleek dark-glass UI in `main.js` & `style.css` with zero mobile overflow
+  - [x] Implement 10s anti-thrash wake sync + `checkAppVersion()` preserving 60s anti-loop reload guard
+- [x] **3. Version Bump & App Store Changelog (`v3.4.0`)**
+  - [x] Bump version to `3.4.0` in `package.json`, `version.json`, `public/version.json`, `public/sw.js`, `index.html`, and `main.js`
+  - [x] Update `CHANGELOG.md` and `public/CHANGELOG.md` with App Store style entries (<= 10 words/bullet)
+- [x] **4. Automated Testing & Build Verification**
+  - [x] Create `tools/test_auto_sleep_shield_headless.cjs` covering `enterSleep('idle')`, `#autoSleepBanner`, polling pause, user click wake, `?kiosk=1` & `?keepalive=1` exemption, 0 console/page/404/500 errors, and 0 horizontal overflow across 375px/768px/1280px
+  - [x] Add `tools/test_auto_sleep_shield_headless.cjs` to `package.json` `build` script and run `npm run build`
+- [ ] **5. Git Commit, Push, Deploy & Process Cleanup**
+  - [ ] Commit with `v3.4.0 : ...` and `Mini Summary:` and push to `origin/main` (GitHub Pages)
+  - [ ] Check/deploy Firebase Hosting if configured
+  - [ ] Verify no lingering background processes and announce Ready for Testing

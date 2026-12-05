@@ -56,6 +56,7 @@ export function initPresence() {
   });
 
   const writePresenceHeartbeat = () => {
+    if (window.__WOS_AUTO_SLEEP__) return;
     set(myConnectionsRef, { ts: serverTimestamp() }).catch(() => null);
   };
 
@@ -63,7 +64,7 @@ export function initPresence() {
   const connectedRef = ref(db, '.info/connected');
   onValue(connectedRef, (snap) => {
     isConnected = snap.val() === true;
-    if (isConnected) {
+    if (isConnected && !window.__WOS_AUTO_SLEEP__) {
       // Register onDisconnect inside .info/connected BEFORE writing so reconnects never orphan entries
       onDisconnect(myConnectionsRef).remove().then(() => {
         writePresenceHeartbeat();
@@ -75,7 +76,7 @@ export function initPresence() {
 
   if (!window._wosPresenceHeartbeatInterval) {
     window._wosPresenceHeartbeatInterval = setInterval(() => {
-      if (isConnected && document.visibilityState !== 'hidden') {
+      if (isConnected && !window.__WOS_AUTO_SLEEP__ && document.visibilityState !== 'hidden') {
         writePresenceHeartbeat();
       }
     }, 45000);

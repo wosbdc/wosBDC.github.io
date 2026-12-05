@@ -2716,6 +2716,7 @@ window.callBdcBackend = async (action, payload = {}, options = {}) => {
       };
 
       const pollInterval = setInterval(async () => {
+        if (window.__WOS_AUTO_SLEEP__) return;
         if (resolved) {
           clearInterval(pollInterval);
           return;
@@ -7651,53 +7652,284 @@ onValue(ref(db, 'bot_status'), (snap) => {
   }
 });
 
-// ── Hidden-Tab Firebase Bandwidth Guard (v3.3.177) ──
-// Pauses RTDB socket 30s after a tab is hidden so backgrounded tabs consume 0 bandwidth.
-window._fbVisibilityPauseDelayMs = 30000;
+// ── Global Website-Level Auto-Sleep Bandwidth Shield (v3.4.0) ──
+// Drops unattended tabs (hidden >60s or visible idle >15m) to 0 KB/sec Firebase & polling bandwidth.
+window.__WOS_AUTO_SLEEP__ = false;
+window._fbVisibilityPauseDelayMs = 60000;
+window._wosIdleSleepDelayMs = 900000; // 15 minutes
 window._fbVisibilityTimer = null;
+window._wosIdleSleepTimer = null;
 window._fbVisibilityState = {
   paused: false,
+  sleeping: false,
+  reason: null,
+  exempt: false,
   offlineCount: 0,
   onlineCount: 0,
+  wakeSyncCount: 0,
+  lastWakeSyncAt: 0,
   lastState: typeof document !== 'undefined' ? document.visibilityState : 'visible'
 };
-window.handleFirebaseVisibilityChange = (forcedState) => {
-  const visState = forcedState || (typeof document !== 'undefined' ? document.visibilityState : 'visible');
-  window._fbVisibilityState.lastState = visState;
-  if (visState === 'hidden') {
-    if (window._fbVisibilityTimer || window._fbVisibilityState.paused) return;
-    const delay = Math.max(0, Number(window._fbVisibilityPauseDelayMs) || 30000);
-    window._fbVisibilityTimer = setTimeout(() => {
-      window._fbVisibilityTimer = null;
-      if (window._fbVisibilityState.lastState === 'hidden' && !window._fbVisibilityState.paused) {
-        window._fbVisibilityState.paused = true;
-        window._fbVisibilityState.offlineCount += 1;
-        try { goOffline(db); } catch (_) {}
-      }
-    }, delay);
-  } else {
+
+(function initAutoSleepBandwidthShield() {
+  const BANNER_ID = 'autoSleepBanner';
+  const BANNER_TEXT = '💤 Live updates paused to save bandwidth — tap or move mouse to resume';
+  const WAKE_SYNC_COOLDOWN_MS = 10000; // 10s anti-thrash cooldown
+  const ACTIVITY_THROTTLE_MS = 2000;   // >= 2s activity throttle
+
+  let sleeping = false;
+  let lastActivityResetAt = 0;
+  let lastWakeSyncAt = 0;
+
+  const isExempt = () => {
+    try {
+      const search = (typeof window !== 'undefined' && window.location && window.location.search) ? window.location.search : '';
+      if (!search) return false;
+      const params = new URLSearchParams(search);
+      return params.get('kiosk') === '1' || params.get('keepalive') === '1' || /(?:^\?|&)(?:kiosk|keepalive)=1(?:&|$)/i.test(search);
+    } catch (_) {
+      return false;
+    }
+  };
+
+  window._fbVisibilityState.exempt = isExempt();
+
+  const clearHiddenTimer = () => {
     if (window._fbVisibilityTimer) {
       clearTimeout(window._fbVisibilityTimer);
       window._fbVisibilityTimer = null;
     }
-    if (window._fbVisibilityState.paused) {
-      window._fbVisibilityState.paused = false;
+  };
+
+  const clearIdleTimer = () => {
+    if (window._wosIdleSleepTimer) {
+      clearTimeout(window._wosIdleSleepTimer);
+      window._wosIdleSleepTimer = null;
+    }
+  };
+
+  const showAutoSleepBanner = () => {
+    if (typeof document === 'undefined' || !document.body) return;
+    let banner = document.getElementById(BANNER_ID);
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = BANNER_ID;
+      banner.setAttribute('role', 'status');
+      banner.setAttribute('aria-live', 'polite');
+      banner.textContent = BANNER_TEXT;
+      banner.addEventListener('click', (e) => {
+        e.stopPropagation();
+        wake('banner_click');
+      });
+      document.body.appendChild(banner);
+    } else {
+      banner.textContent = BANNER_TEXT;
+      banner.style.display = 'flex';
+    }
+    banner.classList.add('active');
+  };
+
+  const hideAutoSleepBanner = () => {
+    if (typeof document === 'undefined') return;
+    const banner = document.getElementById(BANNER_ID);
+    if (banner) {
+      banner.classList.remove('active');
+      banner.remove();
+    }
+  };
+
+  const resetIdleTimer = (force = false) => {
+    if (isExempt() || sleeping) {
+      clearIdleTimer();
+      return;
+    }
+    const now = Date.now();
+    if (!force && (now - lastActivityResetAt) < ACTIVITY_THROTTLE_MS && window._wosIdleSleepTimer) {
+      return;
+    }
+    lastActivityResetAt = now;
+    clearIdleTimer();
+    const idleDelay = Math.max(50, Number(window._wosIdleSleepDelayMs) || 900000);
+    window._wosIdleSleepTimer = setTimeout(() => {
+      window._wosIdleSleepTimer = null;
+      if (!sleeping && !isExempt()) {
+        enterSleep('idle');
+      }
+    }, idleDelay);
+  };
+
+  const runWakeSync = () => {
+    const now = Date.now();
+    if ((now - lastWakeSyncAt) < WAKE_SYNC_COOLDOWN_MS) {
+      return false;
+    }
+    lastWakeSyncAt = now;
+    window._fbVisibilityState.lastWakeSyncAt = now;
+    window._fbVisibilityState.wakeSyncCount += 1;
+
+    try {
+      if (typeof window.checkAppVersion === 'function') {
+        window.checkAppVersion(false);
+      }
+    } catch (_) {}
+
+    try {
+      if (typeof window.updateNewMemberBadge === 'function') {
+        window.updateNewMemberBadge();
+      }
+    } catch (_) {}
+
+    try {
+      if (typeof window.refreshIdToNameMap === 'function') {
+        window.refreshIdToNameMap().catch(() => null);
+      }
+    } catch (_) {}
+
+    try {
+      if (typeof window.fetchScheduleLiveData === 'function') {
+        window.fetchScheduleLiveData().catch(() => null);
+      }
+    } catch (_) {}
+
+    try {
+      if (typeof window.updateGlobalTimers === 'function') {
+        window.updateGlobalTimers();
+      }
+    } catch (_) {}
+
+    return true;
+  };
+
+  const enterSleep = (reason = 'idle') => {
+    const exempt = isExempt();
+    window._fbVisibilityState.exempt = exempt;
+    if (exempt) return false;
+
+    clearHiddenTimer();
+    clearIdleTimer();
+
+    if (sleeping) {
+      window.__WOS_AUTO_SLEEP__ = true;
+      showAutoSleepBanner();
+      return true;
+    }
+
+    sleeping = true;
+    window.__WOS_AUTO_SLEEP__ = true;
+    window._fbVisibilityState.sleeping = true;
+    window._fbVisibilityState.paused = true;
+    window._fbVisibilityState.reason = String(reason || 'idle');
+    window._fbVisibilityState.offlineCount += 1;
+
+    try { goOffline(db); } catch (_) {}
+    showAutoSleepBanner();
+    return true;
+  };
+
+  const wake = (reason = 'manual') => {
+    clearHiddenTimer();
+    const wasSleeping = sleeping;
+
+    sleeping = false;
+    window.__WOS_AUTO_SLEEP__ = false;
+    window._fbVisibilityState.sleeping = false;
+    window._fbVisibilityState.paused = false;
+    window._fbVisibilityState.reason = null;
+    window._fbVisibilityState.exempt = isExempt();
+
+    hideAutoSleepBanner();
+
+    if (wasSleeping) {
       window._fbVisibilityState.onlineCount += 1;
       try { goOnline(db); } catch (_) {}
+      runWakeSync();
     }
+
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+      resetIdleTimer(true);
+    }
+    return wasSleeping;
+  };
+
+  const isSleeping = () => sleeping;
+
+  window.handleFirebaseVisibilityChange = (forcedState) => {
+    const visState = forcedState || (typeof document !== 'undefined' ? document.visibilityState : 'visible');
+    window._fbVisibilityState.lastState = visState;
+    window._fbVisibilityState.exempt = isExempt();
+
+    if (visState === 'hidden') {
+      if (isExempt()) return;
+      clearIdleTimer();
+      if (window._fbVisibilityTimer || sleeping) return;
+      const delay = Math.max(0, Number(window._fbVisibilityPauseDelayMs) || 60000);
+      window._fbVisibilityTimer = setTimeout(() => {
+        window._fbVisibilityTimer = null;
+        if (window._fbVisibilityState.lastState === 'hidden' && !sleeping && !isExempt()) {
+          enterSleep('hidden');
+        }
+      }, delay);
+    } else {
+      clearHiddenTimer();
+      if (sleeping) {
+        wake('visible');
+      } else {
+        resetIdleTimer(true);
+      }
+    }
+  };
+
+  window.getFirebaseBandwidthGuardState = () => ({
+    ...window._fbVisibilityState,
+    sleeping,
+    exempt: isExempt(),
+    delayMs: window._fbVisibilityPauseDelayMs,
+    idleDelayMs: window._wosIdleSleepDelayMs
+  });
+
+  window.__WOS_SLEEP_SHIELD__ = {
+    enterSleep,
+    wake,
+    isSleeping,
+    isExempt
+  };
+
+  if (typeof window !== 'undefined' && !window._fbVisibilityGuardWired) {
+    window._fbVisibilityGuardWired = true;
+
+    const handleUserActivity = (e) => {
+      if (sleeping) {
+        wake(`activity:${e && e.type ? e.type : 'input'}`);
+        return;
+      }
+      resetIdleTimer(false);
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => window.handleFirebaseVisibilityChange());
+      ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach((evt) => {
+        document.addEventListener(evt, handleUserActivity, { passive: true, capture: true });
+      });
+      document.addEventListener('click', () => {
+        if (sleeping) wake('activity:click');
+        else resetIdleTimer(false);
+      }, { passive: true, capture: true });
+
+      if (document.visibilityState === 'hidden') {
+        window.handleFirebaseVisibilityChange('hidden');
+      } else {
+        resetIdleTimer(true);
+      }
+    }
+
+    window.addEventListener('pagehide', () => window.handleFirebaseVisibilityChange('hidden'));
+    window.addEventListener('pageshow', () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        window.handleFirebaseVisibilityChange('visible');
+      }
+    });
   }
-};
-window.getFirebaseBandwidthGuardState = () => ({
-  ...window._fbVisibilityState,
-  delayMs: window._fbVisibilityPauseDelayMs
-});
-if (typeof document !== 'undefined' && !window._fbVisibilityGuardWired) {
-  window._fbVisibilityGuardWired = true;
-  document.addEventListener('visibilitychange', () => window.handleFirebaseVisibilityChange());
-  if (document.visibilityState === 'hidden') {
-    window.handleFirebaseVisibilityChange('hidden');
-  }
-}
+})();
 
 // Dynamic Bot Roster fallback populated with all 17 alliance accounts (Inst 0 to 16)
 window.ALLIANCE_BOT_ROSTER = [
@@ -8348,6 +8580,7 @@ window.updateBotOperationsRadarDom = () => {
 // Smooth local 1-second countdown ticker for the Radar card
 if (!window._botRadarInterval) {
   window._botRadarInterval = setInterval(() => {
+    if (window.__WOS_AUTO_SLEEP__) return;
     const radarEl = document.getElementById('bot-operations-radar');
     if (!radarEl) return;
     const data = window.latestBotStatus;
@@ -14900,7 +15133,9 @@ const devDeployBanner = document.getElementById('devDeployBanner');
 let devModePollingInterval = null;
 let lastDeployStatus = null;
 
-const checkDeploymentStatus = async () => {
+const checkDeploymentStatus = async (arg = false) => {
+  const isManual = arg === true || (arg && typeof arg === 'object' && 'type' in arg);
+  if (!isManual && window.__WOS_AUTO_SLEEP__) return;
   const statusEl = document.getElementById('github-deploy-status');
   try {
     const res = await fetch('https://api.github.com/repos/wosbdc/wosBDC.github.io/actions/runs?branch=main&per_page=1');
@@ -17904,6 +18139,7 @@ window.startChampCooldownTicker = (targetStartMs) => {
     }
 
     const updateDigits = () => {
+        if (window.__WOS_AUTO_SLEEP__) return;
         const adminSecEl = document.getElementById('champCdSecs');
         const pubSecEl = document.getElementById('pubChampCdSecs');
         if (!adminSecEl && !pubSecEl) {
@@ -23327,6 +23563,7 @@ window.startPersonalShieldTicker = () => {
   if (window._shieldTickerInterval) clearInterval(window._shieldTickerInterval);
 
   const checkShield = () => {
+    if (window.__WOS_AUTO_SLEEP__) return;
     if (typeof window.updateSidebarTimersDisplay === 'function') window.updateSidebarTimersDisplay();
     const shield = window.getPersonalShieldTimer();
     if (!shield) return;
@@ -23656,6 +23893,7 @@ window.startAutoJoinTicker = () => {
   if (window._autoJoinTickerInterval) clearInterval(window._autoJoinTickerInterval);
 
   const checkAutoJoin = () => {
+    if (window.__WOS_AUTO_SLEEP__) return;
     if (typeof window.updateSidebarTimersDisplay === 'function') window.updateSidebarTimersDisplay();
     const aj = window.getAutoJoinTimer();
     if (!aj) return;
@@ -24004,6 +24242,7 @@ window.startBellCountdownTicker = () => {
   if (window._bellCountdownInterval) clearInterval(window._bellCountdownInterval);
   
   const updateTickers = () => {
+    if (window.__WOS_AUTO_SLEEP__) return;
     const els = document.querySelectorAll('.bell-countdown-ticker-el');
     els.forEach(el => {
       const targetMs = Number(el.getAttribute('data-target-ts') || '0');
@@ -24076,6 +24315,7 @@ window.startBellCountdownTicker = () => {
 };
 
 window.updateNewMemberBadge = async () => {
+  if (window.__WOS_AUTO_SLEEP__) return;
   document.querySelectorAll('#settingsBtn .new-member-badge, #adminSidebarBtn .new-member-badge, #newMembersSidebarBtn .new-member-badge, .nav-admin-btn .new-member-badge').forEach(b => b.remove());
 
   const adminAlertsNavBtn = document.getElementById('adminAlertsNavBtn');
@@ -32164,6 +32404,7 @@ window.startEventReminderTicker = () => {
   if (window._eventReminderTickerInterval) clearInterval(window._eventReminderTickerInterval);
 
   const checkReminders = () => {
+    if (window.__WOS_AUTO_SLEEP__) return;
     const reminders = window.getEventReminders();
     if (!reminders || reminders.length === 0) return;
 
@@ -44585,6 +44826,7 @@ window.resetBearTrapEvent = async () => {
       if (activeEv || nextEv) {
         const timerEl = document.getElementById('liveCountdownTimer');
         const updateTimer = () => {
+          if (window.__WOS_AUTO_SLEEP__) return;
           if (!document.getElementById('liveCountdownTimer')) return clearInterval(window._homeCountdownInterval);
           const currentNow = new Date();
           
@@ -47668,6 +47910,7 @@ window.resetBearTrapEvent = async () => {
       if (window._scheduleCountdownTimer) clearInterval(window._scheduleCountdownTimer);
       if (window._scheduleCountdowns && window._scheduleCountdowns.length > 0) {
         window._scheduleCountdownTimer = setInterval(() => {
+          if (window.__WOS_AUTO_SLEEP__) return;
           const n = new Date();
           (window._scheduleCountdowns || []).forEach(cd => {
             const el = document.getElementById(cd.id);
@@ -51439,6 +51682,7 @@ function formatClockTime(hours, minutes, seconds, use12hr) {
 }
 
 function updateGlobalTimers() {
+  if (window.__WOS_AUTO_SLEEP__) return;
   const now = new Date();
   const is12 = clockFormat === '12';
 
@@ -51588,6 +51832,7 @@ function updateGlobalTimers() {
   }
 }
 
+window.updateGlobalTimers = updateGlobalTimers;
 setInterval(updateGlobalTimers, 1000);
 updateGlobalTimers();
 
@@ -52963,6 +53208,7 @@ if (document.readyState === 'loading') {
 
   // Periodically scan for newly rendered badges (e.g. after view switches)
   setInterval(() => {
+    if (window.__WOS_AUTO_SLEEP__) return;
     document.querySelectorAll('.fc-unified-badge').forEach(canvas => {
       if (!activeUnifiedInstances.has(canvas)) {
         attachUnifiedFcEngine(canvas);
@@ -52975,7 +53221,8 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "1.87.0";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.0";
+  let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
     if (!localVer || !serverVer) return false;
@@ -53074,6 +53321,12 @@ if (document.readyState === 'loading') {
   }
 
   async function checkAppVersion(isManualCheck = false, btn = null) {
+    if (!isManualCheck && window.__WOS_AUTO_SLEEP__) return;
+    if (!isManualCheck) {
+      const now = Date.now();
+      if ((now - lastAutoVersionCheckAt) < 2000) return;
+      lastAutoVersionCheckAt = now;
+    }
     if (btn) {
       btn.disabled = true;
       btn.innerHTML = '⏳ Checking...';
@@ -53149,7 +53402,7 @@ if (document.readyState === 'loading') {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'visible' && !window.__WOS_AUTO_SLEEP__) {
       checkAppVersion();
     }
   });
