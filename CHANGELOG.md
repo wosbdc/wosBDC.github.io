@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.5] - 2026-12-06
+- 🟢 **Sleep Wake Fix**: Active chiefs stay visible in events.
+
 ## [3.4.4] - 2026-12-06
 - 🎯 **Boss Push Targets**: Click boss cards for closest accounts.
 - 📢 **1-Click Callout**: Push scout levels or send to chat.

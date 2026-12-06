@@ -94,6 +94,16 @@ function runStaticAndLogicVerification() {
   );
 
   runAssertion(
+    code.includes('if (cleanGid && isAlt)') && code.includes('isAlt: true'),
+    'executeUnifiedMemberUpdate guards users_alts writes with (cleanGid && isAlt) so waking main chiefs never creates phantom alt stubs'
+  );
+
+  runAssertion(
+    code.includes('hasAltMetadata') && code.includes('isVerifiedAlt'),
+    'getRegisteredAltSets ignores unowned phantom users_alts stubs so main chiefs stay visible in MP and events'
+  );
+
+  runAssertion(
     code.includes('bulkStatusModalChoice') && code.includes('value="sleeping"'),
     'Bulk Status With Reason modal includes 😴 Sleeping / On Break radio option'
   );
