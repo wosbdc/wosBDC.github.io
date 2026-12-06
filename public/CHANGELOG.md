@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.4] - 2026-12-06
+- 🎯 **Boss Push Targets**: Click boss cards for closest accounts.
+- 📢 **1-Click Callout**: Push scout levels or send to chat.
+
 ## [3.4.3] - 2026-12-06
 - 🎖️ **Emoji Bosses**: Added emojis to compact Phaethon Bosses report.
 

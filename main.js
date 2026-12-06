@@ -5608,6 +5608,306 @@ window.sendMercenaryRallyToChat = () => {
     }
 };
 
+window.MERCENARY_BOSS_PUSH_DEFS = [
+    { key: 'lv1', label: 'Lv.1 Theodore', shortName: 'Theodore', target: 15, reqLvl: 5, reqDiff: 'Easy+', reqShort: 'Easy+', diffRule: ['easy', 'normal', 'hard', 'nightmare', 'insane'] },
+    { key: 'lv2', label: 'Lv.2 Zenobia', shortName: 'Zenobia', target: 15, reqLvl: 5, reqDiff: 'Normal+', reqShort: 'Norm+', diffRule: ['normal', 'hard', 'nightmare', 'insane'] },
+    { key: 'lv3', label: 'Lv.3 Helios', shortName: 'Helios', target: 15, reqLvl: 10, reqDiff: 'Normal+', reqShort: 'Norm+', diffRule: ['normal', 'hard', 'nightmare', 'insane'] },
+    { key: 'lv4', label: 'Lv.4 Callisto', shortName: 'Callisto', target: 15, reqLvl: 15, reqDiff: 'Hard+', reqShort: 'Hard+', diffRule: ['hard', 'nightmare', 'insane'] },
+    { key: 'lv5', label: 'Lv.5 Behemoth', shortName: 'Behemoth', target: 20, reqLvl: 20, reqDiff: 'Nightmare+', reqShort: 'NM+', diffRule: ['nightmare', 'insane'] }
+];
+
+window.formatBossPushCallout = (boss, currentVal, readyToPush = [], stepUp = []) => {
+    if (!boss) return '';
+    const cur = parseInt(currentVal) || 0;
+    if (cur >= boss.target) {
+        return `✅ [BDC] ${boss.label} is UNLOCKED (${cur}/${boss.target})!\n👉 Rally & hit ${boss.shortName} for alliance rewards! 🛡️`;
+    }
+    const needed = Math.max(0, boss.target - cur);
+    const pool = readyToPush.length > 0 ? readyToPush : stepUp;
+    const maxPick = Math.min(pool.length, Math.max(needed + 2, 5));
+    const picked = pool.slice(0, maxPick);
+    const namesStr = picked.length > 0
+        ? picked.map(c => `${c.name} (Lv${c.scoutLevel})`).join(', ')
+        : `Anyone on ${boss.reqShort}`;
+    return [
+        `🎯 [BDC] Push for ${boss.label}!`,
+        `⏳ ${cur}/${boss.target} (${needed} more @ Lv${boss.reqLvl} ${boss.reqShort})`,
+        `👉 Closest: ${namesStr}`,
+        `Let's unlock ${boss.shortName}! 🛡️`
+    ].join('\n');
+};
+
+window.closeBossPushTargetModal = () => {
+    const existing = document.getElementById('bossPushTargetModal');
+    if (existing) existing.remove();
+    if (window._bossPushEscHandler) {
+        document.removeEventListener('keydown', window._bossPushEscHandler);
+        window._bossPushEscHandler = null;
+    }
+};
+
+window.openBossPushTargetModal = async (bossKey) => {
+    const boss = (window.MERCENARY_BOSS_PUSH_DEFS || []).find(b => b.key === bossKey);
+    if (!boss) return;
+
+    window.closeBossPushTargetModal();
+
+    const [bossData, mercData, rosterData, altSets] = await Promise.all([
+        window.fetchMercenaryBossProgress ? window.fetchMercenaryBossProgress().catch(() => ({})) : Promise.resolve({}),
+        window.fetchMercenaryData ? window.fetchMercenaryData().catch(() => ({})) : Promise.resolve({}),
+        window.fetchRoster ? window.fetchRoster().catch(() => ({})) : Promise.resolve({}),
+        window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null)
+    ]);
+
+    const curVal = (bossData && bossData[boss.key] !== undefined && bossData[boss.key] !== null) ? (parseInt(bossData[boss.key]) || 0) : 0;
+    const isUnlocked = curVal >= boss.target;
+    const needed = Math.max(0, boss.target - curVal);
+
+    const rosterList = [];
+    const seenGids = new Set();
+    if (rosterData) {
+        Object.values(rosterData).forEach(p => {
+            if (!p || typeof p !== 'object') return;
+            const gid = p.gameId ? String(p.gameId).trim() : (p.name || '').toLowerCase().trim();
+            if (gid && seenGids.has(gid)) return;
+            const resolvedName = window.resolveChiefName ? window.resolveChiefName(p.name, gid, '', p.chiefName) : (p.name || gid);
+            const rec = window.getEventRecord ? window.getEventRecord(mercData, p) : (mercData && mercData[p.gameId]);
+            const hasPart = Boolean(rec && ((parseInt(rec.scoutLevel) || 0) > 0 || rec.signedUp || rec.phase || rec.difficulty));
+            const shouldInc = window.shouldIncludeMemberInEvents ? window.shouldIncludeMemberInEvents(p, altSets, hasPart) : true;
+            if (resolvedName && p.gameId && shouldInc) {
+                seenGids.add(gid);
+                rosterList.push({ ...p, name: resolvedName, chiefName: resolvedName });
+            }
+        });
+    }
+
+    const readyToPush = [];
+    const stepUp = [];
+    const alreadyQualified = [];
+
+    rosterList.forEach(p => {
+        const rec = window.getEventRecord ? window.getEventRecord(mercData, p) : (mercData && mercData[p.gameId]);
+        const scoutLvl = (rec && rec.scoutLevel !== undefined) ? (parseInt(rec.scoutLevel) || 0) : ((rec && rec.signedUp) ? 25 : 0);
+        const rawDiff = (rec && rec.difficulty) ? String(rec.difficulty).trim() : '';
+        const diffLower = rawDiff.toLowerCase();
+        const isQualifiedTier = boss.diffRule.some(d => diffLower.includes(d));
+        const entry = {
+            name: p.name,
+            gameId: String(p.gameId).trim(),
+            scoutLevel: scoutLvl,
+            difficulty: rawDiff || 'Unassigned',
+            gap: Math.max(0, boss.reqLvl - scoutLvl)
+        };
+        if (isQualifiedTier) {
+            if (scoutLvl < boss.reqLvl) {
+                readyToPush.push(entry);
+            } else {
+                alreadyQualified.push(entry);
+            }
+        } else {
+            stepUp.push(entry);
+        }
+    });
+
+    const sortClosest = (a, b) => (b.scoutLevel - a.scoutLevel) || a.name.localeCompare(b.name);
+    readyToPush.sort(sortClosest);
+    stepUp.sort(sortClosest);
+
+    const activeMercUser = window.currentUser || (typeof currentUser !== 'undefined' ? currentUser : null);
+    const isMercChatMgr = typeof window.isAdminUser === 'function'
+        ? Boolean(window.isAdminUser())
+        : Boolean(activeMercUser && activeMercUser.isAdmin);
+    const activeGid = activeMercUser && activeMercUser.gameId ? String(activeMercUser.gameId).trim() : '';
+
+    const calloutText = window.formatBossPushCallout(boss, curVal, readyToPush, stepUp);
+    window._activeBossPushCallout = calloutText;
+    window._activeBossPushKey = boss.key;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'bossPushTargetModal';
+    overlay.style.cssText = `
+        position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+        background: rgba(2, 6, 23, 0.84); backdrop-filter: blur(8px);
+        z-index: 10007; display: flex; justify-content: center; align-items: center;
+        padding: 16px; box-sizing: border-box; animation: fadeIn 0.2s ease-out;
+    `;
+    overlay.onclick = (e) => {
+        if (e.target === overlay) window.closeBossPushTargetModal();
+    };
+
+    const renderReadyRows = () => {
+        if (readyToPush.length === 0) {
+            return `<div style="padding:14px; text-align:center; color:var(--text-muted); font-size:12px;">${isUnlocked ? 'Boss is already unlocked! Remaining eligible chiefs have reached the target.' : `No chiefs on ${boss.reqDiff} are currently under Lv.${boss.reqLvl}. Check "Could Step Up" below!`}</div>`;
+        }
+        return readyToPush.map(c => {
+            const canPushRow = isMercChatMgr || (activeGid && activeGid === c.gameId);
+            const isClose = c.gap <= 5;
+            return `
+                <div class="boss-push-ready-row" data-gid="${escapeHTML(c.gameId)}" data-scout-level="${c.scoutLevel}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 12px; border-bottom:1px solid rgba(255,255,255,0.06); flex-wrap:wrap;">
+                    <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1 1 160px;">
+                        <span style="font-weight:700; color:var(--text-main); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(c.name)}</span>
+                        <span style="font-size:11px; background:rgba(59,130,246,0.16); color:#60a5fa; border:1px solid rgba(59,130,246,0.3); padding:2px 7px; border-radius:999px; font-weight:600; white-space:nowrap;">${escapeHTML(c.difficulty)}</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                        <span style="font-size:12px; font-weight:700; color:var(--text-main);">Lv.${c.scoutLevel}</span>
+                        <span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:${isClose ? 'rgba(245,158,11,0.18)' : 'rgba(148,163,184,0.14)'}; color:${isClose ? '#fbbf24' : '#94a3b8'}; border:1px solid ${isClose ? 'rgba(245,158,11,0.4)' : 'rgba(148,163,184,0.28)'}; white-space:nowrap;">${c.gap} away</span>
+                        ${canPushRow ? `<button type="button" onclick="window.quickPushChiefToBossLevel('${escapeHTML(c.gameId)}', ${boss.reqLvl}, '${boss.key}', this)" style="background:rgba(34,211,238,0.16); border:1px solid rgba(34,211,238,0.45); color:#22d3ee; padding:4px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">→ Lv.${boss.reqLvl}</button>` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    };
+
+    const renderStepUpRows = () => {
+        if (stepUp.length === 0) {
+            return `<div style="padding:12px; text-align:center; color:var(--text-muted); font-size:12px;">All active chiefs are already on ${boss.reqDiff}!</div>`;
+        }
+        return stepUp.map(c => `
+            <div class="boss-push-stepup-row" data-gid="${escapeHTML(c.gameId)}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid rgba(255,255,255,0.05); flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1 1 150px;">
+                    <span style="font-weight:600; color:var(--text-main); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(c.name)}</span>
+                    <span style="font-size:11px; background:rgba(148,163,184,0.14); color:#cbd5e1; border:1px solid rgba(148,163,184,0.25); padding:2px 7px; border-radius:999px; white-space:nowrap;">${escapeHTML(c.difficulty)}</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                    <span style="font-size:12px; font-weight:700; color:var(--text-muted);">Lv.${c.scoutLevel}</span>
+                    <span style="font-size:11px; color:#38bdf8; white-space:nowrap;">Switch to ${boss.reqDiff}</span>
+                </div>
+            </div>
+        `).join('');
+    };
+
+    overlay.innerHTML = `
+        <div style="background:var(--card-bg, #111827); border:1px solid rgba(34,211,238,0.35); border-top:3px solid #22d3ee; border-radius:16px; width:100%; max-width:640px; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 48px rgba(0,0,0,0.65); box-sizing:border-box;">
+            <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:flex-start; gap:12px; background:linear-gradient(135deg, rgba(34,211,238,0.12), rgba(59,130,246,0.06));">
+                <div style="min-width:0;">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <h3 style="margin:0; font-size:18px; color:var(--text-main); font-weight:800;">🎯 Push Targets: ${escapeHTML(boss.label)}</h3>
+                        <span style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; background:${isUnlocked ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.18)'}; color:${isUnlocked ? '#10b981' : '#fbbf24'}; border:1px solid ${isUnlocked ? 'rgba(16,185,129,0.45)' : 'rgba(245,158,11,0.45)'};">
+                            ${isUnlocked ? `🔓 UNLOCKED (${curVal}/${boss.target})` : `${curVal}/${boss.target} • ${needed} NEEDED`}
+                        </span>
+                    </div>
+                    <p style="margin:5px 0 0 0; font-size:12px; color:var(--text-muted);">
+                        Requirement: <b style="color:var(--text-main);">Lv.${boss.reqLvl} Scout</b> on <b style="color:#38bdf8;">${boss.reqDiff}</b> difficulty • ${alreadyQualified.length} qualified
+                    </p>
+                </div>
+                <button type="button" onclick="window.closeBossPushTargetModal()" aria-label="Close" style="background:rgba(255,255,255,0.08); border:1px solid var(--border); color:var(--text-main); width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:15px; flex-shrink:0; display:flex; align-items:center; justify-content:center;">✕</button>
+            </div>
+
+            <div style="padding:16px 20px; overflow-y:auto; display:flex; flex-direction:column; gap:14px;">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <span style="font-size:11px; font-weight:800; letter-spacing:0.04em; color:#22d3ee; text-transform:uppercase;">🎯 READY TO PUSH — Closest First (${readyToPush.length})</span>
+                        <span style="font-size:11px; color:var(--text-muted);">On ${boss.reqDiff}, &lt; Lv.${boss.reqLvl}</span>
+                    </div>
+                    <div id="bossPushReadyList" style="background:var(--bg-main, #0b1120); border:1px solid var(--border); border-radius:10px; max-height:210px; overflow-y:auto;">
+                        ${renderReadyRows()}
+                    </div>
+                </div>
+
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <span style="font-size:11px; font-weight:800; letter-spacing:0.04em; color:#94a3b8; text-transform:uppercase;">⬆️ COULD STEP UP (${stepUp.length})</span>
+                        <span style="font-size:11px; color:var(--text-muted);">Lower tier or unassigned</span>
+                    </div>
+                    <div id="bossPushStepUpList" style="background:var(--bg-main, #0b1120); border:1px solid var(--border); border-radius:10px; max-height:150px; overflow-y:auto;">
+                        ${renderStepUpRows()}
+                    </div>
+                </div>
+            </div>
+
+            <div style="padding:14px 20px; border-top:1px solid var(--border); background:var(--bg-main, #0b1120); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <button type="button" onclick="window.closeBossPushTargetModal()" style="background:transparent; border:1px solid var(--border); color:var(--text-main); padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px;">Close</button>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <button id="bossPushCopyBtn" type="button" onclick="window.copyBossPushCallout()" style="background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.45); color:#34d399; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px;">
+                        📋 Copy Push Callout
+                    </button>
+                    ${isMercChatMgr ? `
+                        <button id="bossPushSendChatBtn" type="button" onclick="window.sendBossPushCalloutToChat()" style="background:linear-gradient(135deg, #0ea5e9, #6366f1); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(14,165,233,0.3);">
+                            📢 Send Callout to Chat
+                        </button>
+                    ` : ''}
+                </div>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+    window._bossPushEscHandler = (e) => {
+        if (e.key === 'Escape') window.closeBossPushTargetModal();
+    };
+    document.addEventListener('keydown', window._bossPushEscHandler);
+};
+
+window.quickPushChiefToBossLevel = async (gameId, targetLvl, bossKey, btnEl) => {
+    if (!gameId) return;
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '⏳';
+    }
+    try {
+        const ok = await window.updateMercenaryScoutLevel(gameId, targetLvl);
+        if (ok) {
+            const row = document.querySelector(`.merc-row[data-gid="${gameId}"]`);
+            if (row) {
+                row.setAttribute('data-scout-level', String(targetLvl));
+                row.setAttribute('data-signed', targetLvl >= 25 ? 'yes' : 'no');
+            }
+            if (typeof window.updateMercStatsUI === 'function') window.updateMercStatsUI();
+            if (window.showToast) window.showToast(`Updated Scout Level to Lv.${targetLvl}!`, 'success');
+            await window.openBossPushTargetModal(bossKey);
+        } else if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = `→ Lv.${targetLvl}`;
+        }
+    } catch (err) {
+        console.error('quickPushChiefToBossLevel failed:', err);
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = `→ Lv.${targetLvl}`;
+        }
+    }
+};
+
+window.copyBossPushCallout = () => {
+    const text = window._activeBossPushCallout || '';
+    const btn = document.getElementById('bossPushCopyBtn');
+    if (!text) return;
+    const markCopied = () => {
+        if (btn) btn.innerHTML = '✅ Copied!';
+        if (window.showToast) window.showToast('Copied Boss Push Callout!', 'success');
+    };
+    const fallback = (txt) => {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        markCopied();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(markCopied).catch(() => fallback(text));
+    } else {
+        fallback(text);
+    }
+};
+
+window.sendBossPushCalloutToChat = () => {
+    const text = window._activeBossPushCallout || '';
+    if (!text.trim()) {
+        if (window.showToast) window.showToast('No push callout available to send.', 'error');
+        return;
+    }
+    if (typeof window.openSendToGateKeeperModal === 'function') {
+        window.openSendToGateKeeperModal({
+            title: 'Send Boss Push Callout to Chat',
+            eventName: 'Mercenary Prestige',
+            text,
+            defaultTagAll: true
+        });
+    }
+};
+
 window.syncBossProgressFromMasters = async (rosterMasterCount) => {
     const bp = {
         lv1: rosterMasterCount,
@@ -21283,7 +21583,7 @@ window.renderMercenaryBossCommandDeckHtml = (bossProgress, isManager = true) => 
               const pct = Math.min(100, Math.round((currentVal / b.target) * 100));
               const needed = Math.max(0, b.target - currentVal);
               return `
-                <div style="background:${b.bgGradient}; border:1px solid ${isUnlocked ? b.borderColor : 'var(--border)'}; border-radius:14px; padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; position:relative; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,0.2); transition:transform 0.2s ease;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                <div id="boss_card_${b.key}" role="button" tabindex="0" onclick="window.openBossPushTargetModal('${b.key}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.openBossPushTargetModal('${b.key}');}" style="background:${b.bgGradient}; border:1px solid ${isUnlocked ? b.borderColor : 'var(--border)'}; border-radius:14px; padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; position:relative; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,0.2); transition:transform 0.2s ease, border-color 0.2s ease; cursor:pointer;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'" title="Click to inspect who needs to push for ${b.level}: ${b.name}">
                   ${isUnlocked ? `<div style="position:absolute; top:0; left:0; width:100%; height:4px; background:linear-gradient(90deg, #10b981, #22c55e);"></div>` : ''}
                   <div>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -21314,6 +21614,9 @@ window.renderMercenaryBossCommandDeckHtml = (bossProgress, isManager = true) => 
                     </div>
                     <div style="width:100%; height:6px; background:rgba(0,0,0,0.3); border-radius:3px; overflow:hidden; border:1px solid var(--border);">
                       <div id="boss_bar_${b.key}" style="width:${pct}%; height:100%; background:${isUnlocked ? 'linear-gradient(90deg, #10b981, #22c55e)' : 'linear-gradient(90deg, #3b82f6, #6366f1)'}; border-radius:3px; transition:width 0.3s ease;"></div>
+                    </div>
+                    <div style="font-size:10px; font-weight:700; text-align:right; color:${isUnlocked ? '#10b981' : '#38bdf8'}; margin-top:2px;">
+                      ${isUnlocked ? '✅ Unlocked — View details →' : '🎯 Click to see who to push →'}
                     </div>
                   </div>
                 </div>
@@ -53267,7 +53570,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.3";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.4";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
