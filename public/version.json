@@ -1,15 +1,15 @@
 {
-  "version": "3.4.1",
+  "version": "3.4.2",
   "releaseDate": "2026-12-06",
   "forceReload": true,
-  "title": "What's New in v3.4.1",
+  "title": "What's New in v3.4.2",
   "notes": [
-    "Added 5-boss Phaethon Unlocks status to Mercenary Live Rally Report.",
-    "Added Boss Unlocks vs Chief Callout toggle for copy and GateKeeper chat."
+    "Compacted Phaethon Bosses report to pure-ASCII single-bubble format (zero line-wrapping or (OK) tags)."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.1",
+    "version": "3.4.2",
     "latestChanges": [
+      "v3.4.2: Compacted Phaethon Bosses report into a single 195-char WOS chat bubble",
       "v3.4.1: Added 5-boss Phaethon Unlocks summary to Mercenary Live Rally Report modal",
       "v3.4.0: Global Auto-Sleep Bandwidth Shield for unattended and background tabs",
       "v3.3.182: Staggered multi-post Send All 3 to Chat into 3 separate GateKeeper queue items with 5s auto-delay",

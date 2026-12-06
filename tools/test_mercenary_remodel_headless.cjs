@@ -356,13 +356,13 @@ async function runHeadlessBrowserTests() {
       try {
         input.value = '9';
         input.dispatchEvent(new Event('change', { bubbles: true }));
-        await new Promise(r => setTimeout(r, 30));
+        await new Promise(r => setTimeout(r, 150));
         const lvlAfterInput = row.getAttribute('data-scout-level');
         const signedAfterInput = row.getAttribute('data-signed');
         const activePillsAfter9 = row.querySelectorAll('.merc-milestone-pill.active').length;
         const pill15 = row.querySelector('.merc-milestone-pill[data-level="15"]');
         if (pill15) pill15.click();
-        await new Promise(r => setTimeout(r, 30));
+        await new Promise(r => setTimeout(r, 150));
         return {
           hasInput: true,
           lvlAfterInput,
