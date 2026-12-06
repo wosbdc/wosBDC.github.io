@@ -433,18 +433,21 @@ async function runHeadlessVerification() {
     await page.evaluate(() => document.getElementById('showdownDiscordPostModal')?.remove());
     console.log('  ✅ Showdown Admin BotHub Sync & Discord Hub Send to Chat flows passed!');
 
-    // Mercenary Prestige Live Rally Report -> 5-Boss Phaethon Unlocks + Toggle + Send to Chat + R2 non-admin gate
+    // Mercenary Prestige Live Rally Report -> 5-Boss Phaethon Unlocks (Option A) + Toggle + Send to Chat + R2 non-admin gate
     const exactBossFmt = await page.evaluate(() => window.formatMercenaryBossUnlocksReport({ lv1: 10, lv2: 10, lv3: 13, lv4: 9, lv5: 7 }));
     const expectedBossFmt = [
-      '🎖️ [BDC] Phaethon Boss Unlocks:',
-      '✅ Lv.1 Theodore: UNLOCKED',
-      '✅ Lv.2 Zenobia: UNLOCKED',
-      '⏳ Lv.3 Helios: 13/15 (2 more needed @ Lv.10 Normal+)',
-      '⏳ Lv.4 Callisto: 9/15 (6 more needed @ Lv.15 Hard+)',
-      '⏳ Lv.5 Behemoth: 7/20 (13 more needed @ Lv.20 Nightmare+)',
-      '👉 Remember: Do the highest in any Initiation Phase!'
+      'BDC Phaethon Bosses:',
+      '1 Theodore: UNLOCKED',
+      '2 Zenobia: UNLOCKED',
+      '3 Helios: 13/15 (Lv10 Norm+)',
+      '4 Callisto: 9/15 (Lv15 Hard+)',
+      '5 Behemoth: 7/20 (Lv20 NM+)',
+      'Do highest Initiation Phase!'
     ].join('\n');
     assert.strictEqual(exactBossFmt, expectedBossFmt, `Exact 7-line Boss Unlocks format mismatch:\n${exactBossFmt}`);
+    const worstCaseFmt = await page.evaluate(() => window.formatMercenaryBossUnlocksReport({ lv1: 0, lv2: 0, lv3: 0, lv4: 0, lv5: 0 }));
+    assert(worstCaseFmt.length <= 195, `Worst-case Option A message exceeds 195 chars: ${worstCaseFmt.length}`);
+    assert(worstCaseFmt.split('\n').every(l => l.length <= 32), `Every Option A line must fit <= 32 chars:\n${worstCaseFmt}`);
 
     await page.evaluate(async () => {
       window.fetchMercenaryData = async () => ({

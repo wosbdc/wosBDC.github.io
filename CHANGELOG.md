@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.2] - 2026-12-06
+- 🎖️ **Compact Boss Report**: Fitted Phaethon Unlocks into one chat bubble.
+
 ## [3.4.1] - 2026-12-06
 - 🎖️ **Boss Unlocks**: Added 5-boss summary to Rally Report.
 - 📢 **Report Toggle**: Added Boss Unlocks and Chief Callout switch.

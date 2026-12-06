@@ -5300,26 +5300,25 @@ window.autoFillBossProgressFromTracker = async () => {
     }
 };
 
-// Format 5-Boss Phaethon Unlocks Chat Report
+// Format 5-Boss Phaethon Unlocks Chat Report (compact single-bubble Option A format)
 window.formatMercenaryBossUnlocksReport = (bossData = {}) => {
     const bosses = [
-        { key: 'lv1', shortLabel: 'Lv.1 Theodore', target: 10, req: 'Lv.5 Easy+' },
-        { key: 'lv2', shortLabel: 'Lv.2 Zenobia', target: 10, req: 'Lv.5 Normal+' },
-        { key: 'lv3', shortLabel: 'Lv.3 Helios', target: 15, req: 'Lv.10 Normal+' },
-        { key: 'lv4', shortLabel: 'Lv.4 Callisto', target: 15, req: 'Lv.15 Hard+' },
-        { key: 'lv5', shortLabel: 'Lv.5 Behemoth', target: 20, req: 'Lv.20 Nightmare+' }
+        { key: 'lv1', shortLabel: '1 Theodore', target: 10, req: 'Lv5 Easy+' },
+        { key: 'lv2', shortLabel: '2 Zenobia', target: 10, req: 'Lv5 Norm+' },
+        { key: 'lv3', shortLabel: '3 Helios', target: 15, req: 'Lv10 Norm+' },
+        { key: 'lv4', shortLabel: '4 Callisto', target: 15, req: 'Lv15 Hard+' },
+        { key: 'lv5', shortLabel: '5 Behemoth', target: 20, req: 'Lv20 NM+' }
     ];
-    const lines = ['🎖️ [BDC] Phaethon Boss Unlocks:'];
+    const lines = ['BDC Phaethon Bosses:'];
     bosses.forEach((b) => {
         const cur = Math.max(0, parseInt(bossData && bossData[b.key], 10) || 0);
         if (cur >= b.target) {
-            lines.push(`✅ ${b.shortLabel}: UNLOCKED`);
+            lines.push(`${b.shortLabel}: UNLOCKED`);
         } else {
-            const needed = b.target - cur;
-            lines.push(`⏳ ${b.shortLabel}: ${cur}/${b.target} (${needed} more needed @ ${b.req})`);
+            lines.push(`${b.shortLabel}: ${cur}/${b.target} (${b.req})`);
         }
     });
-    lines.push('👉 Remember: Do the highest in any Initiation Phase!');
+    lines.push('Do highest Initiation Phase!');
     return lines.join('\n');
 };
 
@@ -53268,7 +53267,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.1";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.2";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
