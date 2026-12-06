@@ -5300,6 +5300,29 @@ window.autoFillBossProgressFromTracker = async () => {
     }
 };
 
+// Format 5-Boss Phaethon Unlocks Chat Report
+window.formatMercenaryBossUnlocksReport = (bossData = {}) => {
+    const bosses = [
+        { key: 'lv1', shortLabel: 'Lv.1 Theodore', target: 10, req: 'Lv.5 Easy+' },
+        { key: 'lv2', shortLabel: 'Lv.2 Zenobia', target: 10, req: 'Lv.5 Normal+' },
+        { key: 'lv3', shortLabel: 'Lv.3 Helios', target: 15, req: 'Lv.10 Normal+' },
+        { key: 'lv4', shortLabel: 'Lv.4 Callisto', target: 15, req: 'Lv.15 Hard+' },
+        { key: 'lv5', shortLabel: 'Lv.5 Behemoth', target: 20, req: 'Lv.20 Nightmare+' }
+    ];
+    const lines = ['🎖️ [BDC] Phaethon Boss Unlocks:'];
+    bosses.forEach((b) => {
+        const cur = Math.max(0, parseInt(bossData && bossData[b.key], 10) || 0);
+        if (cur >= b.target) {
+            lines.push(`✅ ${b.shortLabel}: UNLOCKED`);
+        } else {
+            const needed = b.target - cur;
+            lines.push(`⏳ ${b.shortLabel}: ${cur}/${b.target} (${needed} more needed @ ${b.req})`);
+        }
+    });
+    lines.push('👉 Remember: Do the highest in any Initiation Phase!');
+    return lines.join('\n');
+};
+
 // Real-Time Alliance Rally Report & Chat Broadcast Modal
 window.openMercenaryRallyReportModal = async () => {
     let existing = document.getElementById('mercRallyReportModal');
@@ -5391,16 +5414,18 @@ window.openMercenaryRallyReportModal = async () => {
         });
     }
 
-    // Generate Alliance Chat Broadcast Text
-    let broadcastMsg = '';
+    // Generate Alliance Chat Broadcast Texts
+    const bossUnlocksMsg = window.formatMercenaryBossUnlocksReport(bossData);
+    let calloutMsg = '';
     if (targetBoss) {
         const curCount = parseInt(bossData[targetBoss.key]) || 0;
         const calloutNames = targetChiefs.slice(0, 15).map(c => `@${c.name} (Lv ${c.scoutLevel})`).join(', ');
         const extraCount = targetChiefs.length > 15 ? ` +${targetChiefs.length - 15} more` : '';
-        broadcastMsg = `⚔️ MERCENARY PRESTIGE ALLIANCE RALLY ⚔️\n🎯 Target: Unlock ${targetBoss.label}!\n📊 Alliance Progress: ${curCount}/${targetBoss.target} (${targetGap} more needed!)\n⚡ Action: Push to Scout Level ${targetBoss.reqLvl} (${targetBoss.reqDiff})\n📢 Calling: ${calloutNames}${extraCount}\nLet's unlock the boss together for maximum alliance rewards! 🛡️🔥`;
+        calloutMsg = `⚔️ MERCENARY PRESTIGE ALLIANCE RALLY ⚔️\n🎯 Target: Unlock ${targetBoss.label}!\n📊 Alliance Progress: ${curCount}/${targetBoss.target} (${targetGap} more needed!)\n⚡ Action: Push to Scout Level ${targetBoss.reqLvl} (${targetBoss.reqDiff})\n📢 Calling: ${calloutNames}${extraCount}\nLet's unlock the boss together for maximum alliance rewards! 🛡️🔥`;
     } else {
-        broadcastMsg = `🏆 MERCENARY PRESTIGE ALLIANCE UPDATE 🏆\n🎉 ALL 5 PHAETHON BOSSES ARE UNLOCKED!\n⚔️ Next Goal: Final Push for 25/25 Phaethon Masters!\nGreat work alliance! Claim your boss rally rewards! 🛡️🔥`;
+        calloutMsg = `🏆 MERCENARY PRESTIGE ALLIANCE UPDATE 🏆\n🎉 ALL 5 PHAETHON BOSSES ARE UNLOCKED!\n⚔️ Next Goal: Final Push for 25/25 Phaethon Masters!\nGreat work alliance! Claim your boss rally rewards! 🛡️🔥`;
     }
+    const broadcastMsg = bossUnlocksMsg;
 
     const activeMercUser = currentUser || window.currentUser;
     const isMercChatMgr = (typeof window.isAdminUser === 'function' && window.isAdminUser()) ||
@@ -5494,12 +5519,16 @@ window.openMercenaryRallyReportModal = async () => {
 
                 <!-- Alliance Chat Broadcast Section -->
                 <div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
                         <span style="font-size: 12px; font-weight: bold; color: var(--text-muted); text-transform: uppercase;">
                             💬 Alliance Chat Broadcast (Ready to Paste)
                         </span>
+                        <div style="display: inline-flex; gap: 6px; align-items: center;">
+                            <button id="mercBroadcastTabBosses" type="button" onclick="window.switchMercenaryBroadcastMode('bosses')" style="background: rgba(234,179,8,0.22); border: 1px solid rgba(234,179,8,0.6); color: #facc15; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: bold; cursor: pointer;">🎖️ Boss Unlocks</button>
+                            <button id="mercBroadcastTabCallout" type="button" onclick="window.switchMercenaryBroadcastMode('callout')" style="background: transparent; border: 1px solid var(--border); color: var(--text-muted); padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: bold; cursor: pointer;">📢 Chief Callout</button>
+                        </div>
                     </div>
-                    <textarea id="mercRallyBroadcastText" readonly style="width: 100%; height: 110px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 8px; padding: 10px; color: var(--text-main); font-family: monospace; font-size: 12px; resize: none; box-sizing: border-box;">${broadcastMsg}</textarea>
+                    <textarea id="mercRallyBroadcastText" readonly style="width: 100%; height: 150px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 8px; padding: 10px; color: var(--text-main); font-family: monospace; font-size: 12px; resize: none; box-sizing: border-box;">${broadcastMsg}</textarea>
                 </div>
 
             </div>
@@ -5523,6 +5552,24 @@ window.openMercenaryRallyReportModal = async () => {
     `;
 
     document.body.appendChild(overlay);
+
+    window.switchMercenaryBroadcastMode = (mode) => {
+        const ta = document.getElementById('mercRallyBroadcastText');
+        const bBtn = document.getElementById('mercBroadcastTabBosses');
+        const cBtn = document.getElementById('mercBroadcastTabCallout');
+        const isBoss = mode !== 'callout';
+        if (ta) ta.value = isBoss ? bossUnlocksMsg : calloutMsg;
+        if (bBtn) {
+            bBtn.style.background = isBoss ? 'rgba(234,179,8,0.22)' : 'transparent';
+            bBtn.style.borderColor = isBoss ? 'rgba(234,179,8,0.6)' : 'var(--border)';
+            bBtn.style.color = isBoss ? '#facc15' : 'var(--text-muted)';
+        }
+        if (cBtn) {
+            cBtn.style.background = !isBoss ? 'rgba(14,165,233,0.2)' : 'transparent';
+            cBtn.style.borderColor = !isBoss ? 'rgba(14,165,233,0.6)' : 'var(--border)';
+            cBtn.style.color = !isBoss ? '#38bdf8' : 'var(--text-muted)';
+        }
+    };
 
     window.copyMercenaryRallyBroadcast = () => {
         const ta = document.getElementById('mercRallyBroadcastText');
@@ -53221,7 +53268,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.0";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.1";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

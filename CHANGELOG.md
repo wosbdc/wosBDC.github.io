@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.1] - 2026-12-06
+- 🎖️ **Boss Unlocks**: Added 5-boss summary to Rally Report.
+- 📢 **Report Toggle**: Added Boss Unlocks and Chief Callout switch.
+
 ## [3.4.0] - 2026-12-05
 - 💤 **Auto-Sleep**: Pauses Firebase and polls on idle tabs.
 - ⚡ **Instant Wake**: Tap or move mouse to resume.
