@@ -186,13 +186,21 @@ window.getRegisteredAltSets = async () => {
             const alts = altsSnap.val() || {};
             Object.entries(alts).forEach(([aid, a]) => {
                 const cleanAid = aid ? String(aid).trim() : '';
-                if (cleanAid && !primaryGidsSet.has(cleanAid)) altGidsSet.add(cleanAid);
+                const hasAltMetadata = Boolean(
+                    a && typeof a === 'object' && (
+                        a.ownerUid || a.parentUid || a.mainUid || a.mainGid || a.mainChiefName ||
+                        a.isAlt === true || a.centuryGamesVerified === true ||
+                        a.avatar_image || a.lastSyncedAt || a.section ||
+                        typeof a.showInEvents === 'boolean'
+                    )
+                );
+                const isVerifiedAlt = Boolean(cleanAid && !primaryGidsSet.has(cleanAid) && (altGidsSet.has(cleanAid) || hasAltMetadata));
+                if (!isVerifiedAlt) return;
+                altGidsSet.add(cleanAid);
                 if (a && typeof a === 'object') {
                     recordAltName(cleanAid, a.name || a.chiefName || a.nickname);
-                    if (cleanAid && !primaryGidsSet.has(cleanAid) && typeof a.showInEvents === 'boolean') {
-                        if (altShowInEventsMap[cleanAid] === undefined) {
-                            altShowInEventsMap[cleanAid] = a.showInEvents;
-                        }
+                    if (typeof a.showInEvents === 'boolean' && altShowInEventsMap[cleanAid] === undefined) {
+                        altShowInEventsMap[cleanAid] = a.showInEvents;
                     }
                 }
             });
@@ -1448,9 +1456,10 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
         }
     }
 
-    // 3. Update users_alts/${cleanGid} legacy node directly
-    if (cleanGid) {
-        const altData = { gameId: cleanGid, name: cleanName, updatedAt: new Date().toISOString() };
+    // 3. Update users_alts/${cleanGid} only for real alt characters (never create phantom alt stubs for main chiefs)
+    if (cleanGid && isAlt) {
+        const altData = { gameId: cleanGid, name: cleanName, isAlt: true, updatedAt: new Date().toISOString() };
+        if (ownerUid) altData.ownerUid = ownerUid;
         if (cleanFurnace) { altData.stove_lv = cleanFurnace; altData.furnaceLevel = cleanFurnace; }
         if (normStatus) { altData.membershipStatus = normStatus; altData.status = normStatus; }
         if (joinedDate) { altData.joinedDate = joinedDate; altData.dateStarted = joinedDate; }
@@ -53570,7 +53579,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.4";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.5";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
