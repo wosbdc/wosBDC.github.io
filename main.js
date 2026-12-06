@@ -5300,7 +5300,7 @@ window.autoFillBossProgressFromTracker = async () => {
     }
 };
 
-// Format 5-Boss Phaethon Unlocks Chat Report (compact single-bubble Option A format)
+// Format 5-Boss Phaethon Unlocks Chat Report (compact single-bubble Emoji Option A format)
 window.formatMercenaryBossUnlocksReport = (bossData = {}) => {
     const bosses = [
         { key: 'lv1', shortLabel: '1 Theodore', target: 10, req: 'Lv5 Easy+' },
@@ -5309,16 +5309,16 @@ window.formatMercenaryBossUnlocksReport = (bossData = {}) => {
         { key: 'lv4', shortLabel: '4 Callisto', target: 15, req: 'Lv15 Hard+' },
         { key: 'lv5', shortLabel: '5 Behemoth', target: 20, req: 'Lv20 NM+' }
     ];
-    const lines = ['BDC Phaethon Bosses:'];
+    const lines = ['🎖️ [BDC] Phaethon Bosses:'];
     bosses.forEach((b) => {
         const cur = Math.max(0, parseInt(bossData && bossData[b.key], 10) || 0);
         if (cur >= b.target) {
-            lines.push(`${b.shortLabel}: UNLOCKED`);
+            lines.push(`✅ ${b.shortLabel}: UNLOCKED`);
         } else {
-            lines.push(`${b.shortLabel}: ${cur}/${b.target} (${b.req})`);
+            lines.push(`⏳ ${b.shortLabel}: ${cur}/${b.target} (${b.req})`);
         }
     });
-    lines.push('Do highest Initiation Phase!');
+    lines.push('👉 Do highest Initiation Phase!');
     return lines.join('\n');
 };
 
@@ -53267,7 +53267,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.2";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.3";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

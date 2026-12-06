@@ -1,14 +1,15 @@
 {
-  "version": "3.4.2",
+  "version": "3.4.3",
   "releaseDate": "2026-12-06",
   "forceReload": true,
-  "title": "What's New in v3.4.2",
+  "title": "What's New in v3.4.3",
   "notes": [
-    "Compacted Phaethon Bosses report to pure-ASCII single-bubble format (zero line-wrapping or (OK) tags)."
+    "Restored crisp Unicode emojis in compact single-bubble Phaethon Bosses report."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.2",
+    "version": "3.4.3",
     "latestChanges": [
+      "v3.4.3: Added crisp Unicode emojis to compact single-bubble Phaethon Bosses report",
       "v3.4.2: Compacted Phaethon Bosses report into a single 195-char WOS chat bubble",
       "v3.4.1: Added 5-boss Phaethon Unlocks summary to Mercenary Live Rally Report modal",
       "v3.4.0: Global Auto-Sleep Bandwidth Shield for unattended and background tabs",
