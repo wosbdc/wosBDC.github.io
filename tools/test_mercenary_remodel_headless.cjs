@@ -415,7 +415,115 @@ async function runHeadlessBrowserTests() {
     assert.strictEqual(numericPubNames.length, 0, `Zero numeric Gamer IDs permitted in public roster, found: ${numericPubNames.join(', ')}`);
     console.log('  ✅ Public View views.mercenary() renders Command Deck and roster milestone badges.');
 
-    // 9. Responsive layout audit (Mobile 375px, Tablet 768px, Desktop 1280px)
+    // 8b. Test Option 3 Boss Push Target Modal (clickable card, closest-first sorting, Could Step Up, Copy & Send to Chat, responsive)
+    console.log('  Testing Boss Push Target Modal (Option 3)...');
+    const pushModalTest = await page.evaluate(async () => {
+      const origBoss = window.fetchMercenaryBossProgress;
+      const origMerc = window.fetchMercenaryData;
+      const origRoster = window.fetchRoster;
+      const origAlt = window.getRegisteredAltSets;
+      const origIsAdmin = window.isAdminUser;
+      const origCurrentUser = window.currentUser;
+      const origOpenGK = window.openSendToGateKeeperModal;
+
+      let openedGkPayload = null;
+      window.fetchMercenaryBossProgress = async () => ({ lv1: 15, lv2: 15, lv3: 13, lv4: 9, lv5: 7 });
+      window.fetchRoster = async () => ({
+        '101': { gameId: '101', name: 'ChiefClosest', chiefName: 'ChiefClosest' },
+        '102': { gameId: '102', name: 'ChiefMid', chiefName: 'ChiefMid' },
+        '103': { gameId: '103', name: 'ChiefLow', chiefName: 'ChiefLow' },
+        '104': { gameId: '104', name: 'ChiefEasy', chiefName: 'ChiefEasy' },
+        '105': { gameId: '105', name: 'ChiefUnassigned', chiefName: 'ChiefUnassigned' }
+      });
+      window.fetchMercenaryData = async () => ({
+        '101': { gameId: '101', name: 'ChiefClosest', difficulty: 'Normal', scoutLevel: 9 },
+        '102': { gameId: '102', name: 'ChiefMid', difficulty: 'Hard', scoutLevel: 6 },
+        '103': { gameId: '103', name: 'ChiefLow', difficulty: 'Normal', scoutLevel: 2 },
+        '104': { gameId: '104', name: 'ChiefEasy', difficulty: 'Easy', scoutLevel: 10 },
+        '105': { gameId: '105', name: 'ChiefUnassigned', difficulty: '', scoutLevel: 0 }
+      });
+      window.getRegisteredAltSets = async () => null;
+      window.openSendToGateKeeperModal = (payload) => { openedGkPayload = payload; };
+
+      try {
+        // Test 1: Manager view (Send Callout to Chat visible)
+        window.isAdminUser = () => true;
+        const lv3Card = document.getElementById('boss_card_lv3');
+        if (!lv3Card) return { hasCard: false };
+        lv3Card.click();
+        await new Promise(r => setTimeout(r, 150));
+
+        const modal = document.getElementById('bossPushTargetModal');
+        const readyRows = Array.from(document.querySelectorAll('#bossPushReadyList .boss-push-ready-row')).map(el => ({
+          gid: el.getAttribute('data-gid'),
+          lvl: el.getAttribute('data-scout-level'),
+          text: el.textContent.replace(/\s+/g, ' ').trim()
+        }));
+        const stepUpRows = Array.from(document.querySelectorAll('#bossPushStepUpList .boss-push-stepup-row')).map(el => ({
+          gid: el.getAttribute('data-gid'),
+          text: el.textContent.replace(/\s+/g, ' ').trim()
+        }));
+        const hasCopyBtn = !!document.getElementById('bossPushCopyBtn');
+        const sendBtn = document.getElementById('bossPushSendChatBtn');
+        const hasSendBtnMgr = !!sendBtn;
+        if (sendBtn) sendBtn.click();
+        const calloutText = window._activeBossPushCallout || '';
+
+        // Test 2: Non-manager view (Send Callout to Chat hidden)
+        window.isAdminUser = () => false;
+        window.currentUser = { gameId: '999', isAdmin: false };
+        await window.openBossPushTargetModal('lv3');
+        const hasSendBtnGuest = !!document.getElementById('bossPushSendChatBtn');
+
+        // Re-open manager view for responsive modal audit
+        window.isAdminUser = () => true;
+        await window.openBossPushTargetModal('lv3');
+
+        return {
+          hasCard: true,
+          hasModal: !!modal,
+          readyRows,
+          stepUpRows,
+          hasCopyBtn,
+          hasSendBtnMgr,
+          hasSendBtnGuest,
+          openedGkPayload,
+          calloutText
+        };
+      } finally {
+        window.fetchMercenaryBossProgress = origBoss;
+        window.fetchMercenaryData = origMerc;
+        window.fetchRoster = origRoster;
+        window.getRegisteredAltSets = origAlt;
+        window.isAdminUser = origIsAdmin;
+        window.currentUser = origCurrentUser;
+        window.openSendToGateKeeperModal = origOpenGK;
+      }
+    });
+
+    assert(pushModalTest.hasCard, '#boss_card_lv3 must exist in #mercBossCommandDeck');
+    assert(pushModalTest.hasModal, 'Clicking #boss_card_lv3 must open #bossPushTargetModal');
+    assert.strictEqual(pushModalTest.readyRows.length, 3, 'Ready to Push must contain 3 qualified chiefs under Lv.10');
+    assert.deepStrictEqual(
+      pushModalTest.readyRows.map(r => r.gid),
+      ['101', '102', '103'],
+      'Ready to Push must sort closest-first: Lv.9 (101) -> Lv.6 (102) -> Lv.2 (103)'
+    );
+    assert(pushModalTest.readyRows[0].text.includes('1 away'), 'Lv.9 chief must show "1 away" gap pill');
+    assert.strictEqual(pushModalTest.stepUpRows.length, 2, 'Could Step Up must contain Easy and Unassigned chiefs only');
+    assert.deepStrictEqual(
+      pushModalTest.stepUpRows.map(r => r.gid),
+      ['104', '105'],
+      'Could Step Up must contain ChiefEasy (104) and ChiefUnassigned (105)'
+    );
+    assert(pushModalTest.hasCopyBtn, '#bossPushCopyBtn must be rendered');
+    assert(pushModalTest.hasSendBtnMgr, '#bossPushSendChatBtn must be visible for R4/R5 managers');
+    assert(!pushModalTest.hasSendBtnGuest, '#bossPushSendChatBtn must be hidden for non-managers');
+    assert(pushModalTest.openedGkPayload && pushModalTest.openedGkPayload.text.includes('Lv.3 Helios'), 'Send Callout to Chat must open GateKeeper modal with Helios push callout');
+    assert(pushModalTest.calloutText.includes('ChiefClosest (Lv9)'), 'Callout text must prioritize closest chief ChiefClosest (Lv9)');
+    console.log('  ✅ Boss Push Target Modal (Option 3) closest-first sort, step-up isolation, and callout verified.');
+
+    // 9. Responsive layout audit (Mobile 375px, Tablet 768px, Desktop 1280px) while modal is open
     const viewports = [
       { name: 'Mobile', width: 375, height: 667 },
       { name: 'Tablet', width: 768, height: 1024 },
@@ -430,6 +538,8 @@ async function runHeadlessBrowserTests() {
       assert(!overflow, `Horizontal overflow detected at ${vp.name} (${vp.width}px)`);
       console.log(`  ✅ Responsive Audit passed at ${vp.name} (${vp.width}px) — 0 horizontal overflow.`);
     }
+
+    await page.evaluate(() => window.closeBossPushTargetModal && window.closeBossPushTargetModal());
 
     // 10. Assert 0 unhandled exceptions or console errors
     assert.strictEqual(consoleErrors.length, 0, `Expected 0 fatal console errors, got: ${JSON.stringify(consoleErrors)}`);
