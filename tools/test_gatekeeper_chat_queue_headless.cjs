@@ -76,7 +76,9 @@ function runStaticVerification() {
   assert(mainJs.includes('id="adm_champ_send_full_chat_btn"'), 'Admin Matchups bottom bar must include Send Full Report button');
   assert(mainJs.includes('id="pub_champ_r${rNum}_send_chat_btn"'), 'Public Matchups round card must include manager-gated Send to Chat button');
   assert(mainJs.includes('id="pub_champ_send_full_chat_btn"'), 'Public Matchups banner must include manager-gated Send Full Report button');
+  assert(mainJs.includes('window.formatMercenaryBossUnlocksReport ='), 'main.js must define window.formatMercenaryBossUnlocksReport');
   assert(mainJs.includes('window.sendMercenaryRallyToChat ='), 'main.js must define window.sendMercenaryRallyToChat');
+  assert(mainJs.includes('id="mercBroadcastTabBosses"') && mainJs.includes('id="mercBroadcastTabCallout"'), 'Mercenary Rally Report modal must include Boss Unlocks and Chief Callout tabs');
   assert(mainJs.includes('id="mercSendBroadcastChatBtn"'), 'Mercenary Rally Report modal must include #mercSendBroadcastChatBtn');
   console.log('  ✅ All static bindings & security rules verified!');
 }
@@ -431,21 +433,44 @@ async function runHeadlessVerification() {
     await page.evaluate(() => document.getElementById('showdownDiscordPostModal')?.remove());
     console.log('  ✅ Showdown Admin BotHub Sync & Discord Hub Send to Chat flows passed!');
 
-    // Mercenary Prestige Live Rally Report -> Send to Chat + R2 non-admin gate verification
+    // Mercenary Prestige Live Rally Report -> 5-Boss Phaethon Unlocks + Toggle + Send to Chat + R2 non-admin gate
+    const exactBossFmt = await page.evaluate(() => window.formatMercenaryBossUnlocksReport({ lv1: 10, lv2: 10, lv3: 13, lv4: 9, lv5: 7 }));
+    const expectedBossFmt = [
+      '🎖️ [BDC] Phaethon Boss Unlocks:',
+      '✅ Lv.1 Theodore: UNLOCKED',
+      '✅ Lv.2 Zenobia: UNLOCKED',
+      '⏳ Lv.3 Helios: 13/15 (2 more needed @ Lv.10 Normal+)',
+      '⏳ Lv.4 Callisto: 9/15 (6 more needed @ Lv.15 Hard+)',
+      '⏳ Lv.5 Behemoth: 7/20 (13 more needed @ Lv.20 Nightmare+)',
+      '👉 Remember: Do the highest in any Initiation Phase!'
+    ].join('\n');
+    assert.strictEqual(exactBossFmt, expectedBossFmt, `Exact 7-line Boss Unlocks format mismatch:\n${exactBossFmt}`);
+
     await page.evaluate(async () => {
       window.fetchMercenaryData = async () => ({
         '318843189': { scoutLevel: 15, signedUp: true },
         '345120987': { scoutLevel: 5, signedUp: true }
       });
-      window.fetchMercenaryBossProgress = async () => ({ lv1: 10, lv2: 8, lv3: 4, lv4: 0, lv5: 0 });
+      window.fetchMercenaryBossProgress = async () => ({ lv1: 10, lv2: 10, lv3: 13, lv4: 9, lv5: 7 });
       await window.openMercenaryRallyReportModal();
     });
     await page.waitForSelector('#mercSendBroadcastChatBtn', { timeout: 5000 });
+    const defaultTaTxt = await page.$eval('#mercRallyBroadcastText', el => el.value);
+    assert.strictEqual(defaultTaTxt, expectedBossFmt, `Default Mercenary Rally Report textarea must show 5-boss Unlocks breakdown, got:\n${defaultTaTxt}`);
+
+    await page.click('#mercBroadcastTabCallout');
+    const calloutTaTxt = await page.$eval('#mercRallyBroadcastText', el => el.value);
+    assert(calloutTaTxt.includes('MERCENARY PRESTIGE'), `Chief Callout tab must switch textarea to callout text, got "${calloutTaTxt}"`);
+
+    await page.click('#mercBroadcastTabBosses');
+    const backToBossTaTxt = await page.$eval('#mercRallyBroadcastText', el => el.value);
+    assert.strictEqual(backToBossTaTxt, expectedBossFmt, 'Boss Unlocks tab must restore 5-boss breakdown');
+
     const mercBeforeLen = await page.evaluate(() => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).length);
     await page.click('#mercSendBroadcastChatBtn');
     await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
     const mercDlgTxt = await page.$eval('#gkSendChatText', el => el.value);
-    assert(mercDlgTxt.includes('MERCENARY PRESTIGE'), `Expected Mercenary Prestige rally broadcast text, got "${mercDlgTxt}"`);
+    assert.strictEqual(mercDlgTxt, expectedBossFmt, `Expected 5-boss Phaethon Unlocks in GateKeeper dialog, got "${mercDlgTxt}"`);
     await page.click('#gkSendChatSubmitBtn');
     await page.waitForFunction((prev) => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).length > prev, { timeout: 3000 }, mercBeforeLen);
     const mercQueued = await page.evaluate(() => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).pop());

@@ -1,15 +1,16 @@
 {
-  "version": "3.4.0",
-  "releaseDate": "2026-12-05",
+  "version": "3.4.1",
+  "releaseDate": "2026-12-06",
   "forceReload": true,
-  "title": "What's New in v3.4.0",
+  "title": "What's New in v3.4.1",
   "notes": [
-    "Added global Auto-Sleep Bandwidth Shield for hidden and idle tabs.",
-    "Added instant tap/mouse wake and ?kiosk=1 / ?keepalive=1 exemptions."
+    "Added 5-boss Phaethon Unlocks status to Mercenary Live Rally Report.",
+    "Added Boss Unlocks vs Chief Callout toggle for copy and GateKeeper chat."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.0",
+    "version": "3.4.1",
     "latestChanges": [
+      "v3.4.1: Added 5-boss Phaethon Unlocks summary to Mercenary Live Rally Report modal",
       "v3.4.0: Global Auto-Sleep Bandwidth Shield for unattended and background tabs",
       "v3.3.182: Staggered multi-post Send All 3 to Chat into 3 separate GateKeeper queue items with 5s auto-delay",
       "v3.3.181: Split Showdown Discord & WOS Chat Hub into 3 compact posts (Report, Inactive Chiefs, Leaderboard)",
