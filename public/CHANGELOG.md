@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.3] - 2026-12-06
+- 🎖️ **Emoji Bosses**: Added emojis to compact Phaethon Bosses report.
+
 ## [3.4.2] - 2026-12-06
 - 🎖️ **Compact Boss Report**: Fitted Phaethon Unlocks into one chat bubble.
 
