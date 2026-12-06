@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.6] - 2026-12-06
+- 🎖️ **2-Tab Tracker**: Split Boss Command Deck and Chief Roster.
+- ⚙️ **Compact Strip**: Inline stats and unified Tools menu.
+
 ## [3.4.5] - 2026-12-06
 - 🟢 **Sleep Wake Fix**: Active chiefs stay visible in events.
 

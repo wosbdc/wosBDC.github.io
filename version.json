@@ -1,14 +1,15 @@
 {
-  "version": "3.4.5",
+  "version": "3.4.6",
   "releaseDate": "2026-12-06",
   "forceReload": true,
-  "title": "What's New in v3.4.5",
+  "title": "What's New in v3.4.6",
   "notes": [
-    "Fixed main chiefs disappearing from Mercenary Prestige and events after waking from sleep mode."
+    "Redesigned Mercenary Prestige Tracker with 2 clean tabs, compact inline stats, and a unified Tools menu."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.5",
+    "version": "3.4.6",
     "latestChanges": [
+      "v3.4.6: Redesigned Mercenary Prestige Tracker with 2 tabs, compact top strip, and Tools menu",
       "v3.4.5: Fixed main chiefs hidden as alts after waking from sleep mode",
       "v3.4.4: Added clickable Boss Push Targets modal with closest-first sorting and 1-click callout",
       "v3.4.3: Added crisp Unicode emojis to compact single-bubble Phaethon Bosses report",

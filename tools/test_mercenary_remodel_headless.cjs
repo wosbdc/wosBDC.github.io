@@ -541,6 +541,85 @@ async function runHeadlessBrowserTests() {
 
     await page.evaluate(() => window.closeBossPushTargetModal && window.closeBossPushTargetModal());
 
+    // 8c. Test Option A 2-Tab Redesign + Compact Top Strip + Unified Tools Menu
+    console.log('  Testing Option A 2-Tab Switcher, Compact Top Strip & Tools Menu...');
+    await page.evaluate(async () => {
+      window._mercAdminActiveTab = 'deck';
+      await views.mercenaryAdmin();
+    });
+
+    const optionACheck = await page.evaluate(() => {
+      const stripStats = ['mercStatTotal', 'mercStatPush', 'mercStatYes', 'mercStatPct'].every(id => !!document.getElementById(id));
+      const noRedBanner = !document.body.innerText.includes('Members Not Done Yet');
+      const deckTab = document.getElementById('mercAdminTabDeck');
+      const rosterTab = document.getElementById('mercAdminTabRoster');
+      const deckPanel = document.getElementById('mercTabPanelDeck');
+      const rosterPanel = document.getElementById('mercTabPanelRoster');
+      const toolsBtn = document.getElementById('mercToolsBtn');
+      const toolsMenu = document.getElementById('mercToolsMenu');
+
+      const defaultDeckVisible = deckPanel && deckPanel.style.display !== 'none';
+      const defaultRosterHidden = rosterPanel && rosterPanel.style.display === 'none';
+      const defaultToolsHidden = toolsMenu && toolsMenu.style.display === 'none';
+
+      // Open Tools menu
+      toolsBtn.click();
+      const toolsOpened = toolsMenu && toolsMenu.style.display === 'block';
+      const toolsText = toolsMenu ? toolsMenu.innerText : '';
+      const hasAll6Tools = Boolean(
+        document.getElementById('mercBatchPhaseSelect') &&
+        toolsText.includes('Auto-Fill from Tracker') &&
+        document.getElementById('boss_input_lv1') &&
+        toolsText.includes('Copy Incomplete List') &&
+        toolsText.includes('Restore Archive') &&
+        toolsText.includes('Reset')
+      );
+      // Close Tools menu
+      toolsBtn.click();
+      const toolsClosed = toolsMenu && toolsMenu.style.display === 'none';
+
+      // Switch to Tab 2 (Chief Roster)
+      rosterTab.click();
+      const rosterNowVisible = rosterPanel && rosterPanel.style.display !== 'none';
+      const deckNowHidden = deckPanel && deckPanel.style.display === 'none';
+
+      return {
+        stripStats,
+        noRedBanner,
+        hasTabs: !!(deckTab && rosterTab),
+        defaultDeckVisible,
+        defaultRosterHidden,
+        defaultToolsHidden,
+        toolsOpened,
+        hasAll6Tools,
+        toolsClosed,
+        rosterNowVisible,
+        deckNowHidden
+      };
+    });
+
+    assert(optionACheck.stripStats, 'Compact Top Strip must preserve all 4 inline stat pill IDs');
+    assert(optionACheck.noRedBanner, 'Redundant "Members Not Done Yet" banner must be removed');
+    assert(optionACheck.hasTabs, '2-Tab switcher (#mercAdminTabDeck & #mercAdminTabRoster) must render');
+    assert(optionACheck.defaultDeckVisible && optionACheck.defaultRosterHidden, 'Boss Command Deck tab must be active by default');
+    assert(optionACheck.defaultToolsHidden && optionACheck.toolsOpened && optionACheck.toolsClosed, '#mercToolsBtn must toggle #mercToolsMenu open and closed');
+    assert(optionACheck.hasAll6Tools, '#mercToolsMenu must contain all 6 tools (Batch Phase, Auto-Fill, Manual Boss Override, Copy Incomplete, Restore Archive, Reset)');
+    assert(optionACheck.rosterNowVisible && optionACheck.deckNowHidden, 'Clicking #mercAdminTabRoster must show Chief Roster and hide Command Deck');
+    console.log('  ✅ Option A Compact Top Strip, Tools Menu (all 6 tools), and 2-Tab Switcher verified.');
+
+    // Responsive audit on Tab 2 (Chief Roster) + Open Tools Menu across 375px / 768px / 1280px
+    for (const vp of viewports) {
+      await page.setViewport(vp);
+      await page.evaluate(() => {
+        const menu = document.getElementById('mercToolsMenu');
+        if (menu) menu.style.display = 'block';
+      });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+      assert(!overflow, `Option A horizontal overflow detected at ${vp.name} (${vp.width}px)`);
+    }
+    await page.evaluate(() => window.closeMercToolsMenu && window.closeMercToolsMenu());
+    console.log('  ✅ Option A Responsive Audit passed across 375px / 768px / 1280px.');
+
     // 10. Assert 0 unhandled exceptions or console errors
     assert.strictEqual(consoleErrors.length, 0, `Expected 0 fatal console errors, got: ${JSON.stringify(consoleErrors)}`);
     assert.strictEqual(pageErrors.length, 0, `Expected 0 page errors, got: ${JSON.stringify(pageErrors)}`);

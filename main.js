@@ -21481,7 +21481,49 @@ window.copyMercenaryBossUnlockStatus = async () => {
   return textToCopy;
 };
 
-window.renderMercenaryBossCommandDeckHtml = (bossProgress, isManager = true) => {
+window.renderMercenaryManualBossOverrideHtml = (bossProgress) => {
+    const bp = bossProgress || window.mercenaryBossProgressCache || { lv1: 0, lv2: 0, lv3: 0, lv4: 0, lv5: 0 };
+    const bossDefs = [
+        { key: 'lv1', level: 'Lv. 1', name: 'Dr. Toxin Theodore' },
+        { key: 'lv2', level: 'Lv. 2', name: 'Zenobia Queen of Violence' },
+        { key: 'lv3', level: 'Lv. 3', name: 'Helios' },
+        { key: 'lv4', level: 'Lv. 4', name: 'Callisto Mark II' },
+        { key: 'lv5', level: 'Lv. 5', name: 'Behemoth' }
+    ];
+    return `
+      <details style="background:rgba(0,0,0,0.22); border-radius:8px; border:1px solid var(--border); padding:9px 12px;">
+        <summary style="cursor:pointer; font-size:12px; font-weight:bold; color:var(--text-main); display:flex; align-items:center; gap:6px; user-select:none;">
+          ⚙️ Manual Boss Override (+ / -)
+        </summary>
+        <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+          ${bossDefs.map(b => {
+              const currentVal = (bp[b.key] !== undefined && bp[b.key] !== null) ? parseInt(bp[b.key]) : 0;
+              return `
+                <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:8px; padding:7px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <span style="font-size:12px; font-weight:bold; color:var(--text-main);">${b.level}: ${b.name}</span>
+                  <div style="display:flex; align-items:center; gap:4px;">
+                    <button type="button" onclick="window.adjustBossProgressCount('${b.key}', -1)" style="width:26px; height:26px; border-radius:4px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; cursor:pointer;">-</button>
+                    <input type="number" id="boss_input_${b.key}" value="${currentVal}" min="0" max="100" style="width:42px; text-align:center; padding:4px; border-radius:4px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:13px;">
+                    <button type="button" onclick="window.adjustBossProgressCount('${b.key}', 1)" style="width:26px; height:26px; border-radius:4px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; cursor:pointer;">+</button>
+                  </div>
+                </div>
+              `;
+          }).join('')}
+        </div>
+        <div style="margin-top:10px; display:flex; justify-content:flex-end; gap:8px; align-items:center;">
+          <button type="button" onclick="window.resetMercenaryBossProgress()" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#ef4444; padding:6px 10px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:11px;">
+            🔄 Reset to 0
+          </button>
+          <button type="button" onclick="window.saveAllBossProgress()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:11px; box-shadow:0 2px 8px rgba(16,185,129,0.3);">
+            💾 Save Manual Counts
+          </button>
+        </div>
+      </details>
+    `;
+};
+
+window.renderMercenaryBossCommandDeckHtml = (bossProgress, isManager = true, options = {}) => {
+    const hideAdminTools = Boolean(options && options.hideAdminTools);
     const bp = bossProgress || window.mercenaryBossProgressCache || { lv1: 0, lv2: 0, lv3: 0, lv4: 0, lv5: 0 };
     const bossDefs = [
         {
@@ -21576,7 +21618,7 @@ window.renderMercenaryBossCommandDeckHtml = (bossProgress, isManager = true) => 
             <button id="mercRallyReportBtn" onclick="window.openMercenaryRallyReportModal()" style="background:linear-gradient(135deg, #f59e0b, #d97706); color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(217,119,6,0.35); transition:0.2s;">
               📢 Live Rally Report
             </button>
-            ${isManager ? `
+            ${isManager && !hideAdminTools ? `
               <button onclick="window.autoFillBossProgressFromTracker()" style="background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.4); color:#60a5fa; padding:8px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; transition:0.2s;" title="Auto-fill counts for all 5 bosses based on member scout milestones and difficulty tiers">
                 ⚡ Auto-Fill from Tracker
               </button>
@@ -21634,7 +21676,7 @@ window.renderMercenaryBossCommandDeckHtml = (bossProgress, isManager = true) => 
         </div>
 
         <!-- Collapsible Manual Override (Leadership Only) -->
-        ${isManager ? `
+        ${isManager && !hideAdminTools ? `
           <details style="margin-top:14px; background:rgba(0,0,0,0.18); border-radius:8px; border:1px solid var(--border); padding:10px 14px;">
             <summary style="cursor:pointer; font-size:12px; font-weight:bold; color:var(--text-muted); display:flex; align-items:center; gap:6px; user-select:none;">
               ⚙️ Manual Boss Count Override (+ / -) <span style="font-size:10px; opacity:0.7;">(Auto-derives from member milestones by default)</span>
@@ -41861,90 +41903,107 @@ const views = {
         });
 
         let percentSignedUp = totalCount > 0 ? Math.round((yesCount / totalCount) * 100) : 0;
+        const bpSafe = bossProgressData || window.mercenaryBossProgressCache || { lv1: 0, lv2: 0, lv3: 0, lv4: 0, lv5: 0 };
+        const bossUnlockTargets = { lv1: 10, lv2: 10, lv3: 15, lv4: 15, lv5: 20 };
+        const unlockedBossCount = Object.entries(bossUnlockTargets).reduce((acc, [k, tgt]) => acc + ((parseInt(bpSafe[k]) || 0) >= tgt ? 1 : 0), 0);
+        const activeMercTab = window._mercAdminActiveTab === 'roster' ? 'roster' : 'deck';
+        window._mercAdminActiveTab = activeMercTab;
 
         let html = `
-          <div style="display:flex; flex-direction:column; gap:20px; max-width:920px; margin:0 auto; padding-bottom:40px; animation: fadeIn 0.3s ease;">
+          <div style="display:flex; flex-direction:column; gap:16px; max-width:960px; margin:0 auto; padding-bottom:40px; animation: fadeIn 0.3s ease;">
             
-            <div style="border-bottom: 2px solid #ef4444; padding-bottom: 12px; margin-bottom: 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <button onclick="if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
-                  ⬅️ Back to Admin
+            <!-- Compact Top Strip (Title + Slim Inline Stat Pills + Unified Tools Dropdown) -->
+            <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:14px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; position:relative; z-index:30;">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <button type="button" onclick="if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:7px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; display:inline-flex; align-items:center; gap:5px; transition:0.2s;" title="Back to Admin">
+                  ⬅️ Back
                 </button>
-                <div>
-                  <h2 style="margin:0; color:var(--text-main); font-size:22px; display:flex; align-items:center; gap:10px;">
-                    ⚔️ Mercenary Prestige Tracker
-                  </h2>
-                  <p style="margin:4px 0 0 0; color:var(--text-muted); font-size:13px;">Real-time tracking of milestone scout levels, boss unlocks & engagement rally.</p>
+                <h2 style="margin:0; color:var(--text-main); font-size:19px; font-weight:800; display:flex; align-items:center; gap:8px;">
+                  ⚔️ Mercenary Prestige Tracker
+                </h2>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="background:rgba(148,163,184,0.14); border:1px solid rgba(148,163,184,0.28); color:var(--text-main); padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;"><span id="mercStatTotal">${totalCount}</span> Roster</span>
+                  <span style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.35); color:#f87171; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;"><span id="mercStatPush">${needsPushCount}</span> Push</span>
+                  <span style="background:rgba(234,179,8,0.14); border:1px solid rgba(234,179,8,0.35); color:#facc15; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;"><span id="mercStatYes">${yesCount}</span> Done</span>
+                  <span style="background:rgba(59,130,246,0.14); border:1px solid rgba(59,130,246,0.35); color:#60a5fa; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;"><span id="mercStatPct">${percentSignedUp}%</span></span>
                 </div>
               </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <button onclick="window.showEventArchiveRestoreModal('mercenary_prestige')" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--accent); padding:8px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
-                  ↩️ Restore Archive
+
+              <div style="position:relative;">
+                <button id="mercToolsBtn" type="button" onclick="window.toggleMercToolsMenu(event)" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:8px 14px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
+                  ⚙️ Tools ▾
                 </button>
-                <button onclick="window.showResetAndArchiveMercenaryModal()" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(239,68,68,0.3); transition:0.2s;">
-                  🔄 Reset
-                </button>
-              </div>
-            </div>
+                <div id="mercToolsMenu" onclick="event.stopPropagation()" style="display:none; position:absolute; right:0; top:calc(100% + 8px); width:min(90vw, 400px); max-height:80vh; overflow-y:auto; background:var(--card-bg, #111827); border:1px solid rgba(34,211,238,0.35); border-radius:14px; padding:14px; box-shadow:0 20px 44px rgba(0,0,0,0.65); z-index:999; box-sizing:border-box;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+                    <span style="font-size:12px; font-weight:800; color:#22d3ee; text-transform:uppercase; letter-spacing:0.04em;">⚙️ Tracker Tools</span>
+                    <button type="button" onclick="window.closeMercToolsMenu()" style="background:transparent; border:none; color:var(--text-muted); font-size:14px; cursor:pointer; padding:2px 6px;">✕</button>
+                  </div>
 
-            <!-- Elevated Alliance Boss Command Deck -->
-            ${window.renderMercenaryBossCommandDeckHtml(bossProgressData, true)}
+                  <div style="display:flex; flex-direction:column; gap:10px;">
+                    <!-- 1. Set All Initiation Phase -->
+                    <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px;">
+                      <span style="font-size:12px; font-weight:bold; color:var(--text-main);">⚡ Set All Initiation Phase</span>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <select id="mercBatchPhaseSelect" style="flex:1; min-width:160px; background:var(--card-bg); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:12px; font-weight:bold; cursor:pointer;">
+                          <option value="">-- Select Phase to Apply --</option>
+                          ${window.MERCENARY_PHASES.map(ph => `<option value="${escapeHTML(ph)}">${escapeHTML(ph)}</option>`).join('')}
+                        </select>
+                        <button id="mercApplyBatchPhaseBtn" type="button" onclick="window.applyBatchMercenaryPhase()" style="background:linear-gradient(135deg, #3b82f6, #2563eb); color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer;">
+                          Apply to All
+                        </button>
+                      </div>
+                    </div>
 
-            <!-- Summary KPI Cards -->
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:15px;">
-              <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:16px; text-align:center;">
-                <div style="font-size:12px; color:var(--text-muted); text-transform:uppercase; font-weight:bold;">Total Roster</div>
-                <div id="mercStatTotal" style="font-size:28px; font-weight:bold; color:var(--text-main); margin-top:4px;">${totalCount}</div>
-              </div>
-              <div style="background:var(--card-bg); border:1px solid rgba(239,68,68,0.3); border-radius:12px; padding:16px; text-align:center;">
-                <div style="font-size:12px; color:#ef4444; text-transform:uppercase; font-weight:bold;">🔥 Needs Push</div>
-                <div id="mercStatPush" style="font-size:28px; font-weight:bold; color:#ef4444; margin-top:4px;">${needsPushCount}</div>
-              </div>
-              <div style="background:var(--card-bg); border:1px solid rgba(234,179,8,0.35); border-radius:12px; padding:16px; text-align:center;">
-                <div style="font-size:12px; color:#facc15; text-transform:uppercase; font-weight:bold;">★ 25 Done (Masters)</div>
-                <div id="mercStatYes" style="font-size:28px; font-weight:bold; color:#facc15; margin-top:4px;">${yesCount}</div>
-              </div>
-              <div style="background:var(--card-bg); border:1px solid rgba(59,130,246,0.3); border-radius:12px; padding:16px; text-align:center;">
-                <div style="font-size:12px; color:#60a5fa; text-transform:uppercase; font-weight:bold;">Response Rate</div>
-                <div id="mercStatPct" style="font-size:28px; font-weight:bold; color:#60a5fa; margin-top:4px;">${percentSignedUp}%</div>
-              </div>
-            </div>
+                    <!-- 2. Auto-Fill from Tracker -->
+                    <button id="mercAutoFillBtn" type="button" onclick="window.autoFillBossProgressFromTracker()" style="width:100%; text-align:left; background:rgba(59,130,246,0.14); border:1px solid rgba(59,130,246,0.35); color:#60a5fa; padding:9px 12px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:12.5px; display:flex; align-items:center; justify-content:space-between;">
+                      <span>⚡ Auto-Fill from Tracker</span>
+                      <span style="font-size:11px; opacity:0.8;">Sync 5 bosses</span>
+                    </button>
 
-            <!-- Missing Members Quick-Copy Banner -->
-            <div style="background:linear-gradient(135deg, rgba(239,68,68,0.12), rgba(245,158,11,0.12)); border:1px solid rgba(239,68,68,0.3); border-radius:12px; padding:16px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <h3 style="margin:0; color:#ef4444; font-size:16px; display:flex; align-items:center; gap:8px;">
-                  ⚠️ Members Not Done Yet <span id="mercMissingCountTitle">(${missingNames.length})</span>
-                </h3>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button onclick="window.openMercenaryRallyReportModal()" style="background:#f59e0b; color:white; border:none; padding:8px 14px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px; box-shadow:0 2px 8px rgba(245,158,11,0.3);">
-                    📢 Open Rally Report
-                  </button>
-                  <button onclick="window.copyMissingMercenaryList()" style="background:#ef4444; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px; box-shadow:0 2px 8px rgba(239,68,68,0.3);">
-                    📋 Copy Incomplete List
-                  </button>
+                    <!-- 3. Manual Boss Override -->
+                    ${window.renderMercenaryManualBossOverrideHtml(bossProgressData)}
+
+                    <!-- 4. Copy Incomplete List -->
+                    <button id="mercCopyIncompleteBtn" type="button" onclick="window.copyMissingMercenaryList()" style="width:100%; text-align:left; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; padding:9px 12px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:12.5px; display:flex; align-items:center; justify-content:space-between;">
+                      <span>📋 Copy Incomplete List</span>
+                      <span id="mercMissingCountTitle" style="font-size:11px;">(${missingNames.length})</span>
+                    </button>
+
+                    <!-- 5 & 6. Restore Archive + Reset -->
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; padding-top:4px; border-top:1px solid var(--border);">
+                      <button type="button" onclick="window.closeMercToolsMenu(); window.showEventArchiveRestoreModal('mercenary_prestige')" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--accent); padding:8px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">
+                        ↩️ Restore Archive
+                      </button>
+                      <button type="button" onmousedown="window.closeMercToolsMenu()" onclick="window.showResetAndArchiveMercenaryModal()" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:white; border:none; padding:8px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">
+                        🔄 Reset
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- Bulk Action Toolbar -->
-            <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:12px 16px; display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span style="font-size:13px; font-weight:bold; color:var(--text-main); display:flex; align-items:center; gap:6px;">
-                  ⚡ Set All Initiation Phase:
-                </span>
-                <select id="mercBatchPhaseSelect" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:6px 12px; font-size:13px; font-weight:bold; cursor:pointer;">
-                  <option value="">-- Select Phase to Apply --</option>
-                  ${window.MERCENARY_PHASES.map(ph => `<option value="${escapeHTML(ph)}">${escapeHTML(ph)}</option>`).join('')}
-                </select>
-                <button id="mercApplyBatchPhaseBtn" onclick="window.applyBatchMercenaryPhase()" style="background:linear-gradient(135deg, #3b82f6, #2563eb); color:white; border:none; padding:7px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 6px rgba(37,99,235,0.3); transition:0.2s;">
-                  Apply to All
-                </button>
-              </div>
-              <div style="font-size:12px; color:var(--text-muted);">
-                Changes phase for all ${totalCount} members in one click
-              </div>
+            <!-- 2-Tab Switcher -->
+            <div style="display:flex; gap:18px; border-bottom:1px solid var(--border); padding:0 4px; overflow-x:auto;">
+              <button id="mercAdminTabDeck" type="button" onclick="window.switchMercAdminTab('deck')" style="background:transparent; border:none; border-bottom:2px solid ${activeMercTab === 'deck' ? '#22d3ee' : 'transparent'}; color:${activeMercTab === 'deck' ? 'var(--text-main)' : 'var(--text-muted)'}; padding:10px 4px; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap; transition:0.2s;">
+                🎖️ Boss Command Deck (${unlockedBossCount}/5 Unlocked)
+              </button>
+              <button id="mercAdminTabRoster" type="button" onclick="window.switchMercAdminTab('roster')" style="background:transparent; border:none; border-bottom:2px solid ${activeMercTab === 'roster' ? '#22d3ee' : 'transparent'}; color:${activeMercTab === 'roster' ? 'var(--text-main)' : 'var(--text-muted)'}; padding:10px 4px; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap; transition:0.2s;">
+                📋 Chief Roster (<span id="mercTabRosterCount">${totalCount}</span>)
+              </button>
             </div>
+
+            <!-- Tab 1 Panel: Boss Command Deck -->
+            <div id="mercTabPanelDeck" style="display:${activeMercTab === 'deck' ? 'flex' : 'none'}; flex-direction:column; gap:14px;">
+              ${window.renderMercenaryBossCommandDeckHtml(bossProgressData, true, { hideAdminTools: true })}
+              <button type="button" onclick="window.switchMercAdminTab('roster')" style="width:100%; text-align:left; background:rgba(15,23,42,0.55); border:1px solid var(--border); border-radius:12px; padding:12px 16px; color:var(--text-muted); font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                <span>📋 Switch to <b style="color:#60a5fa;">Chief Roster</b> tab for instant search, <b style="color:#22d3ee;">Mains/All</b> toggle, and 1-tap milestone table</span>
+                <span style="color:#22d3ee; font-weight:bold;">→</span>
+              </button>
+            </div>
+
+            <!-- Tab 2 Panel: Chief Roster -->
+            <div id="mercTabPanelRoster" style="display:${activeMercTab === 'roster' ? 'flex' : 'none'}; flex-direction:column; gap:14px;">
 
             <!-- Search & Filter Controls -->
             <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:16px; display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
@@ -42042,6 +42101,7 @@ const views = {
 
             <!-- Smart Pagination Controls -->
             <div id="mercPaginationContainer"></div>
+            </div>
 
           </div>
         `;
@@ -42051,6 +42111,57 @@ const views = {
             window.scrollTo({ top: savedScrollY, behavior: 'instant' });
         }
         window.mercMissingNames = missingNames;
+
+        window.switchMercAdminTab = (tab) => {
+            const nextTab = tab === 'roster' ? 'roster' : 'deck';
+            window._mercAdminActiveTab = nextTab;
+            const deckPanel = document.getElementById('mercTabPanelDeck');
+            const rosterPanel = document.getElementById('mercTabPanelRoster');
+            const deckTab = document.getElementById('mercAdminTabDeck');
+            const rosterTab = document.getElementById('mercAdminTabRoster');
+            if (deckPanel) deckPanel.style.display = nextTab === 'deck' ? 'flex' : 'none';
+            if (rosterPanel) rosterPanel.style.display = nextTab === 'roster' ? 'flex' : 'none';
+            if (deckTab) {
+                deckTab.style.borderBottomColor = nextTab === 'deck' ? '#22d3ee' : 'transparent';
+                deckTab.style.color = nextTab === 'deck' ? 'var(--text-main)' : 'var(--text-muted)';
+            }
+            if (rosterTab) {
+                rosterTab.style.borderBottomColor = nextTab === 'roster' ? '#22d3ee' : 'transparent';
+                rosterTab.style.color = nextTab === 'roster' ? 'var(--text-main)' : 'var(--text-muted)';
+            }
+        };
+
+        window.closeMercToolsMenu = () => {
+            const menu = document.getElementById('mercToolsMenu');
+            if (menu) menu.style.display = 'none';
+        };
+
+        window.toggleMercToolsMenu = (evt) => {
+            if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+            const menu = document.getElementById('mercToolsMenu');
+            if (!menu) return;
+            menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
+        };
+
+        if (window._mercToolsOutsideHandler) {
+            document.removeEventListener('click', window._mercToolsOutsideHandler);
+        }
+        if (window._mercToolsEscHandler) {
+            document.removeEventListener('keydown', window._mercToolsEscHandler);
+        }
+        window._mercToolsOutsideHandler = (e) => {
+            const menu = document.getElementById('mercToolsMenu');
+            const btn = document.getElementById('mercToolsBtn');
+            if (!menu || menu.style.display === 'none') return;
+            if (!menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
+                menu.style.display = 'none';
+            }
+        };
+        window._mercToolsEscHandler = (e) => {
+            if (e.key === 'Escape') window.closeMercToolsMenu();
+        };
+        document.addEventListener('click', window._mercToolsOutsideHandler);
+        document.addEventListener('keydown', window._mercToolsEscHandler);
 
         window._mercPage = 1;
         window._mercPageSize = (typeof window !== 'undefined' && window.innerWidth <= 768) ? 15 : 25;
@@ -42131,6 +42242,7 @@ const views = {
             const elBtnPush = document.getElementById('mercFilterBtnPush');
             const elBtnYes = document.getElementById('mercFilterBtnYes');
             const elMissingCount = document.getElementById('mercMissingCountTitle');
+            const elTabRosterCount = document.getElementById('mercTabRosterCount');
 
             if (elTotal) elTotal.textContent = total;
             if (elPush) elPush.textContent = push;
@@ -42140,6 +42252,7 @@ const views = {
             if (elBtnPush) elBtnPush.textContent = `🔥 Needs Push (${push})`;
             if (elBtnYes) elBtnYes.textContent = `★ Completed 25 (${yes})`;
             if (elMissingCount) elMissingCount.textContent = `(${missingList.length})`;
+            if (elTabRosterCount) elTabRosterCount.textContent = total;
             window.mercMissingNames = missingList;
         };
 
@@ -53579,7 +53692,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.5";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.6";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

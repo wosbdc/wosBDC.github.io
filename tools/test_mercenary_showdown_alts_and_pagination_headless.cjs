@@ -214,6 +214,10 @@ async function runHeadlessBrowserTests() {
     assert.strictEqual(mainsModeRows.hasInactiveAltVisible, false, 'Inactive secondary alt (999001) must be hidden in Mains Only mode');
     assert.strictEqual(mainsModeRows.hasActiveAltVisible, true, 'Active participating alt (999002) must remain visible');
 
+    // Switch to Chief Roster tab in Option A before interacting with search/filter controls
+    const rosterTabBtn = await page.$('#mercAdminTabRoster');
+    if (rosterTabBtn) await rosterTabBtn.click();
+
     // Test Search input and 1-tap clear button
     await page.type('#mercSearchInput', 'Jane');
     let searchResultCount = await page.evaluate(() => {
