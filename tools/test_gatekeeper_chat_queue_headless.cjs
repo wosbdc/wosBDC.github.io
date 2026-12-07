@@ -464,7 +464,39 @@ async function runHeadlessVerification() {
 
     await page.click('#mercBroadcastTabCallout');
     const calloutTaTxt = await page.$eval('#mercRallyBroadcastText', el => el.value);
-    assert(calloutTaTxt.includes('MERCENARY PRESTIGE'), `Chief Callout tab must switch textarea to callout text, got "${calloutTaTxt}"`);
+    assert(calloutTaTxt.includes('🎯 [BDC] Unlock') || calloutTaTxt.includes('All 5 Phaethon Bosses UNLOCKED'), `Chief Callout tab must switch textarea to compact callout text, got "${calloutTaTxt}"`);
+    assert(!calloutTaTxt.includes('@'), `Chief Callout must NOT contain @ signs, got "${calloutTaTxt}"`);
+    assert(Array.from(calloutTaTxt).length <= 200, `Chief Callout must fit in <= 200 Unicode chars for 1 WOS bubble, got ${Array.from(calloutTaTxt).length}`);
+
+    const behemothWorstCase = await page.evaluate(() => {
+      const behemoth = window.MERCENARY_BOSS_PUSH_DEFS.find(b => b.key === 'lv5');
+      const sample19 = [
+        { name: 'BABY SAURO', scoutLevel: 0 },
+        { name: 'Baggio_2', scoutLevel: 0 },
+        { name: 'Dwarf 2', scoutLevel: 15 },
+        { name: 'Favas', scoutLevel: 0 },
+        { name: 'Gates of hell', scoutLevel: 0 },
+        { name: 'Ice Mouse', scoutLevel: 0 },
+        { name: 'Kit Carson', scoutLevel: 0 },
+        { name: 'Licker', scoutLevel: 0 },
+        { name: 'LORD AMOS', scoutLevel: 0 },
+        { name: 'lord319285336', scoutLevel: 2 },
+        { name: 'lord320989720', scoutLevel: 0 },
+        { name: 'lord406136255', scoutLevel: 0 },
+        { name: 'lord743783306', scoutLevel: 0 },
+        { name: 'Mini Aga', scoutLevel: 0 },
+        { name: 'NOMI', scoutLevel: 0 },
+        { name: 'Player16', scoutLevel: 0 },
+        { name: 'Player17', scoutLevel: 0 },
+        { name: 'Player18', scoutLevel: 0 },
+        { name: 'Player19', scoutLevel: 0 }
+      ];
+      return window.formatBossPushCallout(behemoth, 15, sample19, []);
+    });
+    assert(!behemothWorstCase.includes('@'), 'Behemoth worst-case callout must not contain @ signs');
+    assert(Array.from(behemothWorstCase).length <= 200, `Behemoth worst-case callout must fit in <= 200 Unicode chars, got ${Array.from(behemothWorstCase).length}: ${behemothWorstCase}`);
+    assert(behemothWorstCase.includes('Dwarf 2 (Lv15)'), 'Behemoth callout must prioritize closest chief Dwarf 2 (Lv15) first');
+    assert(behemothWorstCase.includes("Let's unlock Behemoth!"), 'Behemoth callout must preserve full closing line without truncation');
 
     await page.click('#mercBroadcastTabBosses');
     const backToBossTaTxt = await page.$eval('#mercRallyBroadcastText', el => el.value);

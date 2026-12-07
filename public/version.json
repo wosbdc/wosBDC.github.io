@@ -1,14 +1,15 @@
 {
-  "version": "3.4.7",
-  "releaseDate": "2026-12-06",
+  "version": "3.4.8",
+  "releaseDate": "2026-12-07",
   "forceReload": true,
-  "title": "What's New in v3.4.7",
+  "title": "What's New in v3.4.8",
   "notes": [
-    "Added 1-click quick-enable for hidden alts and sleeping chiefs directly inside all 5 event search bars, plus auto-enable on data entry."
+    "Compacted Mercenary Prestige Chief Callout to fit in a single WOS chat bubble with zero @ signs and closest-first order."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.7",
+    "version": "3.4.8",
     "latestChanges": [
+      "v3.4.8: Fitted Mercenary Prestige Chief Callout into a single 200-char WOS chat bubble with zero @ signs",
       "v3.4.7: Added 1-click hidden alt quick-enable and auto-enable across all 5 event trackers",
       "v3.4.6: Redesigned Mercenary Prestige Tracker with 2 tabs, compact top strip, and Tools menu",
       "v3.4.5: Fixed main chiefs hidden as alts after waking from sleep mode",

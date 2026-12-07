@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.8] - 2026-12-07
+- 📢 **Compact Callout**: Fits full MP chief callout in one bubble.
+- 🎯 **Closest First**: Removed @ signs and prioritized closest chiefs.
+
 ## [3.4.7] - 2026-12-06
 - ⚡ **Quick-Enable Alts**: Enable hidden alts right from event search.
 - 🔄 **Auto-Enable**: Entering alt event data enables them automatically.
