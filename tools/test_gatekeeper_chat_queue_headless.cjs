@@ -468,7 +468,7 @@ async function runHeadlessVerification() {
     assert(!calloutTaTxt.includes('@'), `Chief Callout must NOT contain @ signs, got "${calloutTaTxt}"`);
     assert(Array.from(calloutTaTxt).length <= 200, `Chief Callout must fit in <= 200 Unicode chars for 1 WOS bubble, got ${Array.from(calloutTaTxt).length}`);
 
-    const behemothWorstCase = await page.evaluate(() => {
+    const behemothChunks = await page.evaluate(() => {
       const behemoth = window.MERCENARY_BOSS_PUSH_DEFS.find(b => b.key === 'lv5');
       const sample19 = [
         { name: 'BABY SAURO', scoutLevel: 0 },
@@ -491,12 +491,23 @@ async function runHeadlessVerification() {
         { name: 'Player18', scoutLevel: 0 },
         { name: 'Player19', scoutLevel: 0 }
       ];
-      return window.formatBossPushCallout(behemoth, 15, sample19, []);
+      return {
+        chunks: window.formatBossPushCalloutChunks(behemoth, 15, sample19, []),
+        names: sample19.map(c => c.name)
+      };
     });
-    assert(!behemothWorstCase.includes('@'), 'Behemoth worst-case callout must not contain @ signs');
-    assert(Array.from(behemothWorstCase).length <= 200, `Behemoth worst-case callout must fit in <= 200 Unicode chars, got ${Array.from(behemothWorstCase).length}: ${behemothWorstCase}`);
-    assert(behemothWorstCase.includes('Dwarf 2 (Lv15)'), 'Behemoth callout must prioritize closest chief Dwarf 2 (Lv15) first');
-    assert(behemothWorstCase.includes("Let's unlock Behemoth!"), 'Behemoth callout must preserve full closing line without truncation');
+    assert(Array.isArray(behemothChunks.chunks) && behemothChunks.chunks.length >= 2, '19-chief Behemoth callout must split cleanly into >= 2 bubbles');
+    const joinedBehemoth = behemothChunks.chunks.join('\n');
+    assert(!joinedBehemoth.includes('@'), 'Behemoth chunks must not contain @ signs');
+    assert(!/\+\d+\s+more/.test(joinedBehemoth), 'Behemoth chunks must NOT truncate chiefs with +N more');
+    behemothChunks.chunks.forEach((ch, idx) => {
+      assert(Array.from(ch).length <= 195, `Bubble ${idx + 1} must be <= 195 Unicode chars, got ${Array.from(ch).length}: ${ch}`);
+    });
+    behemothChunks.names.forEach(n => {
+      assert(joinedBehemoth.includes(n), `Every chief must be listed by name — missing ${n}`);
+    });
+    assert(behemothChunks.chunks[0].includes('Dwarf 2 (Lv15)'), 'Bubble 1 must prioritize closest chief Dwarf 2 (Lv15) first');
+    assert(behemothChunks.chunks[behemothChunks.chunks.length - 1].includes("Let's unlock Behemoth!"), 'Final bubble must include full closing line');
 
     await page.click('#mercBroadcastTabBosses');
     const backToBossTaTxt = await page.$eval('#mercRallyBroadcastText', el => el.value);
