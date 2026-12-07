@@ -74,6 +74,13 @@ function runStaticVerification() {
   assert(mainJs.includes('window.toggleAltSettingsMenu ='), 'Must define window.toggleAltSettingsMenu');
   assert(mainJs.includes('data-alt-events-pill='), 'Account Hub & Admin Users must include 1-click events pill');
   assert(mainJs.includes('id="altEventsDropdown-'), 'Admin Users alt dropdown must include events toggle item');
+  ['mercHiddenMemberPrompt', 'sdHiddenMemberPrompt', 'champHiddenMemberPrompt', 'ptHiddenMemberPrompt', 'btHiddenMemberPrompt'].forEach(pid => {
+    assert(mainJs.includes(`id="${pid}"`), `Must render ${pid} Smart Search container`);
+  });
+  assert(mainJs.includes('window.findHiddenEventMembers ='), 'Must define window.findHiddenEventMembers');
+  assert(mainJs.includes('window.renderHiddenEventMemberPrompt ='), 'Must define window.renderHiddenEventMemberPrompt');
+  assert(mainJs.includes('window.quickEnableHiddenEventMember ='), 'Must define window.quickEnableHiddenEventMember');
+  assert(mainJs.includes('window.autoEnableAltForEventsIfHidden ='), 'Must define window.autoEnableAltForEventsIfHidden');
   console.log('  ✅ Static & AST checks passed.');
 }
 
@@ -393,6 +400,87 @@ async function runHeadlessBrowserTests() {
     const menuClosed = await page.evaluate(() => document.getElementById('altSettingsMenu-345120987').style.display);
     assert.strictEqual(menuClosed, 'none', 'Clicking outside must close alt settings menu');
     console.log('  ✅ Account Hub compact header pill, gear menu & event filter verified.');
+
+    // Universal Event Quick-Enable Prompt & Auto-Enable runtime tests
+    const quickEnableRes = await page.evaluate(async () => {
+      const origToggle = window.toggleAltEventVisibility;
+      const origGetAltSets = window.getRegisteredAltSets;
+      const origIsAdmin = window.isAdminUser;
+      const origIdToName = window.idToNameMap;
+      const toggleCalls = [];
+      let callbackPayload = null;
+
+      window.isAdminUser = () => true;
+      window.idToNameMap = { ...(window.idToNameMap || {}), '777001': 'FatnuggetTest' };
+      window.toggleAltEventVisibility = async (gid, uid, name, state) => {
+        toggleCalls.push({ gid, uid, name, state });
+        return true;
+      };
+      const mockAltSets = {
+        primaryGidsSet: new Set(['100001']),
+        primaryNamesSet: new Set(['mainchief']),
+        altGidsSet: new Set(['777001']),
+        altNamesSet: new Set(['fatnuggettest']),
+        optedInAltGidsSet: new Set(),
+        optedInAltNamesSet: new Set(),
+        altShowInEventsMap: { '777001': false }
+      };
+      window.getRegisteredAltSets = async () => mockAltSets;
+
+      const mockRoster = {
+        '777001': { gameId: '777001', name: 'FatnuggetTest', chiefName: 'FatnuggetTest', membershipStatus: 'active' },
+        '777002': { gameId: '777002', name: 'SleepyTest', chiefName: 'SleepyTest', membershipStatus: 'sleeping' }
+      };
+
+      const container = document.createElement('div');
+      container.id = 'testQuickEnablePrompt';
+      document.body.appendChild(container);
+
+      window._eventQuickEnableCallbacks = window._eventQuickEnableCallbacks || {};
+      window._eventQuickEnableCallbacks.testEvent = async (payload) => { callbackPayload = payload; };
+
+      // 1. Hidden alt prompt + click
+      window.renderHiddenEventMemberPrompt('testQuickEnablePrompt', 'Fatnugget', {
+        eventKey: 'testEvent',
+        rosterData: mockRoster,
+        altSets: mockAltSets,
+        visibleGidsSet: new Set()
+      });
+      const altBtn = container.querySelector('.quick-enable-hidden-alt-btn');
+      const hasAltBtn = !!altBtn;
+      if (altBtn) {
+        altBtn.click();
+        await new Promise(r => setTimeout(r, 80));
+      }
+
+      // 2. Sleeping chief prompt
+      window.renderHiddenEventMemberPrompt('testQuickEnablePrompt', 'Sleepy', {
+        eventKey: 'testEvent',
+        rosterData: mockRoster,
+        altSets: mockAltSets,
+        visibleGidsSet: new Set()
+      });
+      const hasSleepBtn = !!container.querySelector('.quick-wake-sleeping-btn');
+
+      // 3. Auto-enable on first data entry
+      await window.autoEnableAltForEventsIfHidden('777001');
+
+      container.remove();
+      window.toggleAltEventVisibility = origToggle;
+      window.getRegisteredAltSets = origGetAltSets;
+      window.isAdminUser = origIsAdmin;
+      window.idToNameMap = origIdToName;
+
+      return { hasAltBtn, hasSleepBtn, toggleCalls, callbackPayload };
+    });
+
+    assert.strictEqual(quickEnableRes.hasAltBtn, true, 'Smart Search must render ⚡ Enable & Show Here button for hidden alt');
+    assert.strictEqual(quickEnableRes.hasSleepBtn, true, 'Smart Search must render ⏰ Wake Up & Show Here button for sleeping chief');
+    assert(quickEnableRes.toggleCalls.length >= 2, 'Quick-enable click and autoEnableAltForEventsIfHidden must both invoke toggleAltEventVisibility');
+    assert.strictEqual(quickEnableRes.toggleCalls[0].gid, '777001', 'Quick-enable must target hidden alt gid 777001');
+    assert.strictEqual(quickEnableRes.toggleCalls[0].state, true, 'Quick-enable must pass explicitState=true');
+    assert(quickEnableRes.callbackPayload && quickEnableRes.callbackPayload.gid === '777001', 'Quick-enable must invoke registered event callback');
+    console.log('  ✅ Universal Event Quick-Enable prompt & Auto-Enable runtime verified.');
 
     // Responsive overflow audit across Mobile (375), Tablet (768), Desktop (1280)
     for (const vp of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 860 }]) {

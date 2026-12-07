@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.7] - 2026-12-06
+- ⚡ **Quick-Enable Alts**: Enable hidden alts right from event search.
+- 🔄 **Auto-Enable**: Entering alt event data enables them automatically.
+
 ## [3.4.6] - 2026-12-06
 - 🎖️ **2-Tab Tracker**: Split Boss Command Deck and Chief Roster.
 - ⚙️ **Compact Strip**: Inline stats and unified Tools menu.

@@ -393,6 +393,177 @@ window.toggleAltEventVisibility = async (altGid, targetUid, altName, explicitSta
     }
 };
 
+window._eventQuickEnableCallbacks = window._eventQuickEnableCallbacks || {};
+
+window._resolveAltOwnerUid = (gid) => {
+    const cleanGid = String(gid || '').trim();
+    if (!cleanGid) return '';
+    if (window.altProfilesMap && window.altProfilesMap[cleanGid] && window.altProfilesMap[cleanGid].ownerUid) {
+        return String(window.altProfilesMap[cleanGid].ownerUid).trim();
+    }
+    if (window.registeredUsersData && typeof window.registeredUsersData === 'object') {
+        for (const [uid, u] of Object.entries(window.registeredUsersData)) {
+            if (!u || typeof u !== 'object') continue;
+            if ((u.linkedAltsData && u.linkedAltsData[cleanGid]) ||
+                (u.altTokens && u.altTokens[cleanGid]) ||
+                (Array.isArray(u.linkedGameIds) && u.linkedGameIds.map(String).includes(cleanGid))) {
+                return uid;
+            }
+        }
+    }
+    return '';
+};
+
+window.findHiddenEventMembers = (query, opts = {}) => {
+    const q = String(query || '').trim().toLowerCase();
+    if (q.length < 2) return [];
+    const rosterObj = opts.rosterData || window.rosterCache || {};
+    const altSets = opts.altSets || window._cachedAltSets || null;
+    const visibleGidsSet = opts.visibleGidsSet instanceof Set ? opts.visibleGidsSet : new Set();
+
+    const matches = [];
+    const seen = new Set();
+    Object.entries(rosterObj).forEach(([k, p]) => {
+        if (!p || typeof p !== 'object') return;
+        const gid = p.gameId ? String(p.gameId).trim() : (/^\d{6,}$/.test(k) ? k : '');
+        if (!gid || seen.has(gid) || visibleGidsSet.has(gid)) return;
+
+        const rawName = p.chiefName || p.name || (window.idToNameMap && window.idToNameMap[gid]) || '';
+        const name = window.resolveChiefName ? window.resolveChiefName(rawName, gid, k, p.chiefName) : rawName;
+        if (!name) return;
+        if (typeof window.isBotAccount === 'function' && window.isBotAccount(name, gid)) return;
+
+        const normStatus = window.normalizeMembershipStatus ? window.normalizeMembershipStatus(p.membershipStatus || p.status) : 'active';
+        if (normStatus === 'left' || normStatus === 'banned') return;
+
+        const matchesQuery = name.toLowerCase().includes(q) || gid.toLowerCase().includes(q);
+        if (!matchesQuery) return;
+
+        if (normStatus === 'sleeping') {
+            seen.add(gid);
+            matches.push({ gid, name, reason: 'sleeping', ownerUid: '' });
+            return;
+        }
+
+        const isAlt = altSets && typeof window.isAltMember === 'function'
+            ? window.isAltMember({ ...p, name, gameId: gid }, altSets)
+            : false;
+        const isOptedIn = altSets && typeof window.isAltOptedInForEvents === 'function'
+            ? window.isAltOptedInForEvents({ ...p, name, gameId: gid }, altSets)
+            : true;
+
+        if (isAlt && !isOptedIn) {
+            seen.add(gid);
+            matches.push({ gid, name, reason: 'hidden_alt', ownerUid: window._resolveAltOwnerUid(gid) });
+        }
+    });
+
+    matches.sort((a, b) => a.name.localeCompare(b.name));
+    return matches.slice(0, 5);
+};
+
+window.renderHiddenEventMemberPrompt = (containerId, query, opts = {}) => {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const q = String(query || '').trim();
+    if (q.length < 2) {
+        container.style.display = 'none';
+        container.innerHTML = '';
+        return;
+    }
+
+    const matches = window.findHiddenEventMembers(q, opts);
+    if (matches.length === 0) {
+        container.style.display = 'none';
+        container.innerHTML = '';
+        return;
+    }
+
+    const eventKey = opts.eventKey || 'default';
+    container.style.display = 'flex';
+    container.style.flexDirection = 'column';
+    container.style.gap = '6px';
+    container.innerHTML = matches.map(m => {
+        const isSleep = m.reason === 'sleeping';
+        const safeName = escapeHTML(m.name);
+        const jsName = escapeHTML(m.name.replace(/'/g, "\\'"));
+        const jsGid = escapeHTML(m.gid.replace(/'/g, "\\'"));
+        const jsOwner = escapeHTML((m.ownerUid || '').replace(/'/g, "\\'"));
+        const jsKey = escapeHTML(eventKey.replace(/'/g, "\\'"));
+        return `
+          <div class="hidden-event-member-prompt-row" data-gid="${escapeHTML(m.gid)}" data-reason="${m.reason}" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 12px; border-radius:9px; background:${isSleep ? 'rgba(245,158,11,0.12)' : 'rgba(6,182,212,0.12)'}; border:1px solid ${isSleep ? 'rgba(245,158,11,0.38)' : 'rgba(6,182,212,0.38)'};">
+            <span style="font-size:12.5px; color:var(--text-main);">
+              ${isSleep ? `😴 Sleeping Chief: <b>${safeName}</b>` : `🎭 Hidden Alt: <b>${safeName}</b> <span style="color:var(--text-muted);">(Events OFF)</span>`}
+            </span>
+            <button type="button" class="${isSleep ? 'quick-wake-sleeping-btn' : 'quick-enable-hidden-alt-btn'}" onclick="window.quickEnableHiddenEventMember('${jsGid}', '${jsName}', '${m.reason}', '${jsOwner}', '${jsKey}', this)" style="background:${isSleep ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'linear-gradient(135deg, #06b6d4, #2563eb)'}; color:#fff; border:none; padding:6px 12px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap;">
+              ${isSleep ? '⏰ Wake Up & Show Here' : '⚡ Enable & Show Here'}
+            </button>
+          </div>
+        `;
+    }).join('');
+};
+
+window.quickEnableHiddenEventMember = async (gid, name, reason, ownerUid, eventKey, btnEl = null) => {
+    if (!gid) return false;
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '⏳...';
+    }
+    try {
+        let ok = false;
+        if (reason === 'sleeping') {
+            ok = await window.updateMemberStatus(name, gid, ownerUid || null, 'active', 'Woken via Event Quick-Enable', false);
+        } else {
+            ok = await window.toggleAltEventVisibility(gid, ownerUid || '', name, true);
+        }
+        if (ok) {
+            if (typeof window.invalidateMemberCaches === 'function') {
+                window.invalidateMemberCaches({ roster: true, users: true, trackers: true });
+            }
+            window.registeredAltSetsCache = null;
+            const cb = window._eventQuickEnableCallbacks && window._eventQuickEnableCallbacks[eventKey];
+            if (typeof cb === 'function') {
+                await cb({ gid, name, reason });
+            }
+        } else if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = reason === 'sleeping' ? '⏰ Wake Up & Show Here' : '⚡ Enable & Show Here';
+        }
+        return ok;
+    } catch (err) {
+        console.error('quickEnableHiddenEventMember error:', err);
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = reason === 'sleeping' ? '⏰ Wake Up & Show Here' : '⚡ Enable & Show Here';
+        }
+        return false;
+    }
+};
+
+window.autoEnableAltForEventsIfHidden = async (gidOrName) => {
+    if (!gidOrName || typeof window.isAdminUser !== 'function' || !window.isAdminUser()) return false;
+    const raw = String(gidOrName).trim();
+    if (!raw) return false;
+    const cleanGid = /^\d{6,}$/.test(raw) ? raw : ((window.nameToIdMap && (window.nameToIdMap[raw] || window.nameToIdMap[raw.toLowerCase()])) || '');
+    const displayName = !/^\d{6,}$/.test(raw) ? raw : ((window.idToNameMap && window.idToNameMap[cleanGid]) || raw);
+    if (!cleanGid) return false;
+
+    try {
+        const altSets = typeof window.getRegisteredAltSets === 'function' ? await window.getRegisteredAltSets().catch(() => null) : null;
+        if (!altSets) return false;
+        const pObj = { gameId: cleanGid, name: displayName };
+        if (window.isAltMember(pObj, altSets) && !window.isAltOptedInForEvents(pObj, altSets)) {
+            const ownerUid = window._resolveAltOwnerUid(cleanGid);
+            const ok = await window.toggleAltEventVisibility(cleanGid, ownerUid, displayName, true);
+            if (ok && window.showToast) {
+                window.showToast(`✅ Auto-enabled ${displayName} for Events`, 'success');
+            }
+            return ok;
+        }
+    } catch (e) {}
+    return false;
+};
+
 window.closeAllAltSettingsMenus = () => {
     document.querySelectorAll('.alt-settings-dropdown').forEach(m => { m.style.display = 'none'; });
     document.querySelectorAll('[id^="altSettingsBtn-"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
@@ -4585,6 +4756,11 @@ window.toggleChampionshipStatus = async (gameId, forceStatus = null) => {
             } catch(e) {}
         }
 
+        // 3. Auto-enable hidden alt when manager records Championship signup
+        if (newSignedUpStatus && typeof window.autoEnableAltForEventsIfHidden === 'function') {
+            window.autoEnableAltForEventsIfHidden(gIdStr).catch(() => null);
+        }
+
         // 2. Secondary write for legacy node
         try {
             await set(ref(db, `championship/${gIdStr}`), {
@@ -4940,6 +5116,9 @@ window.updateMercenaryScoutLevel = async (gameId, targetLevel) => {
         // 4. Automatically recompute and sync all 5 Phaethon Boss Unlock meters
         if (typeof window.computeAndSyncMercenaryBossProgress === 'function') {
             await window.computeAndSyncMercenaryBossProgress();
+        }
+        if (lvl > 0 && typeof window.autoEnableAltForEventsIfHidden === 'function') {
+            window.autoEnableAltForEventsIfHidden(gIdStr).catch(() => null);
         }
 
         return true;
@@ -6057,6 +6236,9 @@ window.togglePolarTerrorsStatus = async (gameId, forceStatus = null) => {
         } catch(e) {}
 
         window.clearAllEventCaches();
+        if (newSignedUpStatus && typeof window.autoEnableAltForEventsIfHidden === 'function') {
+            window.autoEnableAltForEventsIfHidden(gIdStr).catch(() => null);
+        }
 
         try {
             if (window.logAdminAction) {
@@ -7100,6 +7282,9 @@ window.toggleBearTrapStatus = async (gameId, forceStatus = null) => {
                 updatedAt: Date.now()
             });
         } catch(e) {}
+        if (newSignedUpStatus && typeof window.autoEnableAltForEventsIfHidden === 'function') {
+            window.autoEnableAltForEventsIfHidden(gIdStr).catch(() => null);
+        }
         
         try {
             if (window.logAdminAction) {
@@ -19095,6 +19280,15 @@ window.onChampChiefSearchInput = (query) => {
     }
 
     const rows = Array.from(document.querySelectorAll('.champ-row'));
+    const visibleChampGids = new Set(rows.map(r => r.getAttribute('data-gid')).filter(Boolean));
+    if (typeof window.renderHiddenEventMemberPrompt === 'function') {
+        window.renderHiddenEventMemberPrompt('champHiddenMemberPrompt', query, {
+            eventKey: 'championship',
+            rosterData: window._champLastRosterData,
+            altSets: window._champLastAltSets,
+            visibleGidsSet: visibleChampGids
+        });
+    }
     const matches = rows.filter(r => (r.getAttribute('data-name') || '').includes(q));
 
     if (matches.length === 0) {
@@ -39347,12 +39541,22 @@ const views = {
     }
     
     try {
-       const [sdRes, metaSnap, unifiedChiefList, altSets] = await Promise.all([
-          window.fetchMergedShowdown(),
-          get(ref(db, 'showdown_meta')),
-          window.getUnifiedMasterChiefList(),
-          window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null)
-       ]);
+        const [sdRes, metaSnap, unifiedChiefList, altSets] = await Promise.all([
+           window.fetchMergedShowdown(),
+           get(ref(db, 'showdown_meta')),
+           window.getUnifiedMasterChiefList(),
+           window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null)
+        ]);
+        window._sdLastAltSets = altSets;
+        window._eventQuickEnableCallbacks = window._eventQuickEnableCallbacks || {};
+        window._eventQuickEnableCallbacks.showdown = async ({ name }) => {
+            await views.showdownAdmin();
+            const sel = document.getElementById('sdPlayerSelect');
+            if (sel) {
+                sel.value = name;
+                if (typeof window.onSdPlayerSelect === 'function') window.onSdPlayerSelect();
+            }
+        };
        
        let meta = (metaSnap && metaSnap.exists() && metaSnap.val()) ? metaSnap.val() : {};
        if (!meta.enemyAlliance || typeof meta.enemyAlliance !== 'object') meta.enemyAlliance = { name: "[WWA] Whiteoutwarriors", scores: { d1:0, d2:0, d3:0, d4:0, d5:0, d6:0 } };
@@ -39453,6 +39657,8 @@ const views = {
             </div>
             <div style="background:rgba(255,255,255,0.02); padding:15px; border-radius:8px; border:1px solid var(--border); margin-bottom:10px;">
               <label style="display:block; margin-bottom:5px; font-weight:bold; color:var(--text-main);">Select Player</label>
+              <input type="text" id="sdQuickSearchInput" placeholder="🔍 Quick-find player or hidden alt..." oninput="window.onSdQuickSearch(this.value)" style="width:100%; box-sizing:border-box; padding:9px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:14px; margin-bottom:8px;">
+              <div id="sdHiddenMemberPrompt" style="display:none; margin-bottom:10px;"></div>
               <select id="sdPlayerSelect" style="width:100%; padding:12px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:16px; margin-bottom:15px;" onchange="window.onSdPlayerSelect()">
                 <option value="">-- Choose a Player (${allPlayers.length} Chiefs) --</option>`;
                 
@@ -39593,6 +39799,29 @@ const views = {
            }
        };
 
+       window.onSdQuickSearch = (val) => {
+          const q = String(val || '').toLowerCase().trim();
+          const sel = document.getElementById('sdPlayerSelect');
+          const visibleGids = new Set();
+          if (sel) {
+              Array.from(sel.options).forEach((opt, idx) => {
+                  if (idx === 0) { opt.hidden = false; return; }
+                  const txt = (opt.textContent || opt.value || '').toLowerCase();
+                  opt.hidden = Boolean(q && !txt.includes(q));
+                  const matchedGid = window.nameToIdMap && (window.nameToIdMap[opt.value] || window.nameToIdMap[(opt.value || '').toLowerCase()]);
+                  if (matchedGid) visibleGids.add(String(matchedGid).trim());
+              });
+          }
+          if (typeof window.renderHiddenEventMemberPrompt === 'function') {
+              window.renderHiddenEventMemberPrompt('sdHiddenMemberPrompt', val, {
+                  eventKey: 'showdown',
+                  rosterData: window.rosterCache || {},
+                  altSets: window._sdLastAltSets,
+                  visibleGidsSet: visibleGids
+              });
+          }
+       };
+
        window.onSdPlayerSelect = () => {
           if (_activeSdPlayer) {
              window.flushAutoSaveSdEntry();
@@ -39673,6 +39902,9 @@ const views = {
              if (!isAutoSave) {
                 window.logAdminAction("Showdown Score Update", `Saved daily Showdown scores for player ${sel}`, sel);
                 if (window.showToast) window.showToast(`✅ Saved scores for ${sel}`, "success");
+             }
+             if (updates.total > 0 && typeof window.autoEnableAltForEventsIfHidden === 'function') {
+                window.autoEnableAltForEventsIfHidden(cleanSel).catch(() => null);
              }
 
              window.recalcShowdownSummaryTable();
@@ -39803,6 +40035,17 @@ const views = {
             window.fetchChampionshipMatchups().catch(() => window.DEFAULT_CHAMPIONSHIP_MATCHUPS),
             window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null)
         ]);
+        window._champLastRosterData = rosterData;
+        window._champLastAltSets = altSets;
+        window._eventQuickEnableCallbacks = window._eventQuickEnableCallbacks || {};
+        window._eventQuickEnableCallbacks.championship = async ({ name }) => {
+            await views.championshipAdmin('signups');
+            const inp = document.getElementById('champChiefSearchInput');
+            if (inp) {
+                inp.value = name;
+                if (typeof window.onChampChiefSearchInput === 'function') window.onChampChiefSearchInput(name);
+            }
+        };
 
         const isScheduleDone = window.isChampScheduleDoneCorrectly(champMatchupData);
         const schedStatus = await window.getChampionshipScheduleStatus(champMatchupData);
@@ -40124,6 +40367,7 @@ const views = {
                       </div>
                       <input type="text" id="champChiefSearchInput" placeholder="🔍 Type chief name to look up... (e.g. Brian)" style="width:100%; box-sizing:border-box; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:14px;" oninput="window.onChampChiefSearchInput(this.value)" autocomplete="off">
                       <div id="champSearchTypeaheadResults" style="display:none; margin-top:12px;"></div>
+                      <div id="champHiddenMemberPrompt" style="display:none; margin-top:10px;"></div>
                     </div>
 
                     <!-- Filter Controls & Step 2 Advance -->
@@ -41209,6 +41453,17 @@ const views = {
             window.fetchRoster().catch(() => ({})),
             window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null)
         ]);
+        window._ptLastRosterData = rosterData;
+        window._ptLastAltSets = altSets;
+        window._eventQuickEnableCallbacks = window._eventQuickEnableCallbacks || {};
+        window._eventQuickEnableCallbacks.polarterrors = async ({ name }) => {
+            await views.polarTerrorsAdmin();
+            const inp = document.getElementById('ptSearch');
+            if (inp) {
+                inp.value = name;
+                if (typeof window.filterPolarTerrorsTable === 'function') window.filterPolarTerrorsTable();
+            }
+        };
 
         let rosterList = [];
         const seenGids = new Set();
@@ -41291,6 +41546,7 @@ const views = {
                 <h3 style="margin:0; font-size:1.1em;">Roster Status (${totalCount})</h3>
                 <input type="text" id="ptSearch" placeholder="🔍 Search name..." onkeyup="window.filterPolarTerrorsTable()" style="padding:8px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:14px; width:200px;">
               </div>
+              <div id="ptHiddenMemberPrompt" style="display:none; margin-bottom:12px;"></div>
 
               <div style="display:flex; gap:8px; margin-bottom:15px; flex-wrap:wrap; align-items:center;">
                 <button id="ptFilterAll" onclick="window.setPtFilter('all')" style="padding:6px 14px; border-radius:20px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; font-size:13px; font-weight:bold;">ALL</button>
@@ -41355,13 +41611,24 @@ const views = {
         window.filterPolarTerrorsTable = () => {
             const q = (document.getElementById('ptSearch')?.value || '').toLowerCase().trim();
             const filter = window.currentPtFilter || 'all';
+            const visibleGids = new Set();
             document.querySelectorAll('.pt-row').forEach(row => {
                 const name = row.getAttribute('data-name');
+                const gid = row.getAttribute('data-gid');
+                if (gid) visibleGids.add(gid);
                 const status = row.getAttribute('data-status');
                 let matchSearch = !q || name.includes(q);
                 let matchFilter = filter === 'all' || (filter === 'missing' && status === 'missing') || (filter === 'done' && status === 'done');
                 row.style.display = (matchSearch && matchFilter) ? '' : 'none';
             });
+            if (typeof window.renderHiddenEventMemberPrompt === 'function') {
+                window.renderHiddenEventMemberPrompt('ptHiddenMemberPrompt', q, {
+                    eventKey: 'polarterrors',
+                    rosterData: window._ptLastRosterData,
+                    altSets: window._ptLastAltSets,
+                    visibleGidsSet: visibleGids
+                });
+            }
         };
 
         window.copyPtMissingList = () => {
@@ -41466,6 +41733,17 @@ const views = {
             window.fetchRoster().catch(() => ({})),
             window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null)
         ]);
+        window._btLastRosterData = rosterData;
+        window._btLastAltSets = altSets;
+        window._eventQuickEnableCallbacks = window._eventQuickEnableCallbacks || {};
+        window._eventQuickEnableCallbacks.beartrap = async ({ name }) => {
+            await views.bearTrapAdmin();
+            const inp = document.getElementById('btSearch');
+            if (inp) {
+                inp.value = name;
+                if (typeof window.filterBearTrapTable === 'function') window.filterBearTrapTable();
+            }
+        };
 
         let rosterList = [];
         const seenGids = new Set();
@@ -41566,6 +41844,7 @@ const views = {
                   </button>
                 </div>
               </div>
+              <div id="btHiddenMemberPrompt" style="display:none; margin-bottom:12px;"></div>
               <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; min-width:500px;">
                   <thead>
@@ -41627,10 +41906,21 @@ const views = {
         
         window.filterBearTrapTable = () => {
             const q = document.getElementById('btSearch').value.toLowerCase().trim();
+            const visibleGids = new Set();
             document.querySelectorAll('.bt-row').forEach(row => {
                 const name = row.getAttribute('data-name');
+                const gid = row.getAttribute('data-gid');
+                if (gid) visibleGids.add(gid);
                 row.style.display = (!q || name.includes(q)) ? '' : 'none';
             });
+            if (typeof window.renderHiddenEventMemberPrompt === 'function') {
+                window.renderHiddenEventMemberPrompt('btHiddenMemberPrompt', q, {
+                    eventKey: 'beartrap',
+                    rosterData: window._btLastRosterData,
+                    altSets: window._btLastAltSets,
+                    visibleGidsSet: visibleGids
+                });
+            }
         };
 
         
@@ -41831,6 +42121,18 @@ const views = {
             window.fetchMercenaryBossProgress().catch(() => ({})),
             window.getRegisteredAltSets ? window.getRegisteredAltSets() : Promise.resolve({ altNamesSet: new Set(), altGidsSet: new Set(), primaryNamesSet: new Set(), primaryGidsSet: new Set() })
         ]);
+        window._mercLastRosterData = rosterData;
+        window._mercLastAltSets = altSets;
+        window._eventQuickEnableCallbacks = window._eventQuickEnableCallbacks || {};
+        window._eventQuickEnableCallbacks.mercenary = async ({ name }) => {
+            window._mercAdminActiveTab = 'roster';
+            await views.mercenaryAdmin();
+            const inp = document.getElementById('mercSearchInput');
+            if (inp) {
+                inp.value = name;
+                if (typeof window.filterMercTable === 'function') window.filterMercTable(true);
+            }
+        };
 
         let rosterList = [];
         const seenGids = new Set();
@@ -42027,6 +42329,7 @@ const views = {
                 <button id="mercFilterBtnPush" class="merc-filter-btn" data-filter="push" onclick="window.setMercFilter('push')" style="padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; cursor:pointer; font-size:13px;">🔥 Needs Push (${needsPushCount})</button>
                 <button id="mercFilterBtnYes" class="merc-filter-btn" data-filter="yes" onclick="window.setMercFilter('yes')" style="padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; cursor:pointer; font-size:13px;">★ Completed 25 (${yesCount})</button>
               </div>
+              <div id="mercHiddenMemberPrompt" style="display:none; width:100%;"></div>
             </div>
 
             <!-- Roster Table with 1-Tap Milestone Pills -->
@@ -42323,6 +42626,7 @@ const views = {
             const rosterMode = window.mercRosterMode || 'mains';
 
             const matchingRows = [];
+            const visibleMercGids = new Set();
             document.querySelectorAll('.merc-row').forEach(row => {
                 const name = row.getAttribute('data-name');
                 const gid = row.getAttribute('data-gid');
@@ -42337,6 +42641,7 @@ const views = {
                     row.style.display = 'none';
                     return;
                 }
+                if (gid) visibleMercGids.add(gid);
 
                 const matchesSearch = !query || name.includes(query) || gid.includes(query);
                 let matchesFilter = true;
@@ -42352,6 +42657,14 @@ const views = {
                     row.style.display = 'none';
                 }
             });
+            if (typeof window.renderHiddenEventMemberPrompt === 'function') {
+                window.renderHiddenEventMemberPrompt('mercHiddenMemberPrompt', query, {
+                    eventKey: 'mercenary',
+                    rosterData: window._mercLastRosterData,
+                    altSets: window._mercLastAltSets,
+                    visibleGidsSet: visibleMercGids
+                });
+            }
 
             // Smart Pagination Calculations
             const totalMatching = matchingRows.length;
@@ -53692,7 +54005,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.6";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.7";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
