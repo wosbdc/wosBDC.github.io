@@ -49992,7 +49992,7 @@ window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', even
   const refreshMeta = () => {
     if (multiPosts.length >= 2) {
       if (metaEl) {
-        metaEl.textContent = `${multiPosts.length} separate WOS broadcasts • 5s auto-delay between posts`;
+        metaEl.textContent = `${multiPosts.length} separate WOS broadcasts • 10s auto-delay between posts`;
       }
       return;
     }
@@ -50092,7 +50092,7 @@ window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', even
     }
     setStatusBanner(
       queuePayloads.length > 1
-        ? `⏳ Queuing ${queuePayloads.length} separate posts (5s staggered dispatch)...`
+        ? `⏳ Queuing ${queuePayloads.length} separate posts (10s staggered dispatch)...`
         : '⏳ Queued! Waiting for GateKeeper Pro (Laptop R15)...',
       'pending'
     );
@@ -50103,7 +50103,7 @@ window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', even
       if (st === 'pending') {
         setStatusBanner(
           queuePayloads.length > 1
-            ? `⏳ Queued ${queuePayloads.length} posts! Waiting for GateKeeper Pro (5s delay between posts)...`
+            ? `⏳ Queued ${queuePayloads.length} posts! Waiting for GateKeeper Pro (10s delay between posts)...`
             : '⏳ Queued! Waiting for GateKeeper Pro (Laptop R15)...',
           'pending'
         );
@@ -54068,7 +54068,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.9";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.10";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
