@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.9] - 2026-12-07
+- 📢 **Full Chief Callout**: Lists every chief across staggered chat bubbles.
+
 ## [3.4.8] - 2026-12-07
 - 📢 **Compact Callout**: Fits full MP chief callout in one bubble.
 - 🎯 **Closest First**: Removed @ signs and prioritized closest chiefs.

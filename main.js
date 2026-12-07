@@ -5606,7 +5606,7 @@ window.openMercenaryRallyReportModal = async () => {
 
     // Generate Alliance Chat Broadcast Texts
     const bossUnlocksMsg = window.formatMercenaryBossUnlocksReport(bossData);
-    let calloutMsg = '';
+    let calloutChunks = [];
     if (targetBoss) {
         const curCount = parseInt(bossData[targetBoss.key]) || 0;
         const matchedPushBoss = (window.MERCENARY_BOSS_PUSH_DEFS || []).find(b => b.key === targetBoss.key) || {
@@ -5617,10 +5617,13 @@ window.openMercenaryRallyReportModal = async () => {
             reqLvl: targetBoss.reqLvl,
             reqShort: targetBoss.reqDiff
         };
-        calloutMsg = window.formatBossPushCallout(matchedPushBoss, curCount, targetChiefs, []);
+        calloutChunks = window.formatBossPushCalloutChunks(matchedPushBoss, curCount, targetChiefs, []);
     } else {
-        calloutMsg = `🏆 [BDC] All 5 Phaethon Bosses UNLOCKED!\n⚔️ Final push for 25/25 Masters! 🛡️🔥`;
+        calloutChunks = [`🏆 [BDC] All 5 Phaethon Bosses UNLOCKED!\n⚔️ Final push for 25/25 Masters! 🛡️🔥`];
     }
+    const calloutMsg = calloutChunks.join('\n\n');
+    window._activeMercRallyCalloutChunks = calloutChunks;
+    window._activeMercBroadcastMode = 'bosses';
     const broadcastMsg = bossUnlocksMsg;
 
     const activeMercUser = currentUser || window.currentUser;
@@ -5754,6 +5757,7 @@ window.openMercenaryRallyReportModal = async () => {
         const bBtn = document.getElementById('mercBroadcastTabBosses');
         const cBtn = document.getElementById('mercBroadcastTabCallout');
         const isBoss = mode !== 'callout';
+        window._activeMercBroadcastMode = isBoss ? 'bosses' : 'callout';
         if (ta) ta.value = isBoss ? bossUnlocksMsg : calloutMsg;
         if (bBtn) {
             bBtn.style.background = isBoss ? 'rgba(234,179,8,0.22)' : 'transparent';
@@ -5795,11 +5799,16 @@ window.sendMercenaryRallyToChat = () => {
         if (window.showToast) window.showToast("No rally broadcast message available to send.", "error");
         return;
     }
+    const isCalloutMode = window._activeMercBroadcastMode === 'callout';
+    const calloutPosts = (isCalloutMode && Array.isArray(window._activeMercRallyCalloutChunks) && window._activeMercRallyCalloutChunks.length > 1)
+        ? window._activeMercRallyCalloutChunks
+        : null;
     if (typeof window.openSendToGateKeeperModal === 'function') {
         window.openSendToGateKeeperModal({
-            title: 'Send Mercenary Rally to Chat',
+            title: isCalloutMode ? 'Send Mercenary Chief Callout to Chat' : 'Send Mercenary Rally to Chat',
             eventName: 'Mercenary Prestige',
             text,
+            posts: calloutPosts,
             defaultTagAll: true
         });
     }
@@ -5813,44 +5822,64 @@ window.MERCENARY_BOSS_PUSH_DEFS = [
     { key: 'lv5', label: 'Lv.5 Behemoth', shortName: 'Behemoth', target: 20, reqLvl: 20, reqDiff: 'Nightmare+', reqShort: 'NM+', diffRule: ['nightmare', 'insane'] }
 ];
 
-window.formatBossPushCallout = (boss, currentVal, readyToPush = [], stepUp = []) => {
-    if (!boss) return '';
+window.formatBossPushCalloutChunks = (boss, currentVal, readyToPush = [], stepUp = [], maxBubble = 195) => {
+    if (!boss) return [];
     const cur = parseInt(currentVal) || 0;
     if (cur >= boss.target) {
-        return `✅ [BDC] ${boss.label} is UNLOCKED (${cur}/${boss.target})!\n👉 Rally & hit ${boss.shortName} for alliance rewards! 🛡️`;
+        return [`✅ [BDC] ${boss.label} is UNLOCKED (${cur}/${boss.target})!\n👉 Rally & hit ${boss.shortName} for alliance rewards! 🛡️`];
     }
     const needed = Math.max(0, boss.target - cur);
     const sortClosest = (a, b) => ((b.scoutLevel || 0) - (a.scoutLevel || 0)) || String(a.name || '').localeCompare(String(b.name || ''));
     const pool = (readyToPush.length > 0 ? [...readyToPush] : [...stepUp]).sort(sortClosest);
 
-    const header1 = `🎯 [BDC] Unlock ${boss.label}!`;
-    const header2 = `⏳ ${cur}/${boss.target} (${needed} more, Lv${boss.reqLvl} ${boss.reqShort})`;
+    const header = `🎯 [BDC] Unlock ${boss.label}!\n⏳ ${cur}/${boss.target} (${needed} more, Lv${boss.reqLvl} ${boss.reqShort})`;
     const footer = `Let's unlock ${boss.shortName}! 🛡️`;
-    const MAX_BUBBLE = 200;
+    const entries = pool.length > 0
+        ? pool.map(c => `${String(c.name || '').replace(/^@+/, '').trim()} (Lv${parseInt(c.scoutLevel) || 0})`)
+        : [`Anyone on ${boss.reqShort}`];
 
-    let chosenNames = [];
-    if (pool.length === 0) {
-        chosenNames = [`Anyone on ${boss.reqShort}`];
-    } else {
-        for (let i = 0; i < pool.length; i++) {
-            const c = pool[i];
-            const cleanName = String(c.name || '').replace(/^@+/, '').trim();
-            const entry = `${cleanName} (Lv${parseInt(c.scoutLevel) || 0})`;
-            const nextList = [...chosenNames, entry];
-            const remaining = pool.length - nextList.length;
-            const extra = remaining > 0 ? ` +${remaining} more` : '';
-            const candidate = [header1, header2, `📢 Calling: ${nextList.join(', ')}${extra}`, footer].join('\n');
-            if (Array.from(candidate).length <= MAX_BUBBLE || chosenNames.length === 0) {
-                chosenNames = nextList;
+    const single = `${header}\n📢 Calling: ${entries.join(', ')}\n${footer}`;
+    if (Array.from(single).length <= maxBubble) {
+        return [single];
+    }
+
+    // Pack ALL chiefs across staggered bubbles without dropping anyone
+    const groups = [];
+    let idx = 0;
+    while (idx < entries.length) {
+        const isFirst = groups.length === 0;
+        const prefixPlaceholder = isFirst ? `${header}\n📢 Calling (10/10): ` : `📢 Calling (10/10): `;
+        let group = [];
+        while (idx < entries.length) {
+            const candidateGroup = [...group, entries[idx]];
+            const candidateText = `${prefixPlaceholder}${candidateGroup.join(', ')}`;
+            if (Array.from(candidateText).length <= maxBubble || group.length === 0) {
+                group = candidateGroup;
+                idx++;
             } else {
                 break;
             }
         }
+        groups.push(group);
     }
 
-    const remaining = Math.max(0, pool.length - chosenNames.length);
-    const extra = remaining > 0 ? ` +${remaining} more` : '';
-    return [header1, header2, `📢 Calling: ${chosenNames.join(', ')}${extra}`, footer].join('\n');
+    const total = groups.length;
+    const chunks = groups.map((g, gIdx) => {
+        const tag = `📢 Calling (${gIdx + 1}/${total}): `;
+        return gIdx === 0 ? `${header}\n${tag}${g.join(', ')}` : `${tag}${g.join(', ')}`;
+    });
+
+    const lastWithFooter = `${chunks[chunks.length - 1]}\n${footer}`;
+    if (Array.from(lastWithFooter).length <= maxBubble) {
+        chunks[chunks.length - 1] = lastWithFooter;
+    } else {
+        chunks.push(footer);
+    }
+    return chunks;
+};
+
+window.formatBossPushCallout = (boss, currentVal, readyToPush = [], stepUp = []) => {
+    return window.formatBossPushCalloutChunks(boss, currentVal, readyToPush, stepUp).join('\n\n');
 };
 
 window.closeBossPushTargetModal = () => {
@@ -5935,7 +5964,9 @@ window.openBossPushTargetModal = async (bossKey) => {
         : Boolean(activeMercUser && activeMercUser.isAdmin);
     const activeGid = activeMercUser && activeMercUser.gameId ? String(activeMercUser.gameId).trim() : '';
 
-    const calloutText = window.formatBossPushCallout(boss, curVal, readyToPush, stepUp);
+    const calloutChunks = window.formatBossPushCalloutChunks(boss, curVal, readyToPush, stepUp);
+    const calloutText = calloutChunks.join('\n\n');
+    window._activeBossPushChunks = calloutChunks;
     window._activeBossPushCallout = calloutText;
     window._activeBossPushKey = boss.key;
 
@@ -6114,11 +6145,15 @@ window.sendBossPushCalloutToChat = () => {
         if (window.showToast) window.showToast('No push callout available to send.', 'error');
         return;
     }
+    const multiPosts = (Array.isArray(window._activeBossPushChunks) && window._activeBossPushChunks.length > 1)
+        ? window._activeBossPushChunks
+        : null;
     if (typeof window.openSendToGateKeeperModal === 'function') {
         window.openSendToGateKeeperModal({
             title: 'Send Boss Push Callout to Chat',
             eventName: 'Mercenary Prestige',
             text,
+            posts: multiPosts,
             defaultTagAll: true
         });
     }
@@ -54033,7 +54068,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.8";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.9";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
