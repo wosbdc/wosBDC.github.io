@@ -1,14 +1,15 @@
 {
-  "version": "3.4.6",
+  "version": "3.4.7",
   "releaseDate": "2026-12-06",
   "forceReload": true,
-  "title": "What's New in v3.4.6",
+  "title": "What's New in v3.4.7",
   "notes": [
-    "Redesigned Mercenary Prestige Tracker with 2 clean tabs, compact inline stats, and a unified Tools menu."
+    "Added 1-click quick-enable for hidden alts and sleeping chiefs directly inside all 5 event search bars, plus auto-enable on data entry."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.6",
+    "version": "3.4.7",
     "latestChanges": [
+      "v3.4.7: Added 1-click hidden alt quick-enable and auto-enable across all 5 event trackers",
       "v3.4.6: Redesigned Mercenary Prestige Tracker with 2 tabs, compact top strip, and Tools menu",
       "v3.4.5: Fixed main chiefs hidden as alts after waking from sleep mode",
       "v3.4.4: Added clickable Boss Push Targets modal with closest-first sorting and 1-click callout",
