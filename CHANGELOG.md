@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.10] - 2026-12-07
+- ⏱️ **10s Chat Delay**: Increased staggered multi-post delay to 10 seconds.
+
 ## [3.4.9] - 2026-12-07
 - 📢 **Full Chief Callout**: Lists every chief across staggered chat bubbles.
 

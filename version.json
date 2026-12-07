@@ -1,14 +1,15 @@
 {
-  "version": "3.4.9",
+  "version": "3.4.10",
   "releaseDate": "2026-12-07",
   "forceReload": true,
-  "title": "What's New in v3.4.9",
+  "title": "What's New in v3.4.10",
   "notes": [
-    "Mercenary Prestige Chief Callout now lists every chief who needs to push across staggered <= 195-char WOS chat bubbles with zero @ signs."
+    "Increased staggered multi-post GateKeeper chat delay to 10 seconds to prevent skipped WOS chat bubbles."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.9",
+    "version": "3.4.10",
     "latestChanges": [
+      "v3.4.10: Increased staggered multi-post GateKeeper chat delay to 10 seconds",
       "v3.4.9: Listed all chiefs in MP Chief Callout across staggered <= 195-char chat bubbles",
       "v3.4.8: Fitted Mercenary Prestige Chief Callout into a single 200-char WOS chat bubble with zero @ signs",
       "v3.4.7: Added 1-click hidden alt quick-enable and auto-enable across all 5 event trackers",

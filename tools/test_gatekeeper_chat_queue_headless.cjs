@@ -412,7 +412,7 @@ async function runHeadlessVerification() {
     await page.click('#btnSendAllPostsChat');
     await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
     const multiMeta = await page.$eval('#gkSendChatMeta', el => el.textContent);
-    assert(multiMeta.includes('3 separate WOS broadcasts') && multiMeta.includes('5s'), `Expected 5s multi-post meta note, got "${multiMeta}"`);
+    assert(multiMeta.includes('3 separate WOS broadcasts') && multiMeta.includes('10s'), `Expected 10s multi-post meta note, got "${multiMeta}"`);
     await page.click('#gkSendChatSubmitBtn');
     await page.waitForFunction((prev) => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).length >= prev + 3, { timeout: 3000 }, beforeQueueLen);
     const sdBatchPayloads = await page.evaluate((prev) => window._queuedPayloads.filter(p => p.nodePath.startsWith('gatekeeper_chat_queue/')).slice(prev), beforeQueueLen);
