@@ -5601,16 +5601,25 @@ window.openMercenaryRallyReportModal = async () => {
         });
     }
 
+    // Sort closest-to-unlock first (highest scout level first, then alphabetical)
+    targetChiefs.sort((a, b) => (b.scoutLevel - a.scoutLevel) || (a.name || '').localeCompare(b.name || ''));
+
     // Generate Alliance Chat Broadcast Texts
     const bossUnlocksMsg = window.formatMercenaryBossUnlocksReport(bossData);
     let calloutMsg = '';
     if (targetBoss) {
         const curCount = parseInt(bossData[targetBoss.key]) || 0;
-        const calloutNames = targetChiefs.slice(0, 15).map(c => `@${c.name} (Lv ${c.scoutLevel})`).join(', ');
-        const extraCount = targetChiefs.length > 15 ? ` +${targetChiefs.length - 15} more` : '';
-        calloutMsg = `⚔️ MERCENARY PRESTIGE ALLIANCE RALLY ⚔️\n🎯 Target: Unlock ${targetBoss.label}!\n📊 Alliance Progress: ${curCount}/${targetBoss.target} (${targetGap} more needed!)\n⚡ Action: Push to Scout Level ${targetBoss.reqLvl} (${targetBoss.reqDiff})\n📢 Calling: ${calloutNames}${extraCount}\nLet's unlock the boss together for maximum alliance rewards! 🛡️🔥`;
+        const matchedPushBoss = (window.MERCENARY_BOSS_PUSH_DEFS || []).find(b => b.key === targetBoss.key) || {
+            key: targetBoss.key,
+            label: targetBoss.label,
+            shortName: (targetBoss.label.split(':')[1] || targetBoss.label).trim(),
+            target: targetBoss.target,
+            reqLvl: targetBoss.reqLvl,
+            reqShort: targetBoss.reqDiff
+        };
+        calloutMsg = window.formatBossPushCallout(matchedPushBoss, curCount, targetChiefs, []);
     } else {
-        calloutMsg = `🏆 MERCENARY PRESTIGE ALLIANCE UPDATE 🏆\n🎉 ALL 5 PHAETHON BOSSES ARE UNLOCKED!\n⚔️ Next Goal: Final Push for 25/25 Phaethon Masters!\nGreat work alliance! Claim your boss rally rewards! 🛡️🔥`;
+        calloutMsg = `🏆 [BDC] All 5 Phaethon Bosses UNLOCKED!\n⚔️ Final push for 25/25 Masters! 🛡️🔥`;
     }
     const broadcastMsg = bossUnlocksMsg;
 
@@ -5811,18 +5820,37 @@ window.formatBossPushCallout = (boss, currentVal, readyToPush = [], stepUp = [])
         return `✅ [BDC] ${boss.label} is UNLOCKED (${cur}/${boss.target})!\n👉 Rally & hit ${boss.shortName} for alliance rewards! 🛡️`;
     }
     const needed = Math.max(0, boss.target - cur);
-    const pool = readyToPush.length > 0 ? readyToPush : stepUp;
-    const maxPick = Math.min(pool.length, Math.max(needed + 2, 5));
-    const picked = pool.slice(0, maxPick);
-    const namesStr = picked.length > 0
-        ? picked.map(c => `${c.name} (Lv${c.scoutLevel})`).join(', ')
-        : `Anyone on ${boss.reqShort}`;
-    return [
-        `🎯 [BDC] Push for ${boss.label}!`,
-        `⏳ ${cur}/${boss.target} (${needed} more @ Lv${boss.reqLvl} ${boss.reqShort})`,
-        `👉 Closest: ${namesStr}`,
-        `Let's unlock ${boss.shortName}! 🛡️`
-    ].join('\n');
+    const sortClosest = (a, b) => ((b.scoutLevel || 0) - (a.scoutLevel || 0)) || String(a.name || '').localeCompare(String(b.name || ''));
+    const pool = (readyToPush.length > 0 ? [...readyToPush] : [...stepUp]).sort(sortClosest);
+
+    const header1 = `🎯 [BDC] Unlock ${boss.label}!`;
+    const header2 = `⏳ ${cur}/${boss.target} (${needed} more, Lv${boss.reqLvl} ${boss.reqShort})`;
+    const footer = `Let's unlock ${boss.shortName}! 🛡️`;
+    const MAX_BUBBLE = 200;
+
+    let chosenNames = [];
+    if (pool.length === 0) {
+        chosenNames = [`Anyone on ${boss.reqShort}`];
+    } else {
+        for (let i = 0; i < pool.length; i++) {
+            const c = pool[i];
+            const cleanName = String(c.name || '').replace(/^@+/, '').trim();
+            const entry = `${cleanName} (Lv${parseInt(c.scoutLevel) || 0})`;
+            const nextList = [...chosenNames, entry];
+            const remaining = pool.length - nextList.length;
+            const extra = remaining > 0 ? ` +${remaining} more` : '';
+            const candidate = [header1, header2, `📢 Calling: ${nextList.join(', ')}${extra}`, footer].join('\n');
+            if (Array.from(candidate).length <= MAX_BUBBLE || chosenNames.length === 0) {
+                chosenNames = nextList;
+            } else {
+                break;
+            }
+        }
+    }
+
+    const remaining = Math.max(0, pool.length - chosenNames.length);
+    const extra = remaining > 0 ? ` +${remaining} more` : '';
+    return [header1, header2, `📢 Calling: ${chosenNames.join(', ')}${extra}`, footer].join('\n');
 };
 
 window.closeBossPushTargetModal = () => {
@@ -54005,7 +54033,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.7";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.8";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
