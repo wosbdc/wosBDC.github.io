@@ -607,6 +607,22 @@ async function runHeadlessBrowserTests() {
     assert(optionACheck.rosterNowVisible && optionACheck.deckNowHidden, 'Clicking #mercAdminTabRoster must show Chief Roster and hide Command Deck');
     console.log('  ✅ Option A Compact Top Strip, Tools Menu (all 6 tools), and 2-Tab Switcher verified.');
 
+    // Real Puppeteer mouse-click test on Tools -> 🔄 Reset (verifies mousedown doesn't swallow click)
+    await page.click('#mercToolsBtn');
+    await page.waitForSelector('#mercToolsResetBtn', { visible: true, timeout: 3000 });
+    await page.click('#mercToolsResetBtn');
+    await page.waitForSelector('#mercResetPipelineModal', { visible: true, timeout: 3000 });
+    const resetClickCheck = await page.evaluate(() => {
+      const modal = document.getElementById('mercResetPipelineModal');
+      const menu = document.getElementById('mercToolsMenu');
+      const closed = Boolean(menu && menu.style.display === 'none');
+      if (modal) modal.remove();
+      return { hasModal: !!modal, menuClosed: closed };
+    });
+    assert(resetClickCheck.hasModal, 'Real click on #mercToolsResetBtn must open #mercResetPipelineModal');
+    assert(resetClickCheck.menuClosed, 'Opening Reset modal must close #mercToolsMenu');
+    console.log('  ✅ Real mouse click Tools -> 🔄 Reset verified.');
+
     // Responsive audit on Tab 2 (Chief Roster) + Open Tools Menu across 375px / 768px / 1280px
     for (const vp of viewports) {
       await page.setViewport(vp);

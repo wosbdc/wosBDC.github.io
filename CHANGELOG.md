@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.11] - 2026-12-08
+- 🔄 **MP Reset Fix**: Fixed Reset button click inside Tools menu.
+
 ## [3.4.10] - 2026-12-07
 - ⏱️ **10s Chat Delay**: Increased staggered multi-post delay to 10 seconds.
 

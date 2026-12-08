@@ -6361,6 +6361,7 @@ window.archiveAndResetChampionshipCycle = async () => {
 
 // ⚔️ Mercenary Prestige: Dedicated Archival & Reset Pipeline Modal
 window.showResetAndArchiveMercenaryModal = async () => {
+    if (typeof window.closeMercToolsMenu === 'function') window.closeMercToolsMenu();
     const activeUser = currentUser || window.currentUser;
     const isManager = window.getAdminLevel(activeUser) === 'R5' || window.getAdminLevel(activeUser) === 'R4';
     if (!isManager) {
@@ -42339,7 +42340,7 @@ const views = {
                       <button type="button" onclick="window.closeMercToolsMenu(); window.showEventArchiveRestoreModal('mercenary_prestige')" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--accent); padding:8px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">
                         ↩️ Restore Archive
                       </button>
-                      <button type="button" onmousedown="window.closeMercToolsMenu()" onclick="window.showResetAndArchiveMercenaryModal()" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:white; border:none; padding:8px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">
+                      <button id="mercToolsResetBtn" type="button" onclick="window.showResetAndArchiveMercenaryModal()" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:white; border:none; padding:8px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">
                         🔄 Reset
                       </button>
                     </div>
@@ -54068,7 +54069,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.10";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.11";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

@@ -1,14 +1,15 @@
 {
-  "version": "3.4.10",
-  "releaseDate": "2026-12-07",
+  "version": "3.4.11",
+  "releaseDate": "2026-12-08",
   "forceReload": true,
-  "title": "What's New in v3.4.10",
+  "title": "What's New in v3.4.11",
   "notes": [
-    "Increased staggered multi-post GateKeeper chat delay to 10 seconds to prevent skipped WOS chat bubbles."
+    "Fixed Mercenary Prestige Reset button click inside the Tools dropdown menu."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.10",
+    "version": "3.4.11",
     "latestChanges": [
+      "v3.4.11: Fixed Mercenary Prestige Reset button click inside Tools dropdown",
       "v3.4.10: Increased staggered multi-post GateKeeper chat delay to 10 seconds",
       "v3.4.9: Listed all chiefs in MP Chief Callout across staggered <= 195-char chat bubbles",
       "v3.4.8: Fitted Mercenary Prestige Chief Callout into a single 200-char WOS chat bubble with zero @ signs",
