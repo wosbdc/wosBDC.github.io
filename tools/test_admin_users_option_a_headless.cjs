@@ -1,0 +1,766 @@
+// tools/test_admin_users_option_a_headless.cjs
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const PORT = 8142;
+const ROOT_DIR = path.resolve(__dirname, '..');
+const DIST_DIR = path.join(ROOT_DIR, 'dist');
+
+let puppeteer = null;
+for (const p of [
+  'puppeteer-core',
+  'puppeteer',
+  path.resolve(__dirname, '../../../pup/node_modules/puppeteer-core'),
+  'C:\\Users\\Brian\\Documents\\antigravity\\pup\\node_modules\\puppeteer-core'
+]) {
+  try {
+    puppeteer = require(p);
+    if (puppeteer) break;
+  } catch (_) {}
+}
+
+const chromePath = [
+  process.env.CHROME_BIN,
+  process.env.PUPPETEER_EXECUTABLE_PATH,
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+].filter(Boolean).find(p => fs.existsSync(p));
+
+function runStaticVerification() {
+  console.log('🧪 Static & Config Verification: Option A Master Directory...');
+  const mainJs = fs.readFileSync(path.join(ROOT_DIR, 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+  const styleCss = fs.readFileSync(path.join(ROOT_DIR, 'style.css'), 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
+  const ver = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'version.json'), 'utf8'));
+  const pubVer = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'public/version.json'), 'utf8'));
+  const swJs = fs.readFileSync(path.join(ROOT_DIR, 'public/sw.js'), 'utf8');
+  const changelog = fs.readFileSync(path.join(ROOT_DIR, 'CHANGELOG.md'), 'utf8');
+
+  const lines = mainJs.split('\n');
+  let inImport = false;
+  const parsedCode = lines.map(line => {
+    const trimmed = line.trim();
+    if (/^import\s+['"].*?['"]\s*;?$/.test(trimmed)) return '// ' + line;
+    if (/^import\s+[\s\S]*?\s+from\s+['"].*?['"]\s*;?$/.test(trimmed)) return '// ' + line;
+    if (/^import\b/.test(trimmed)) { inImport = true; return '// ' + line; }
+    if (inImport) { if (/from\s+['"].*?['"]\s*;?$/.test(trimmed)) inImport = false; return '// ' + line; }
+    if (/^export\s+(default|const|let|var|function|class)\b/.test(trimmed)) {
+      return line.replace(/^export\s+default\s+/, 'const __default_export__ = ').replace(/^export\s+/, '');
+    }
+    return line;
+  }).join('\n');
+
+  new vm.Script(parsedCode, { filename: 'main.js' });
+  console.log('  ✅ main.js AST parsed cleanly');
+
+  // Verify bloat removal & Option A structural markers
+  assert(!mainJs.includes('id="adminStaffListContainer"'), 'Legacy stacked #adminStaffListContainer table must be removed');
+  assert(!mainJs.includes('🌐 Global Chief List Filter</h4>'), 'Legacy stacked Global Chief List Filter card must be removed');
+  assert(mainJs.includes('id="adminUsersToolsPopover"'), 'Header Tools popover must exist');
+  assert(mainJs.includes('id="adminUsersSettingsPopover"'), 'Header Settings popover must exist');
+  assert(mainJs.includes('window.openAdminPlayerEditorDrawer'), 'Slide-Over Player Editor drawer API must exist');
+  assert(mainJs.includes('window.saveAdminPlayerDrawerChanges'), 'Slide-Over Player Editor save handler must exist');
+  assert(mainJs.includes('window.setAdminStaffRole'), 'Unified setAdminStaffRole handler must exist');
+  assert(mainJs.includes('window.executeTableBulkAssignAlt'), 'Bulk Assign Alt action must exist');
+  assert(mainJs.includes('window.executeTableBulkCopySyncReminder'), 'Bulk Copy Sync Reminder action must exist');
+  assert(mainJs.includes('window.executeTableBulkDelete'), 'Bulk Delete action must exist');
+  assert(mainJs.includes('data-tab="staff"'), 'Staff population pill must exist');
+
+  assert(styleCss.includes('.udb-shell'), 'style.css must define .udb-shell');
+  assert(styleCss.includes('dialog.udb-drawer-dialog'), 'style.css must style dialog.udb-drawer-dialog');
+  assert(styleCss.includes('overscroll-behavior: contain'), 'Drawer/body must contain overscroll cleanly');
+  assert(styleCss.includes('@supports (position-area: block-end)'), 'CSS Anchor Positioning progressive enhancement must exist');
+  assert(styleCss.includes('#adminBulkFloatingToolbar.udb-bulk-bar'), 'Floating Bulk Action Bar styles must exist');
+
+  // Version & App Store changelog rules
+  assert.strictEqual(pkg.version, ver.version, 'package.json and version.json versions must match');
+  assert.strictEqual(pkg.version, pubVer.version, 'package.json and public/version.json versions must match');
+  assert(swJs.includes(`v${pkg.version}`), `public/sw.js must include v${pkg.version}`);
+  assert(changelog.includes(`## [${pkg.version}]`), `CHANGELOG.md must include ## [${pkg.version}]`);
+  const sectionMatch = changelog.match(new RegExp(`## \\[${pkg.version.replace(/\./g, '\\.')}\\][\\s\\S]*?(?=\\n## \\[|$)`));
+  assert(sectionMatch, 'Current version section must exist in CHANGELOG.md');
+  const bullets = sectionMatch[0].split('\n').map(l => l.trim()).filter(l => l.startsWith('- '));
+  assert(bullets.length >= 1, 'Current version must have changelog bullets');
+  for (const b of bullets) {
+    const words = b.replace(/^-+\s*/, '').replace(/\*\*/g, '').split(/\s+/).filter(Boolean);
+    assert(words.length <= 10, `Changelog bullet exceeds 10 tokens ("${b}"): got ${words.length}`);
+  }
+  console.log(`  ✅ Static structure & v${pkg.version} App Store changelog verified (${bullets.length} bullets <= 10 words)!`);
+}
+
+async function runHeadlessVerification() {
+  if (!puppeteer || !chromePath) {
+    console.warn('⚠️ Puppeteer or Chrome not found in this environment. Skipping headless Option A browser verification.');
+    return;
+  }
+  if (!fs.existsSync(DIST_DIR)) {
+    throw new Error('dist/ directory missing. Run vite build first.');
+  }
+
+  console.log(`🚀 Launching Real Headless Chrome (${chromePath}) on http://localhost:${PORT}...`);
+
+  const server = http.createServer((req, res) => {
+    const reqPathRaw = req.url.split('?')[0];
+    if (reqPathRaw === '/favicon.ico') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    const reqPath = (reqPathRaw === '/' || reqPathRaw === '') ? '/index.html' : reqPathRaw;
+    const filePath = path.join(DIST_DIR, reqPath);
+    if (!fs.existsSync(filePath)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not Found');
+      return;
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    const mimeTypes = {
+      '.html': 'text/html',
+      '.js': 'application/javascript',
+      '.css': 'text/css',
+      '.json': 'application/json',
+      '.png': 'image/png',
+      '.svg': 'image/svg+xml',
+      '.ico': 'image/x-icon',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp'
+    };
+    res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' });
+    fs.createReadStream(filePath).pipe(res);
+  });
+
+  await new Promise(resolve => server.listen(PORT, resolve));
+
+  const browser = await puppeteer.launch({
+    executablePath: chromePath,
+    headless: 'new',
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu']
+  });
+
+  const consoleErrors = [];
+  const pageErrors = [];
+  const httpErrors = [];
+  const failedRequests = [];
+
+  try {
+    await browser.defaultBrowserContext().overridePermissions(`http://localhost:${PORT}`, ['clipboard-read', 'clipboard-write']);
+    const page = await browser.newPage();
+
+    await page.setRequestInterception(true);
+    page.on('request', req => {
+      if (req.url().startsWith('https://api.github.com/')) {
+        req.respond({
+          status: 200,
+          headers: { 'access-control-allow-origin': '*' },
+          contentType: 'application/json',
+          body: JSON.stringify({ workflow_runs: [] })
+        });
+        return;
+      }
+      req.continue();
+    });
+
+    page.on('console', msg => {
+      if (msg.type() === 'error') {
+        const txt = msg.text();
+        if (!txt.includes('favicon')) consoleErrors.push(txt);
+      }
+    });
+    page.on('pageerror', err => pageErrors.push(err.message));
+    page.on('requestfailed', req => {
+      if (req.url().startsWith(`http://localhost:${PORT}`)) {
+        failedRequests.push(`${req.url()} (${req.failure()?.errorText || 'failed'})`);
+      }
+    });
+    page.on('response', res => {
+      if (res.url().startsWith(`http://localhost:${PORT}`) && res.status() >= 400) {
+        httpErrors.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.setViewport({ width: 1280, height: 900 });
+    await page.goto(`http://localhost:${PORT}/index.html`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.waitForFunction(() => Boolean(window.views && typeof window.views.admin === 'function'), { timeout: 15000 });
+
+    // Inject full R5 auth + mutable mock database + DB write interceptors
+    await page.evaluate(async () => {
+      const now = Date.now();
+      const day = 86400000;
+
+      window.currentUser = { uid: 'uid-r5', email: 'thadwarf@bdc.test', displayName: 'ThaDwarf' };
+      window.isGoogleAuthVerified = async () => true;
+      window.systemAdmins = { '318843189': 'R5', '203918442': 'R4' };
+      window.getAdminLevel = (u) => {
+        if (!u) return null;
+        if (u.uid === 'uid-r5') return 'R5';
+        const gid = String(u.gameId || '').trim();
+        if (gid === '318843189') return 'R5';
+        if (window.systemAdmins && window.systemAdmins[gid]) return window.systemAdmins[gid];
+        if (u.role === 'R5' || u.role === 'R4') return u.role;
+        return null;
+      };
+      window.isAdminUser = (u) => {
+        const lvl = window.getAdminLevel(u);
+        return lvl === 'R5' || lvl === 'R4';
+      };
+      window.customConfirm = async () => true;
+      window.logAdminAction = () => {};
+
+      window.__testMockDb = {
+        rosterRegisteredOnly: false,
+        roleWrites: [],
+        unifiedUpdates: [],
+        batchDeletes: [],
+        profileOpens: [],
+        rosterViewOpened: 0,
+        lastClipboardText: '',
+        users: {
+          'uid-r5': {
+            gameId: '318843189',
+            name: 'ThaDwarf',
+            chiefName: 'ThaDwarf',
+            email: 'thadwarf@bdc.test',
+            role: 'R5',
+            furnaceLevel: 'FC10',
+            membershipStatus: 'active',
+            linkedGameIds: [],
+            fcmToken: 'fcm-r5',
+            giftCodeEnabled: true,
+            playerTokenSavedAt: now - 2 * day
+          },
+          'uid-dwarfdaddy': {
+            gameId: '203918442',
+            name: 'Dwarfdaddy',
+            chiefName: 'Dwarfdaddy',
+            email: 'dwarfdaddy@bdc.test',
+            role: 'R4',
+            furnaceLevel: 'FC6',
+            membershipStatus: 'active',
+            linkedGameIds: ['900001001', '900001002'],
+            altTokens: {
+              '900001001': { nickname: 'Shrimpdwarf', gameId: '900001001', savedAt: now - 4 * day },
+              '900001002': { nickname: 'DwarfFarm', gameId: '900001002', savedAt: now - 45 * day }
+            },
+            linkedAltsData: {
+              '900001001': { name: 'Shrimpdwarf', gameId: '900001001', furnace: 'FC3', membershipStatus: 'active', showInEvents: true },
+              '900001002': { name: 'DwarfFarm', gameId: '900001002', furnace: '30', membershipStatus: 'sleeping', showInEvents: false }
+            },
+            playerTokenSavedAt: now - 28 * day
+          },
+          'uid-sleepy': {
+            gameId: '501002003',
+            name: 'SleepyBear',
+            chiefName: 'SleepyBear',
+            email: 'sleepy@bdc.test',
+            furnaceLevel: 'FC4',
+            membershipStatus: 'sleeping',
+            playerTokenSavedAt: now - 6 * day
+          },
+          'uid-nomad': {
+            gameId: '501002004',
+            name: 'OldNomad',
+            chiefName: 'OldNomad',
+            email: 'nomad@bdc.test',
+            furnaceLevel: 'FC2',
+            membershipStatus: 'left'
+          },
+          'uid-banned': {
+            gameId: '501002005',
+            name: 'RogueAlt',
+            chiefName: 'RogueAlt',
+            email: 'rogue@bdc.test',
+            furnaceLevel: '29',
+            membershipStatus: 'banned'
+          },
+          'uid-alpha': {
+            gameId: '501002006',
+            name: 'AlphaScout',
+            chiefName: 'AlphaScout',
+            email: 'alpha@bdc.test',
+            furnaceLevel: 'FC1',
+            membershipStatus: 'active',
+            playerTokenSavedAt: now - 42 * day
+          }
+        },
+        roster: {
+          'ThaDwarf': { gameId: '318843189', name: 'ThaDwarf', furnaceLevel: 'FC10', membershipStatus: 'active' },
+          'Dwarfdaddy': { gameId: '203918442', name: 'Dwarfdaddy', furnaceLevel: 'FC6', membershipStatus: 'active' },
+          'SleepyBear': { gameId: '501002003', name: 'SleepyBear', furnaceLevel: 'FC4', membershipStatus: 'sleeping' },
+          'OldNomad': { gameId: '501002004', name: 'OldNomad', furnaceLevel: 'FC2', membershipStatus: 'left' },
+          'RogueAlt': { gameId: '501002005', name: 'RogueAlt', furnaceLevel: '29', membershipStatus: 'banned' },
+          'AlphaScout': { gameId: '501002006', name: 'AlphaScout', furnaceLevel: 'FC1', membershipStatus: 'active' },
+          'UnclaimedWarrior': { gameId: '777888999', name: 'UnclaimedWarrior', furnaceLevel: 'FC5', membershipStatus: 'active', lastUpdated: '2026-12-01' }
+        }
+      };
+
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      window.fetchAdminUsersDirectoryData = async () => ({
+        users: clone(window.__testMockDb.users),
+        rosterRawData: clone(window.__testMockDb.roster),
+        fcmData: {}
+      });
+      window.fetchAdminUsersMapOnly = async () => clone(window.__testMockDb.users);
+      window.fetchRoster = async () => clone(window.__testMockDb.roster);
+      window.fetchSheet = async () => [];
+      window.idToNameMap = {
+        '318843189': 'ThaDwarf',
+        '203918442': 'Dwarfdaddy',
+        '501002003': 'SleepyBear',
+        '501002004': 'OldNomad',
+        '501002005': 'RogueAlt',
+        '501002006': 'AlphaScout',
+        '777888999': 'UnclaimedWarrior',
+        '900001001': 'Shrimpdwarf',
+        '900001002': 'DwarfFarm'
+      };
+      window.nameToIdMap = {
+        'thadwarf': '318843189',
+        'dwarfdaddy': '203918442',
+        'sleepybear': '501002003',
+        'oldnomad': '501002004',
+        'roguealt': '501002005',
+        'alphascout': '501002006',
+        'unclaimedwarrior': '777888999',
+        'shrimpdwarf': '900001001',
+        'dwarffarm': '900001002'
+      };
+
+      window.saveRosterRegisteredOnlySetting = async (val) => {
+        window.__testMockDb.rosterRegisteredOnly = Boolean(val);
+      };
+
+      window.saveAdminStaffRoleToDb = async ({ gameId, uid, newRole }) => {
+        window.__testMockDb.roleWrites.push({ gameId, uid, newRole });
+        if (uid && window.__testMockDb.users[uid]) {
+          window.__testMockDb.users[uid].role = newRole === 'Member' ? 'user' : newRole;
+        }
+      };
+
+      window.executeUnifiedMemberUpdate = async (opts) => {
+        window.__testMockDb.unifiedUpdates.push(opts);
+        const gidStr = String(opts.gameId || '').trim();
+        for (const [uid, u] of Object.entries(window.__testMockDb.users)) {
+          if (String(u.gameId || '') === gidStr || (opts.ownerUid && uid === opts.ownerUid && !opts.isAlt)) {
+            if (opts.name) { u.name = opts.name; u.chiefName = opts.name; }
+            if (opts.furnaceLevel) u.furnaceLevel = opts.furnaceLevel;
+            if (opts.membershipStatus) u.membershipStatus = opts.membershipStatus;
+          }
+          if (opts.isAlt && u.linkedAltsData && u.linkedAltsData[gidStr]) {
+            if (opts.name) u.linkedAltsData[gidStr].name = opts.name;
+            if (opts.furnaceLevel) u.linkedAltsData[gidStr].furnace = opts.furnaceLevel;
+            if (opts.membershipStatus) u.linkedAltsData[gidStr].membershipStatus = opts.membershipStatus;
+          }
+        }
+        for (const [rKey, rVal] of Object.entries(window.__testMockDb.roster)) {
+          if (String(rVal.gameId || '') === gidStr || rKey === opts.name) {
+            if (opts.furnaceLevel) rVal.furnaceLevel = opts.furnaceLevel;
+            if (opts.membershipStatus) rVal.membershipStatus = opts.membershipStatus;
+          }
+        }
+        if (!opts.skipRefresh && typeof window.invalidateMemberCaches === 'function') {
+          window.invalidateMemberCaches({ refreshView: true });
+        }
+      };
+
+      window.executeAdminDrawerExtraRtdbPersist = async ({ state, newName, newGid, targetGid, newFurnace, newStatus }) => {
+        if (state.uid && !state.isAlt && window.__testMockDb.users[state.uid]) {
+          const u = window.__testMockDb.users[state.uid];
+          if (state.origName && state.origName !== newName && window.__testMockDb.roster[state.origName]) {
+            const oldR = window.__testMockDb.roster[state.origName];
+            delete window.__testMockDb.roster[state.origName];
+            window.__testMockDb.roster[newName] = { ...oldR, name: newName, furnaceLevel: newFurnace || oldR.furnaceLevel, membershipStatus: newStatus };
+          }
+          u.name = newName;
+          u.chiefName = newName;
+          if (newGid && String(state.origGid) !== '318843189') u.gameId = newGid;
+          for (const rmGid of state.removedAltGids) {
+            u.linkedGameIds = (u.linkedGameIds || []).filter(x => String(x) !== String(rmGid));
+            if (u.altTokens) delete u.altTokens[rmGid];
+            if (u.linkedAltsData) delete u.linkedAltsData[rmGid];
+          }
+          for (const a of state.draftAlts) {
+            if (!a.isNewLink) continue;
+            const aGid = String(a.gameId);
+            if (!u.linkedGameIds.includes(aGid)) u.linkedGameIds.push(aGid);
+            u.altTokens = u.altTokens || {};
+            u.linkedAltsData = u.linkedAltsData || {};
+            u.altTokens[aGid] = { nickname: a.name, gameId: aGid, savedAt: Date.now() };
+            u.linkedAltsData[aGid] = { name: a.name, gameId: aGid, furnace: a.furnace || '30', membershipStatus: 'active', showInEvents: true };
+          }
+        } else if (state.isAlt && state.ownerUid && window.__testMockDb.users[state.ownerUid]) {
+          const owner = window.__testMockDb.users[state.ownerUid];
+          if (owner.linkedAltsData && owner.linkedAltsData[targetGid]) {
+            owner.linkedAltsData[targetGid].name = newName;
+            owner.linkedAltsData[targetGid].showInEvents = Boolean(state.draftShowInEvents);
+          }
+          if (owner.altTokens && owner.altTokens[targetGid]) {
+            owner.altTokens[targetGid].nickname = newName;
+          }
+        }
+      };
+
+      window.executeBatchMemberDelete = async (membersList) => {
+        window.__testMockDb.batchDeletes.push(clone(membersList));
+        for (const m of membersList) {
+          if (m.uid && !m.isAlt) {
+            delete window.__testMockDb.users[m.uid];
+          } else if (m.uid && m.isAlt && m.gameId && window.__testMockDb.users[m.uid]) {
+            const ow = window.__testMockDb.users[m.uid];
+            ow.linkedGameIds = (ow.linkedGameIds || []).filter(x => String(x) !== String(m.gameId));
+            if (ow.altTokens) delete ow.altTokens[m.gameId];
+            if (ow.linkedAltsData) delete ow.linkedAltsData[m.gameId];
+          }
+          if (m.name && window.__testMockDb.roster[m.name]) {
+            delete window.__testMockDb.roster[m.name];
+          }
+        }
+      };
+
+      window.adminDeletePlayer = async (name, gid, uid) => {
+        if (uid && window.__testMockDb.users[uid]) delete window.__testMockDb.users[uid];
+        if (name && window.__testMockDb.roster[name]) delete window.__testMockDb.roster[name];
+        await window.views.admin('tab-users');
+      };
+
+      window.openMemberProfile = (gid, name) => {
+        window.__testMockDb.profileOpens.push({ gid, name });
+      };
+
+      window.apiLookupPlayer = async (gid) => ({
+        player: { gameId: gid, nickname: 'VerifiedScout', stove_lv_content: 'FC7' }
+      });
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        const origClipWrite = navigator.clipboard.writeText.bind(navigator.clipboard);
+        navigator.clipboard.writeText = async (txt) => {
+          window.__testMockDb.lastClipboardText = String(txt || '');
+          return origClipWrite(txt);
+        };
+      }
+
+      await window.views.admin('tab-users');
+    });
+
+    await page.waitForSelector('#tab-users .udb-shell', { visible: true, timeout: 10000 });
+
+    // ── 1. Verify Top Bloat Eliminated & Compact Header Present ──
+    const headerCheck = await page.evaluate(() => ({
+      noLegacyStaffCard: !document.getElementById('adminStaffListContainer'),
+      totalBadge: document.getElementById('adminUserTotalBadge')?.textContent.trim(),
+      subtitle: document.getElementById('adminUserSubtitleCounter')?.textContent.trim(),
+      publicBadge: document.getElementById('adminPublicFilterStatusBadge')?.textContent.trim(),
+      hasToolsBtn: Boolean(document.getElementById('adminUsersToolsBtn')),
+      hasSettingsBtn: Boolean(document.getElementById('adminUsersSettingsBtn')),
+      hasAddPlayer: Boolean(document.querySelector('button[onclick*="openAddPlayerModal"]')),
+      hasAssignAlt: Boolean(document.querySelector('button[onclick*="openAdminAssignAltModal"]'))
+    }));
+    assert.strictEqual(headerCheck.noLegacyStaffCard, true, 'Legacy Staff card must not render');
+    assert(headerCheck.totalBadge.includes('mains') && headerCheck.totalBadge.includes('alts'), `Unexpected total badge: ${headerCheck.totalBadge}`);
+    assert(headerCheck.publicBadge === 'Public Filter: ON' || headerCheck.publicBadge === 'Public Filter: OFF', `Unexpected Public Filter badge: ${headerCheck.publicBadge}`);
+    assert(headerCheck.hasToolsBtn && headerCheck.hasSettingsBtn && headerCheck.hasAddPlayer && headerCheck.hasAssignAlt, 'Header buttons missing');
+    console.log('  ✅ Option A compact header & bloat removal verified');
+
+    // ── 2. Verify Settings Popover & Live Global Filter Sync ──
+    const expectedAfterToggle = headerCheck.publicBadge === 'Public Filter: ON' ? false : true;
+    const expectedBadgeText = `Public Filter: ${expectedAfterToggle ? 'ON' : 'OFF'}`;
+    const expectedChipText = expectedAfterToggle ? 'ON' : 'OFF';
+    await page.click('#adminUsersSettingsBtn');
+    const settingsOpen = await page.evaluate(() => document.getElementById('adminUsersSettingsPopover')?.matches(':popover-open'));
+    assert.strictEqual(settingsOpen, true, 'Settings popover must open on click');
+    await page.click('#adminPublicFilterToggle');
+    await page.waitForFunction((exp) => document.getElementById('adminPublicFilterStatusBadge')?.textContent.trim() === exp, { timeout: 3000 }, expectedBadgeText);
+    const filterState = await page.evaluate(() => ({
+      dbVal: window.__testMockDb.rosterRegisteredOnly,
+      chipText: document.getElementById('adminSettingsFilterStatusChip')?.textContent.trim()
+    }));
+    assert.strictEqual(filterState.dbVal, expectedAfterToggle, `toggleRosterFilter must persist ${expectedAfterToggle}`);
+    assert.strictEqual(filterState.chipText, expectedChipText, `Settings status chip must sync to ${expectedChipText}`);
+    await page.click('#adminUsersSettingsBtn'); // close settings popover
+    console.log('  ✅ Settings popover & Global Filter live sync verified');
+
+    // ── 3. Verify Tools Popover (Expand/Collapse Alts, Copy Unclaimed/Unsynced, Invite, Bulk Modal) ──
+    await page.click('#adminUsersToolsBtn');
+    const toolsOpen = await page.evaluate(() => document.getElementById('adminUsersToolsPopover')?.matches(':popover-open'));
+    assert.strictEqual(toolsOpen, true, 'Tools popover must open');
+    const expandBefore = await page.$eval('#toggleAllAltsText', el => el.textContent.trim());
+    assert.strictEqual(expandBefore, 'Expand All Alts', 'Alts must start collapsed by default');
+    await page.click('#toggleAllAltsCollapseBtn');
+    const expandedCheck = await page.evaluate(() => ({
+      textAfter: document.getElementById('toggleAllAltsText')?.textContent.trim(),
+      visibleAlts: Array.from(document.querySelectorAll('.alt-character-row')).filter(r => r.style.display !== 'none').length,
+      popoverClosed: !document.getElementById('adminUsersToolsPopover')?.matches(':popover-open')
+    }));
+    assert.strictEqual(expandedCheck.textAfter, 'Collapse All Alts', 'Toggle button text must flip to Collapse All Alts');
+    assert.strictEqual(expandedCheck.visibleAlts, 2, '2 linked alts must expand and be visible');
+    assert.strictEqual(expandedCheck.popoverClosed, true, 'Tools popover must auto-close on action click');
+
+    // Collapse back via per-row chevron on Dwarfdaddy (`▸` / `▾`)
+    await page.click('#alt-toggle-btn-uid-dwarfdaddy');
+    const chevronCollapsed = await page.evaluate(() => ({
+      arrow: document.getElementById('alt-arrow-uid-dwarfdaddy')?.textContent.trim(),
+      visibleAlts: Array.from(document.querySelectorAll('.alt-of-uid-dwarfdaddy')).filter(r => r.style.display !== 'none').length
+    }));
+    assert.strictEqual(chevronCollapsed.arrow, '▸', 'Row chevron must toggle to ▸');
+    assert.strictEqual(chevronCollapsed.visibleAlts, 0, 'Dwarfdaddy alts must hide when collapsed');
+    console.log('  ✅ Tools popover & per-row expandable Alt chevrons verified');
+
+    // ── 4. Verify Unified Pill Strip, Staff Pill, Search (incl. Alt Search), Filters & Sort ──
+    await page.click('.admin-user-filter-tab[data-tab="staff"]');
+    const staffTabGids = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('#adminUsersTbody tr.admin-user-row'))
+        .filter(r => r.style.display !== 'none')
+        .map(r => r.getAttribute('data-gid'))
+    );
+    assert(staffTabGids.includes('318843189') && staffTabGids.includes('203918442') && staffTabGids.length === 2, `Staff tab mismatch: ${JSON.stringify(staffTabGids)}`);
+
+    await page.click('.admin-user-filter-tab[data-tab="sleeping"]');
+    const sleepingRows = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('#adminUsersTbody tr'))
+        .filter(r => r.style.display !== 'none' && r.getAttribute('data-name-raw'))
+        .map(r => r.getAttribute('data-name-raw'))
+    );
+    assert(sleepingRows.includes('SleepyBear'), 'Sleeping pill must show SleepyBear');
+
+    await page.click('.admin-user-filter-tab[data-tab="mains"]');
+    await page.type('#adminUserSearchInput', 'Shrimpdwarf');
+    const altSearchMatch = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('#adminUsersTbody tr.admin-user-row'))
+        .filter(r => r.style.display !== 'none')
+        .map(r => r.getAttribute('data-name-raw'))
+    );
+    assert.deepStrictEqual(altSearchMatch, ['Dwarfdaddy', 'Shrimpdwarf'], 'Searching by alt name must surface both owner main row and matching alt sub-row');
+    await page.$eval('#adminUserSearchInput', el => { el.value = ''; window.filterAdminUsersList(true); });
+
+    // Sort by name A-Z and verify alt rows stay attached beneath their owner main row
+    await page.select('#adminUserSortFilter', 'name_asc');
+    await page.click('#alt-toggle-btn-uid-dwarfdaddy'); // expand Dwarfdaddy alts
+    const attachedCheck = await page.evaluate(() => {
+      const ddRow = document.querySelector('tr.admin-user-row[data-main-uid="uid-dwarfdaddy"]');
+      const next1 = ddRow?.nextElementSibling;
+      const next2 = next1?.nextElementSibling;
+      return Boolean(next1?.classList.contains('alt-of-uid-dwarfdaddy') && next2?.classList.contains('alt-of-uid-dwarfdaddy'));
+    });
+    assert.strictEqual(attachedCheck, true, 'sortAdminUsersList must keep .alt-of-uid sub-rows directly attached beneath owner row');
+    await page.select('#adminUserSortFilter', 'role_name');
+    console.log('  ✅ Unified status/staff pills, alt-owner search, and alt-safe sorting verified');
+
+    // ── 5. Verify Slide-Over Player Editor Drawer (Edit + R5 Protection + Save + Esc + Backdrop) ──
+    // First test Root Admin 318843189 role protection
+    await page.click('tr.admin-user-row[data-gid="318843189"] button[onclick*="openAdminPlayerEditorDrawer"]');
+    await page.waitForSelector('#adminPlayerEditorDrawer[open]', { visible: true, timeout: 4000 });
+    const rootProtCheck = await page.evaluate(() => ({
+      isModal: document.getElementById('adminPlayerEditorDrawer')?.matches(':modal'),
+      memberDisabled: document.querySelector('#udbEditRolePills [data-udb-role="Member"]')?.disabled,
+      r4Disabled: document.querySelector('#udbEditRolePills [data-udb-role="R4"]')?.disabled,
+      r5Active: document.querySelector('#udbEditRolePills [data-udb-role="R5"]')?.classList.contains('is-active')
+    }));
+    assert.deepStrictEqual(rootProtCheck, { isModal: true, memberDisabled: true, r4Disabled: true, r5Active: true }, 'Root Admin 318843189 must have Member/R4 role pills disabled');
+
+    // Test Esc dismiss
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.getElementById('adminPlayerEditorDrawer')?.open, { timeout: 3000 });
+
+    // Edit Dwarfdaddy (Chief Name -> DwarfKing, Furnace -> FC8, Status -> Sleeping, Role -> Member, Unlink DwarfFarm, Add MiniDwarf)
+    await page.click('tr.admin-user-row[data-gid="203918442"] button[onclick*="openAdminPlayerEditorDrawer"]');
+    await page.waitForSelector('#adminPlayerEditorDrawer[open]', { visible: true, timeout: 4000 });
+
+    await page.$eval('#udbEditChiefName', el => { el.value = 'DwarfKing'; });
+    await page.select('#udbEditFurnace', 'FC 8');
+    await page.click('#udbEditStatusPills [data-udb-status="sleeping"]');
+    await page.click('#udbEditRolePills [data-udb-role="Member"]');
+    await page.click('#udbEditAltsChips [data-udb-remove-alt="900001002"]');
+    await page.click('#udbToggleQuickLinkAltBtn');
+    await page.type('#udbQuickLinkAltQuery', '900001003');
+    await page.type('#udbQuickLinkAltName', 'MiniDwarf');
+    await page.click('#udbConfirmQuickLinkAltBtn');
+
+    // Audit overflow at 1280px, 768px, 375px while Slide-Over Drawer is open
+    for (const vp of [{ width: 1280, height: 900 }, { width: 768, height: 1024 }, { width: 375, height: 812 }]) {
+      await page.setViewport(vp);
+      const ov = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert(ov <= 1, `Horizontal overflow with Slide-Over Drawer open at ${vp.width}px: ${ov}px`);
+    }
+    await page.setViewport({ width: 1280, height: 900 });
+
+    await page.click('#udbEditorSaveBtn');
+    await page.waitForFunction(() => {
+      const dlg = document.getElementById('adminPlayerEditorDrawer');
+      const row = document.querySelector('tr.admin-user-row[data-gid="203918442"]');
+      return (!dlg || !dlg.open) && row && row.getAttribute('data-name-raw') === 'DwarfKing';
+    }, { timeout: 6000 });
+
+    const savedCheck = await page.evaluate(() => {
+      const row = document.querySelector('tr.admin-user-row[data-gid="203918442"]');
+      return {
+        name: row?.getAttribute('data-name-raw'),
+        status: row?.getAttribute('data-membership-status'),
+        furnaceText: row?.cells[2]?.textContent.trim(),
+        altNames: row?.getAttribute('data-alt-names'),
+        roleWrite: window.__testMockDb.roleWrites[window.__testMockDb.roleWrites.length - 1]
+      };
+    });
+    assert.strictEqual(savedCheck.name, 'DwarfKing', 'Updated chief name must render in table');
+    assert.strictEqual(savedCheck.status, 'sleeping', 'Updated membership status must render in table');
+    assert(savedCheck.furnaceText.includes('FC8'), `Updated furnace FC8 must render, got ${savedCheck.furnaceText}`);
+    assert(savedCheck.altNames.includes('minidwarf') && !savedCheck.altNames.includes('dwarffarm'), `Expected MiniDwarf linked & DwarfFarm unlinked, got ${savedCheck.altNames}`);
+    assert.strictEqual(savedCheck.roleWrite?.newRole, 'Member', 'Staff role change must persist');
+
+    // Reopen drawer on AlphaScout and verify backdrop click dismissal at x=40, y=300
+    await page.click('tr.admin-user-row[data-gid="501002006"] button[onclick*="openAdminPlayerEditorDrawer"]');
+    await page.waitForSelector('#adminPlayerEditorDrawer[open]', { visible: true, timeout: 4000 });
+    await page.mouse.click(40, 300);
+    await page.waitForFunction(() => !document.getElementById('adminPlayerEditorDrawer')?.open, { timeout: 3000 });
+    console.log('  ✅ Slide-Over Drawer (Edit, Role R5 guard, Linked Alts chips, Save, Esc, Backdrop dismiss) verified');
+
+    // ── 6. Verify 1-Click Sleep/Wake & Row ⋯ More Popover ──
+    await page.click('tr.admin-user-row[data-gid="501002006"] button[onclick*="updateMemberStatus"]');
+    await page.waitForFunction(() => {
+      const r = document.querySelector('tr.admin-user-row[data-gid="501002006"]');
+      return r && r.getAttribute('data-membership-status') === 'sleeping';
+    }, { timeout: 5000 });
+
+    // Test Copy Sync Reminder inside ⋯ More popover first, then spy View Profile -> views.roster()
+    await page.click('tr.admin-user-row[data-gid="501002006"] .udb-more-btn');
+    const moreOpen = await page.evaluate(() => document.getElementById('adminRowMorePopover')?.matches(':popover-open'));
+    assert.strictEqual(moreOpen, true, 'Row ⋯ More popover must open');
+    await page.click('#udbMoreCopySyncBtn');
+    await page.waitForFunction(() => window.__testMockDb.lastClipboardText.includes('AlphaScout'), { timeout: 3000 });
+    const clipTxt = await page.evaluate(() => window.__testMockDb.lastClipboardText);
+    assert(clipTxt.includes('AlphaScout'), 'Row ⋯ Copy Sync Reminder must write AlphaScout sync reminder to clipboard');
+
+    await page.evaluate(() => {
+      window.__origViewsRoster = window.views.roster;
+      window.views.roster = () => { window.__testMockDb.rosterViewOpened += 1; };
+    });
+    await page.click('tr.admin-user-row[data-gid="501002006"] .udb-more-btn');
+    await page.click('#udbMoreViewProfileBtn');
+    const rosterCount = await page.evaluate(() => {
+      if (window.__origViewsRoster) window.views.roster = window.__origViewsRoster;
+      return window.__testMockDb.rosterViewOpened;
+    });
+    assert.strictEqual(rosterCount, 1, 'More -> View Profile must invoke views.roster()');
+    console.log('  ✅ 1-click Sleep/Wake & ⋯ More menu verified');
+
+    // ── 7. Verify Floating Bulk Action Bar (2 selected -> Batch Status, Copy Reminder, Delete, Clear) ──
+    await page.click('.admin-user-filter-tab[data-tab="all"]');
+    await page.evaluate(() => {
+      const cb1 = document.querySelector('tr.admin-user-row[data-gid="203918442"] .admin-user-select-checkbox');
+      const cb2 = document.querySelector('tr.admin-user-row[data-gid="501002006"] .admin-user-select-checkbox');
+      cb1.checked = true;
+      window.toggleSelectAdminUser(cb1);
+      cb2.checked = true;
+      window.toggleSelectAdminUser(cb2);
+    });
+    const bulkVisible = await page.evaluate(() => {
+      const bar = document.getElementById('adminBulkFloatingToolbar');
+      return {
+        isVisible: bar?.classList.contains('is-visible') && bar.style.display === 'flex',
+        countText: document.getElementById('adminBulkSelectedCount')?.textContent.trim()
+      };
+    });
+    assert.strictEqual(bulkVisible.isVisible, true, 'Floating Bulk Bar must appear when rows selected');
+    assert.strictEqual(bulkVisible.countText, '2 selected', 'Bulk Bar badge must read 2 selected');
+
+    // Responsive check across 375px / 768px / 1280px with Bulk Bar active
+    for (const vp of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }]) {
+      await page.setViewport(vp);
+      const res = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        barRect: document.getElementById('adminBulkFloatingToolbar')?.getBoundingClientRect().toJSON(),
+        winW: window.innerWidth
+      }));
+      assert(res.overflow <= 1, `Horizontal overflow at ${vp.width}px on tab-users: ${res.overflow}px`);
+      assert(res.barRect.left >= 0 && res.barRect.right <= res.winW + 1, `Floating Bulk Bar clipped/overflowed at ${vp.width}px`);
+    }
+    await page.setViewport({ width: 1280, height: 900 });
+
+    // Batch Set Active + Batch Copy Sync Reminder
+    await page.evaluate(() => { window._lastCopiedBulkReminder = ''; });
+    await page.click('#adminBulkFloatingToolbar button[onclick*="executeTableBulkCopySyncReminder"]');
+    await page.waitForFunction(() => Boolean(window._lastCopiedBulkReminder), { timeout: 3000 });
+    const copiedBulkReminder = await page.evaluate(() => window._lastCopiedBulkReminder || '');
+    assert(copiedBulkReminder.includes('DwarfKing') && copiedBulkReminder.includes('AlphaScout'), 'Bulk sync reminder must include selected chiefs');
+
+    await page.click('#adminBulkFloatingToolbar button[onclick*="executeTableBulkStatusChange(\'active\')"]');
+    await page.waitForFunction(() => {
+      const r1 = document.querySelector('tr.admin-user-row[data-gid="203918442"]');
+      const r2 = document.querySelector('tr.admin-user-row[data-gid="501002006"]');
+      return r1?.getAttribute('data-membership-status') === 'active' && r2?.getAttribute('data-membership-status') === 'active';
+    }, { timeout: 6000 });
+
+    // Select AlphaScout & batch Delete via Bulk Bar
+    await page.evaluate(() => {
+      const cb = document.querySelector('tr.admin-user-row[data-gid="501002006"] .admin-user-select-checkbox');
+      cb.checked = true;
+      window.toggleSelectAdminUser(cb);
+    });
+    await page.click('#adminBulkFloatingToolbar button[onclick*="executeTableBulkDelete"]');
+    await page.waitForFunction(() => !document.querySelector('tr.admin-user-row[data-gid="501002006"]'), { timeout: 6000 });
+
+    // Check Clear button hides Floating Bulk Bar cleanly
+    await page.evaluate(() => {
+      const cb = document.querySelector('tr.admin-user-row[data-gid="501002003"] .admin-user-select-checkbox');
+      cb.checked = true;
+      window.toggleSelectAdminUser(cb);
+    });
+    await page.click('#adminBulkFloatingToolbar button[onclick*="clearAdminUserSelection"]');
+    const bulkHidden = await page.evaluate(() => {
+      const bar = document.getElementById('adminBulkFloatingToolbar');
+      return !bar?.classList.contains('is-visible') && bar.style.display === 'none';
+    });
+    assert.strictEqual(bulkHidden, true, 'Clear button must reset selection and hide Floating Bulk Bar');
+    console.log('  ✅ Floating Bulk Action Bar (Batch Active, Copy Reminder, Delete, Clear) verified');
+
+    // ── 8. Verify No Sticky Error Toast & + Add Player Modal Opens Cleanly ──
+    const stickyToastTexts = await page.evaluate(() => Array.from(document.querySelectorAll('#toast-container .toast-msg.sticky')).map(e => e.textContent.trim()));
+    assert.deepStrictEqual(stickyToastTexts, [], `Successful batch workflows must not leave sticky error toasts: ${JSON.stringify(stickyToastTexts)}`);
+    await page.evaluate(() => {
+      document.querySelectorAll('#toast-container .toast-msg:not(.sticky)').forEach(t => t.remove());
+      const btn = document.querySelector('#tab-users button[onclick*="openAddPlayerModal"]');
+      if (btn) btn.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    const addBtnHit = await page.evaluate(() => {
+      const btn = document.querySelector('#tab-users button[onclick*="openAddPlayerModal"]');
+      const r = btn.getBoundingClientRect();
+      const topEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { btnExists: Boolean(btn), topTag: topEl?.tagName, topId: topEl?.id, topClass: topEl?.className, topStyle: topEl?.getAttribute('style')?.slice(0, 120), sameOrChild: Boolean(btn && topEl && (topEl === btn || btn.contains(topEl))), typeofFn: typeof window.openAddPlayerModal };
+    });
+    assert.strictEqual(addBtnHit.sameOrChild, true, `+ Add Player button obscured at center: ${JSON.stringify(addBtnHit)}`);
+    await page.click('#tab-users button[onclick*="openAddPlayerModal"]');
+    await page.waitForSelector('#addPlayerModal', { visible: true, timeout: 4000 });
+    const addModalOpen = await page.evaluate(() => Boolean(document.getElementById('addPlayerModal')));
+    assert.strictEqual(addModalOpen, true, '+ Add Player modal must open');
+    await page.evaluate(() => document.getElementById('addPlayerModal')?.remove());
+    console.log('  ✅ + Add Player modal launch verified');
+
+    assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
+    assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);
+    assert.strictEqual(httpErrors.length, 0, `HTTP errors detected: ${httpErrors.join(' | ')}`);
+    assert.strictEqual(failedRequests.length, 0, `Failed requests detected: ${failedRequests.join(' | ')}`);
+    console.log('  ✅ Zero console errors, zero page errors, zero failed local requests, and zero horizontal overflow across 375px/768px/1280px!');
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+(async () => {
+  try {
+    runStaticVerification();
+    await runHeadlessVerification();
+    console.log('\n🎉 ALL OPTION A MASTER DIRECTORY HEADLESS TESTS PASSED!');
+    process.exit(0);
+  } catch (err) {
+    console.error('❌ Test failed:', err);
+    process.exit(1);
+  }
+})();

@@ -73,7 +73,7 @@ function runStaticVerification() {
   assert(mainJs.includes('id="altSettingsBtn-'), 'Account Hub alt cards must include top-right gear settings button');
   assert(mainJs.includes('window.toggleAltSettingsMenu ='), 'Must define window.toggleAltSettingsMenu');
   assert(mainJs.includes('data-alt-events-pill='), 'Account Hub & Admin Users must include 1-click events pill');
-  assert(mainJs.includes('id="altEventsDropdown-'), 'Admin Users alt dropdown must include events toggle item');
+  assert(mainJs.includes('id="udbMoreToggleAltEventsBtn"') && mainJs.includes('id="udbAltOwnerControls"'), 'Admin Users More menu & Drawer must include alt events toggle');
   ['mercHiddenMemberPrompt', 'sdHiddenMemberPrompt', 'champHiddenMemberPrompt', 'ptHiddenMemberPrompt', 'btHiddenMemberPrompt'].forEach(pid => {
     assert(mainJs.includes(`id="${pid}"`), `Must render ${pid} Smart Search container`);
   });
