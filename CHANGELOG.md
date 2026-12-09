@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.15] - 2026-12-09
+- 🟢 **Active Priority**: Running bots prevent false server cooldowns.
+- ⏳ **Bot Holds**: Held bots show on fleet cards only.
+
 ## [3.4.14] - 2026-12-08
 - 🧹 **Alt Dedupe**: Fixed Assign Alt removing duplicate alt owners.
 - ⚠️ **Duplicate Badges**: Flagged cross-account duplicate alts with 1-click fix.

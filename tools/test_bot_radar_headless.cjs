@@ -495,7 +495,7 @@ server.listen(PORT, async () => {
       const shrimpTagC = document.getElementById('bot-fleet-tag-shrimp')?.textContent?.trim();
       const shrimpDetailC = document.getElementById('bot-fleet-detail-shrimp')?.textContent?.trim();
 
-      // Step D: Decoupled Dual Telemetry (AngryGermanpapi Active Runner AND Shrimp Cooldown Queue)
+      // Step D: Active Runner Priority over Background Single-Bot Hold (AngryGermanpapi Active + Shrimp Cooldown Hold)
       window.latestBotStatus = {
         ...window.latestBotStatus,
         status: 'ACTIVE',
@@ -507,12 +507,15 @@ server.listen(PORT, async () => {
         cooldownHoldText: '2 Hours',
         isCooldownRunning: true,
         serverOnline: true,
+        gnbotsOnline: true,
+        totalBots: 1,
         bothubOnline: true,
         timestamp: Date.now(),
         receivedAt: Date.now()
       };
       window.updateBotOperationsRadarDom();
 
+      const healthD = window.getBotAutomationHealth(window.latestBotStatus);
       const accountD = document.getElementById('bot-radar-account-val')?.textContent?.trim();
       const runnerDisplayD = document.getElementById('bot-radar-runner-compartment')?.style?.display;
       const cdDisplayD = document.getElementById('bot-radar-cooldown-compartment')?.style?.display;
@@ -520,7 +523,13 @@ server.listen(PORT, async () => {
       const runnerBadgeD = document.getElementById('bot-radar-runner-badge')?.textContent?.trim();
       const cdAccountD = document.getElementById('bot-radar-cooldown-val')?.textContent?.trim();
       const clockD = document.getElementById('bot-radar-clock')?.textContent?.trim();
+      const clockDisplayD = document.getElementById('bot-radar-clock')?.style?.display;
       const cdBadgeD = document.getElementById('bot-radar-cooldown-badge')?.textContent?.trim();
+      const radarCardD = document.getElementById('bot-operations-radar');
+      const hasActiveBorderD = radarCardD?.classList?.contains('border-active');
+      const hasCooldownBorderD = radarCardD?.classList?.contains('border-cooldown');
+      const serverValD = document.getElementById('bot-radar-server-val')?.textContent?.trim();
+      const shrimpIsCooldownD = document.getElementById('bot-fleet-item-shrimp')?.classList?.contains('cooldown');
       const dualGridD = document.querySelector('.bot-radar-dual-grid') !== null;
       const runnerCardD = document.querySelector('.bot-radar-compartment.runner-card') !== null;
       const cooldownCardD = document.querySelector('.bot-radar-compartment.cooldown-card') !== null;
@@ -757,6 +766,7 @@ server.listen(PORT, async () => {
         shrimpIsCooldownC: shrimpCardC?.classList?.contains('cooldown'),
         shrimpTagC,
         shrimpDetailC,
+        healthD,
         accountD,
         runnerDisplayD,
         cdDisplayD,
@@ -764,7 +774,12 @@ server.listen(PORT, async () => {
         runnerBadgeD,
         cdAccountD,
         clockD,
+        clockDisplayD,
         cdBadgeD,
+        hasActiveBorderD,
+        hasCooldownBorderD,
+        serverValD,
+        shrimpIsCooldownD,
         dualGridD,
         runnerCardD,
         cooldownCardD,
@@ -858,8 +873,8 @@ server.listen(PORT, async () => {
     if (mutationResult.cdBadgeC !== '● ON') {
       throw new Error(`Assertion Failed: Expected Cooldown Box badge to be "● ON" during cooldown, got "${mutationResult.cdBadgeC}"`);
     }
-    if (mutationResult.cdBadgeD !== '● ON') {
-      throw new Error(`Assertion Failed: Expected Cooldown Box badge to be "● ON" in dual telemetry, got "${mutationResult.cdBadgeD}"`);
+    if (mutationResult.cdBadgeD !== '⚪ IDLE' || mutationResult.clockDisplayD !== 'none') {
+      throw new Error(`Assertion Failed: Active runner must suppress global cooldown badge/clock! Got badge="${mutationResult.cdBadgeD}", clockDisplay="${mutationResult.clockDisplayD}"`);
     }
     if (mutationResult.hasReadyStandby) {
       throw new Error('Assertion Failed: Radar still contains forbidden text "READY / STANDBY"!');
@@ -879,8 +894,11 @@ server.listen(PORT, async () => {
     if (mutationResult.clockDisplayE !== 'none') {
       throw new Error(`Assertion Failed: Expected Cooldown Clock to be hidden (display:none) in Step E, got "${mutationResult.clockDisplayE}"`);
     }
-    if (mutationResult.accountD !== 'AngryGermanpapi' || mutationResult.cdAccountD !== 'ShrimpLeprechaun' || mutationResult.clockD !== '02:00:00') {
-      throw new Error(`Assertion Failed: Decoupled dual telemetry failed! Result: ${JSON.stringify(mutationResult)}`);
+    if (mutationResult.accountD !== 'AngryGermanpapi' || mutationResult.runnerBadgeD !== '● IN PROGRESS' || !mutationResult.hasActiveBorderD || mutationResult.hasCooldownBorderD || !mutationResult.serverValD?.includes('Online') || mutationResult.healthD?.isCooldownRest !== false || !mutationResult.healthD?.isServerRunningNow) {
+      throw new Error(`Assertion Failed: Active runner priority over background hold failed! Result: ${JSON.stringify(mutationResult)}`);
+    }
+    if (!mutationResult.shrimpIsCooldownD) {
+      throw new Error('Assertion Failed: Individual held bot ShrimpLeprechaun should still show .cooldown on its Fleet Radar card!');
     }
     if (!mutationResult.dualGridD || !mutationResult.runnerCardD || !mutationResult.cooldownCardD) {
       throw new Error(`Assertion Failed: Dual compartment DOM elements missing! Result: ${JSON.stringify(mutationResult)}`);
@@ -891,8 +909,8 @@ server.listen(PORT, async () => {
     if (mutationResult.runnerDisplayC !== 'none' || mutationResult.cdDisplayC === 'none') {
       throw new Error(`Assertion Failed: Active runner must be hidden and cooldown visible when only cooldown is active! Got runner: "${mutationResult.runnerDisplayC}", cd: "${mutationResult.cdDisplayC}"`);
     }
-    if (mutationResult.runnerDisplayD === 'none' || mutationResult.cdDisplayD === 'none') {
-      throw new Error(`Assertion Failed: Both Active Runner and Cooldown compartments must be visible when both are active! Got runner: "${mutationResult.runnerDisplayD}", cd: "${mutationResult.cdDisplayD}"`);
+    if (mutationResult.runnerDisplayD === 'none' || mutationResult.cdDisplayD !== 'none') {
+      throw new Error(`Assertion Failed: Active runner must stay visible and global cooldown compartment hidden while a bot is actively running! Got runner: "${mutationResult.runnerDisplayD}", cd: "${mutationResult.cdDisplayD}"`);
     }
     if (mutationResult.isOfflineL || mutationResult.cdDisplayL === 'none' || mutationResult.clockDisplayL === 'none' || mutationResult.clockL !== '00:50:00' || mutationResult.cdAccountL !== 'Dwarfdaddy') {
       throw new Error(`Assertion Failed: Long cooldown rest (> 60s heartbeat) must keep cooldown clock visible and ticking! Got: ${JSON.stringify({ isOfflineL: mutationResult.isOfflineL, cdDisplayL: mutationResult.cdDisplayL, clockDisplayL: mutationResult.clockDisplayL, clockL: mutationResult.clockL, cdAccountL: mutationResult.cdAccountL })}`);
@@ -1205,6 +1223,117 @@ server.listen(PORT, async () => {
       throw new Error(`Assertion Failed: All live fleet bot boxes must remain green (.safe) instead of turning amber .cooldown! Result: ${JSON.stringify(cooldownRestResult)}`);
     }
     console.log(`  ✅ 4D Verified: Managed Cooldown Rest displays Hub Online + Server "${cooldownRestResult.serverVal}", clock="${cooldownRestResult.cdClock}", summary="${cooldownRestResult.busyPillText} / ${cooldownRestResult.safePillText}", all ${cooldownRestResult.safeCardsCount} fleet boxes green (.safe).`);
+
+    // Subphase 4E: Active Runner (Daddydiva) + Background Single-Bot Hold (Dwarfdaddy)
+    const activeOverHoldResult = await page.evaluate(async () => {
+      window.latestBotStatus = {
+        status: 'ACTIVE',
+        activeAccount: 'Daddydiva',
+        account: 'Daddydiva',
+        totalBots: 1,
+        serverOnline: true,
+        gnbotsOnline: true,
+        bothubOnline: true,
+        isExecutingTasks: true,
+        isCooldownRunning: true,
+        cooldownAccount: 'Dwarfdaddy',
+        cooldownSecondsLeft: 1553,
+        secondsLeft: 1553,
+        timestamp: Date.now(),
+        receivedAt: Date.now(),
+        shortTime: '2:30 PM',
+        fleet: [
+          { name: 'Daddydiva', instance: 4, status: 'ACTIVE', safeToLogin: false, detail: 'Running Wilderness / Daily Tasks' },
+          { name: 'Dwarfdaddy', instance: 16, status: 'COOLDOWN', secondsLeft: 1553, safeToLogin: true, detail: 'City tab idle • Safe to log in' }
+        ]
+      };
+      window.updateBotOperationsRadarDom();
+
+      const health = window.getBotAutomationHealth(window.latestBotStatus);
+      const radarCard = document.getElementById('bot-operations-radar');
+      const cdComp = document.getElementById('bot-radar-cooldown-compartment');
+      const runnerComp = document.getElementById('bot-radar-runner-compartment');
+      const daddyItem = document.getElementById('bot-fleet-item-daddydiva');
+      const dwarfItem = document.getElementById('bot-fleet-item-dwarfdaddy');
+
+      return {
+        isOffline: health.isOffline,
+        isCooldownRest: health.isCooldownRest,
+        isServerOnline: health.isServerOnline,
+        isServerRunningNow: health.isServerRunningNow,
+        serverVal: document.getElementById('bot-radar-server-val')?.textContent?.trim(),
+        hubVal: document.getElementById('bot-radar-hub-val')?.textContent?.trim(),
+        runnerAccount: document.getElementById('bot-radar-account-val')?.textContent?.trim(),
+        runnerBadge: document.getElementById('bot-radar-runner-badge')?.textContent?.trim(),
+        runnerVisible: runnerComp && window.getComputedStyle(runnerComp).display !== 'none',
+        cdVisible: cdComp && window.getComputedStyle(cdComp).display !== 'none',
+        hasActiveBorder: radarCard?.classList?.contains('border-active'),
+        hasCooldownBorder: radarCard?.classList?.contains('border-cooldown'),
+        daddyOccupied: daddyItem?.classList?.contains('occupied'),
+        dwarfCooldown: dwarfItem?.classList?.contains('cooldown'),
+        dwarfTag: document.getElementById('bot-fleet-tag-dwarfdaddy')?.textContent?.trim()
+      };
+    });
+
+    if (activeOverHoldResult.isOffline || activeOverHoldResult.isCooldownRest || !activeOverHoldResult.isServerOnline || !activeOverHoldResult.isServerRunningNow) {
+      throw new Error(`Assertion Failed (4E): Active runner must override background hold in getBotAutomationHealth! Result: ${JSON.stringify(activeOverHoldResult)}`);
+    }
+    if (!activeOverHoldResult.serverVal?.includes('🟢 Online') || activeOverHoldResult.serverVal?.includes('Parked')) {
+      throw new Error(`Assertion Failed (4E): Bot Server must display "🟢 Online" and never "Parked", got "${activeOverHoldResult.serverVal}"`);
+    }
+    if (activeOverHoldResult.runnerAccount !== 'Daddydiva' || activeOverHoldResult.runnerBadge !== '● IN PROGRESS' || !activeOverHoldResult.runnerVisible) {
+      throw new Error(`Assertion Failed (4E): Expected Active Runner "Daddydiva" (● IN PROGRESS), got ${JSON.stringify(activeOverHoldResult)}`);
+    }
+    if (activeOverHoldResult.cdVisible || !activeOverHoldResult.hasActiveBorder || activeOverHoldResult.hasCooldownBorder) {
+      throw new Error(`Assertion Failed (4E): Global cooldown compartment/border must remain hidden while Daddydiva is active! Result: ${JSON.stringify(activeOverHoldResult)}`);
+    }
+    if (!activeOverHoldResult.daddyOccupied || !activeOverHoldResult.dwarfCooldown || !activeOverHoldResult.dwarfTag?.includes('Safe to log in')) {
+      throw new Error(`Assertion Failed (4E): Individual Fleet cards failed (Daddydiva occupied, Dwarfdaddy cooldown)! Result: ${JSON.stringify(activeOverHoldResult)}`);
+    }
+    console.log(`  ✅ 4E Verified: Active Runner "${activeOverHoldResult.runnerAccount}" (${activeOverHoldResult.runnerBadge}) + Server "${activeOverHoldResult.serverVal}" overrides Dwarfdaddy hold while Dwarfdaddy stays COOLDOWN on fleet card.`);
+
+    // Subphase 4F: True Parked Cooldown (status: COOLDOWN, serverOnline: false, gnbotsOnline: false, totalBots: 0, secondsLeft: 1800)
+    const parkedCooldownResult = await page.evaluate(async () => {
+      window.latestBotStatus = {
+        status: 'COOLDOWN',
+        account: 'All Bot Accounts',
+        activeAccount: '',
+        cooldownAccount: 'All Bot Accounts',
+        serverOnline: false,
+        gnbotsOnline: false,
+        bothubOnline: true,
+        totalBots: 0,
+        secondsLeft: 1800,
+        cooldownSecondsLeft: 1800,
+        isCooldownRunning: true,
+        isExecutingTasks: false,
+        timestamp: Date.now(),
+        receivedAt: Date.now(),
+        shortTime: '2:35 PM'
+      };
+      window.updateBotOperationsRadarDom();
+
+      const health = window.getBotAutomationHealth(window.latestBotStatus);
+      const radarCard = document.getElementById('bot-operations-radar');
+      const cdComp = document.getElementById('bot-radar-cooldown-compartment');
+      return {
+        isOffline: health.isOffline,
+        isCooldownRest: health.isCooldownRest,
+        isServerRunningNow: health.isServerRunningNow,
+        serverVal: document.getElementById('bot-radar-server-val')?.textContent?.trim(),
+        cdVisible: cdComp && window.getComputedStyle(cdComp).display !== 'none',
+        cdClock: document.getElementById('bot-radar-clock')?.textContent?.trim(),
+        hasCooldownBorder: radarCard?.classList?.contains('border-cooldown')
+      };
+    });
+
+    if (parkedCooldownResult.isOffline || !parkedCooldownResult.isCooldownRest || parkedCooldownResult.isServerRunningNow) {
+      throw new Error(`Assertion Failed (4F): True global cooldown must set isCooldownRest=true! Result: ${JSON.stringify(parkedCooldownResult)}`);
+    }
+    if (!parkedCooldownResult.serverVal?.includes('⏸️ Parked (Rest)') || !parkedCooldownResult.cdVisible || parkedCooldownResult.cdClock !== '00:30:00' || !parkedCooldownResult.hasCooldownBorder) {
+      throw new Error(`Assertion Failed (4F): True global cooldown must display Parked (Rest) and 00:30:00 countdown! Result: ${JSON.stringify(parkedCooldownResult)}`);
+    }
+    console.log(`  ✅ 4F Verified: Global Cooldown displays "${parkedCooldownResult.serverVal}" and countdown "${parkedCooldownResult.cdClock}".`);
 
     // Restore offline state prior to Phase 5 offline alert verification
     await page.evaluate(() => {

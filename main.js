@@ -8082,7 +8082,18 @@ window.getBotAutomationHealth = (data = window.latestBotStatus || {}) => {
     });
   }
   const remCdSecs = Math.max(0, cdSecs - elapsedSecs);
+  const hasActiveBotSignal = Boolean(
+    !isBlackout &&
+    status !== 'COOLDOWN' &&
+    status !== 'OFFLINE' &&
+    (
+      status === 'ACTIVE' ||
+      data.isExecutingTasks === true ||
+      (data.serverOnline === true && data.gnbotsOnline === true && Number(data.totalBots || 0) > 0)
+    )
+  );
   const inScheduledRest = Boolean(
+    !hasActiveBotSignal &&
     data.bothubOnline !== false &&
     status !== 'OFFLINE' &&
     ts > 0 &&
@@ -8094,8 +8105,9 @@ window.getBotAutomationHealth = (data = window.latestBotStatus || {}) => {
   const isHeartbeatStale = isStale;
   
   const isHubOnline = Boolean(data.bothubOnline !== false && !isStale && ts > 0);
-  const isCooldownRest = Boolean(isHubOnline && !isBlackout && (status === 'COOLDOWN' || Boolean(data.isCooldownRunning && cdSecs > 0) || remCdSecs > 0));
-  const isServerOnline = Boolean(isHubOnline && data.serverOnline === true && status !== 'OFFLINE');
+  const isServerRunningNow = Boolean(isHubOnline && hasActiveBotSignal);
+  const isCooldownRest = Boolean(isHubOnline && !isBlackout && !isServerRunningNow && (status === 'COOLDOWN' || Boolean(data.isCooldownRunning && cdSecs > 0) || remCdSecs > 0));
+  const isServerOnline = Boolean(isHubOnline && status !== 'OFFLINE' && (data.serverOnline === true || isServerRunningNow));
   // When an alliance event blackout OR managed master cooldown is active, BotHub intentionally parks bots.
   // The system is fully operational and executing scheduled rest/blackout protection.
   const isOffline = !isHubOnline || (!isServerOnline && !isBlackout && !isCooldownRest);
@@ -8106,6 +8118,7 @@ window.getBotAutomationHealth = (data = window.latestBotStatus || {}) => {
     isHeartbeatStale,
     isHubOnline,
     isServerOnline,
+    isServerRunningNow,
     isOffline,
     isBlackout,
     isCooldownRest,
@@ -8272,6 +8285,20 @@ window.getBotCooldownInfo = (data = window.latestBotStatus || {}) => {
 window.computeBotRadarCooldownState = (data = {}, health = {}, cdInfo = {}) => {
   const status = (health.status || data.status || 'OFFLINE').toUpperCase();
   const isOffline = Boolean(health.isOffline);
+  const isBlackout = Boolean(status === 'EVENT_BLACKOUT' || cdInfo.isBlackout || health.isBlackout);
+  const isServerRunningNow = Boolean(
+    health.isServerRunningNow ||
+    (!isOffline && !isBlackout && status !== 'COOLDOWN' && status !== 'OFFLINE' && (
+      status === 'ACTIVE' ||
+      data.isExecutingTasks === true ||
+      (health.isServerOnline && data.gnbotsOnline === true && Number(data.totalBots || 0) > 0)
+    ))
+  );
+
+  if (isOffline || isServerRunningNow) {
+    return { hasCooldown: false, remainingSecs: 0, timerText: '' };
+  }
+
   const fleetArr = Array.isArray(data.fleet) ? data.fleet : [];
 
   let totalSecs = (data.cooldownSecondsLeft !== undefined && data.cooldownSecondsLeft !== null)
@@ -8288,7 +8315,7 @@ window.computeBotRadarCooldownState = (data = {}, health = {}, cdInfo = {}) => {
     totalSecs = Math.max(...fleetCdBots.map(f => Number(f.cooldownSecondsLeft !== undefined && f.cooldownSecondsLeft !== null ? f.cooldownSecondsLeft : (f.secondsLeft || 0))));
   }
 
-  const hasCooldown = !isOffline && (
+  const hasCooldown = (
     totalSecs > 0 ||
     (status === 'COOLDOWN' || status === 'EVENT_BLACKOUT') ||
     Boolean(data.isCooldownRunning) ||
@@ -8941,7 +8968,7 @@ window.getBotFleetSafetyHtml = () => {
       
     const isWholeFleetParked = Boolean(!health.isServerOnline && (health.isCooldownRest || health.isBlackout)) || cooldownAccount === 'All Bot Accounts';
     const isBotCooldown = !isOffline && !isBotActive && !isWholeFleetParked && (
-      (fleetItem && fleetItem.status === 'COOLDOWN') ||
+      (fleetItem && (fleetItem.status || '').toUpperCase() === 'COOLDOWN') ||
       (status === 'COOLDOWN' && (matchesAccount(cooldownAccount, bot) || matchesAccount(data.account, bot))) || 
       (matchesAccount(cooldownAccount, bot) && secondsLeft > 0)
     );
@@ -9087,7 +9114,7 @@ window.getBotOperationsRadarHtml = () => {
   const hasActiveRunner = !isOffline && Boolean(
     candidateActive &&
     (status !== 'COOLDOWN') &&
-    (data.isExecutingTasks === true || status === 'ACTIVE') &&
+    (data.isExecutingTasks === true || status === 'ACTIVE' || health.isServerRunningNow) &&
     (!hasCooldown || (cleanCandidate !== cdAccount && candidateActive !== cdAccount))
   );
   const activeRunner = (isOffline || !hasActiveRunner) ? 'None' : cleanCandidate;
@@ -9224,7 +9251,7 @@ window.updateBotOperationsRadarDom = () => {
   const hasActiveRunner = !isOffline && Boolean(
     candidateActive &&
     (status !== 'COOLDOWN') &&
-    (data.isExecutingTasks === true || status === 'ACTIVE') &&
+    (data.isExecutingTasks === true || status === 'ACTIVE' || health.isServerRunningNow) &&
     (!hasCooldown || (cleanCandidate !== cdAccount && candidateActive !== cdAccount))
   );
   const activeRunner = (isOffline || !hasActiveRunner) ? 'None' : cleanCandidate;
@@ -55356,7 +55383,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.11";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.15";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

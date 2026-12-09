@@ -1,42 +1,47 @@
-# Implementation Plan: Global Auto-Sleep Bandwidth Shield (`v3.4.0`)
+# Implementation Plan: Bot Operations Radar & Fleet Health Priority Fix (`v3.4.15`)
 
 ## Problem Statement
-Unattended visitor browsers keep Firebase RTDB WebSockets open and run periodic background intervals (`version.json` checks, presence heartbeats, GitHub status checks, and live countdown tickers), consuming continuous database bandwidth and battery. Meanwhile, kiosk displays (`?kiosk=1`) or explicit keep-alive tabs (`?keepalive=1`) must remain permanently awake.
+Live Firebase `/bot_status.json` telemetry can simultaneously contain active farming signals (`status: "ACTIVE"`, `activeAccount: "Daddydiva"`, `totalBots: 1`, `serverOnline: true`, `gnbotsOnline: true`, `isExecutingTasks: true`) alongside background single-bot hold metadata (`isCooldownRunning: true`, `cooldownAccount: "Dwarfdaddy"`, `cooldownSecondsLeft: 1553`, `secondsLeft: 1553`, or individual `fleet[i]` items with `status: "COOLDOWN"`).
 
-## Architecture & Implementation Details
+Currently in `main.js`:
+1. `window.getBotAutomationHealth(data)` marks `inScheduledRest` and `isCooldownRest` as `true` whenever `data.isCooldownRunning` or `cdSecs > 0` is present, even when bots are actively open and farming.
+2. `window.computeBotRadarCooldownState(data, health, cdInfo)` marks global `hasCooldown = true` whenever `fleetHasCooldown`, `data.isCooldownRunning`, or `totalSecs > 0` is true, overriding clean active farming status on the server-wide Radar card.
 
-### 1. Exemption & State Management (`main.js`)
-- Define `window.__WOS_AUTO_SLEEP__ = false` at startup.
-- Implement `isExempt()` checking `window.location.search` for `kiosk=1` or `keepalive=1` (via `URLSearchParams` and regex boundary check).
-- Expose `window.__WOS_SLEEP_SHIELD__ = { enterSleep, wake, isSleeping, isExempt }`.
-- Unify with existing `window.handleFirebaseVisibilityChange`, `window.getFirebaseBandwidthGuardState`, and `window._fbVisibilityPauseDelayMs` (updated default `60000`ms = 60s grace) so existing Phase 7 tests in `tools/test_bot_radar_headless.cjs` pass seamlessly.
+## Architecture & Changes
 
-### 2. Hidden-Tab (60s Grace) & Visible-Tab Idle (15 min) Triggers (`main.js`)
-- **Hidden-Tab Auto-Sleep**: Listen to `visibilitychange` and `pagehide`. When hidden (and not exempt), start a `60,000ms` timer (`window._fbVisibilityPauseDelayMs`); if still hidden when it fires, call `enterSleep('hidden')`.
-- **Visible-Tab Idle Sleep**: Listen to `pointerdown`, `keydown`, `scroll`, `touchstart`, and `mousemove` (activity timer reset throttled `>= 2000ms`). If visible and untouched for `15 minutes` (`900,000ms`, configurable via `window._wosIdleSleepDelayMs`), call `enterSleep('idle')`.
-- **On `enterSleep(reason)`**:
-  - Refuse if `isExempt()` returns `true`.
-  - Set `sleeping = true` and `window.__WOS_AUTO_SLEEP__ = true`.
-  - Sever Firebase RTDB connection cleanly via `goOffline(db)` and sync `window._fbVisibilityState`.
-  - Short-circuit all background `setInterval` loops while `window.__WOS_AUTO_SLEEP__` is `true`:
-    - `src/firebase.js`: `_wosPresenceHeartbeatInterval` (45s heartbeat).
-    - `main.js`: `checkAppVersion` (30s `version.json` poll), `checkDeploymentStatus` (60s dev poll), `updateNewMemberBadge`, `_botRadarInterval`, `maintenanceCountdownInterval`, `_champCooldownInterval`, `_shieldTickerInterval`, `_autoJoinTickerInterval`, `_bellCountdownInterval`, `_eventReminderTickerInterval`, `_homeCountdownInterval`, `_scheduleCountdownTimer`, `updateGlobalTimers`, FC badge scanner, and `pollInterval`.
-  - Render/show `#autoSleepBanner` (sleek dark-glass bottom banner, responsive across 375px/768px/1280px):
-    `'💤 Live updates paused to save bandwidth — tap or move mouse to resume'`.
+### 1. Pre-Work Clean House & Backup
+- Verify `c:\Users\Brian\Documents\antigravity\wos-public-website_backups` and `backups/` retain strictly `<= 2` backups.
+- Create pre-v3.4.15 backup archive in `wos-public-website_backups` excluding `.git`, `node_modules`, `backups`, and `dist`.
 
-### 3. Instant Seamless Wake (`main.js`)
-- On `visibilitychange` back to `'visible'`, `pageshow` when visible, OR any user interaction (`pointerdown`, `click`, `keydown`, `scroll`, `touchstart`, `mousemove`) while `sleeping === true`:
-  - Set `sleeping = false` and `window.__WOS_AUTO_SLEEP__ = false`.
-  - Hide/remove `#autoSleepBanner`.
-  - Reconnect Firebase RTDB via `goOnline(db)` and sync `window._fbVisibilityState`.
-  - Trigger cooldown-guarded fresh sync (`>= 10s` anti-thrash cooldown) refreshing schedule/badge/id-map caches and calling `checkAppVersion()` (preserving 60s `wos_last_auto_reload_ts` anti-loop reload guard).
+### 2. `main.js` — Prioritize Active Running Bots over Single-Bot Holds
+- **`window.getBotAutomationHealth(data)`**:
+  - Compute `hasActiveBotSignal = Boolean(!isBlackout && status !== 'COOLDOWN' && status !== 'OFFLINE' && (status === 'ACTIVE' || data.isExecutingTasks === true || (data.serverOnline === true && data.gnbotsOnline === true && Number(data.totalBots || 0) > 0)))`.
+  - Compute `inScheduledRest = Boolean(!hasActiveBotSignal && data.bothubOnline !== false && status !== 'OFFLINE' && ts > 0 && (isBlackout || ((status === 'COOLDOWN' || Boolean(data.isCooldownRunning) || cdSecs > 0) && remCdSecs > 0)))`.
+  - Compute `isStale = Boolean(ts > 0 && !inScheduledRest && (now - ts > 60000))` cleanly without circular TDZ dependency or letting active server heartbeats skip staleness checks.
+  - Compute `isHubOnline = Boolean(data.bothubOnline !== false && !isStale && ts > 0)`.
+  - Compute `isServerRunningNow = Boolean(isHubOnline && hasActiveBotSignal)`.
+  - Enforce `isCooldownRest = Boolean(isHubOnline && !isBlackout && !isServerRunningNow && (status === 'COOLDOWN' || Boolean(data.isCooldownRunning && cdSecs > 0) || remCdSecs > 0))` so `isCooldownRest` is strictly `false` when bots are actively running.
+  - Compute `isServerOnline = Boolean(isHubOnline && status !== 'OFFLINE' && (data.serverOnline === true || isServerRunningNow))`.
+  - Expose `isServerRunningNow` on the returned health object.
+- **`window.computeBotRadarCooldownState(data, health, cdInfo)`**:
+  - Compute `isServerRunningNow` from `health.isServerRunningNow` or active execution signals (`!isOffline && !isBlackout && status !== 'COOLDOWN' && status !== 'OFFLINE' && (status === 'ACTIVE' || data.isExecutingTasks === true || (health.isServerOnline && data.gnbotsOnline === true && Number(data.totalBots || 0) > 0))`).
+  - Suppress global radar `hasCooldown` (`return { hasCooldown: false, remainingSecs: 0, timerText: '' }`) whenever `isServerRunningNow` is true, so individual bot holds like `Dwarfdaddy` stay visible on their individual Fleet Radar card (`COOLDOWN` / `Safe to log in`) without marking the server-wide Radar card or Bot Server badge as `Cooldown` / `Parked (Rest)`.
+- **Callers (`getBotFleetSafetyHtml`, `getBotOperationsRadarHtml`, `updateBotOperationsRadarDom`, `_botRadarInterval`)**:
+  - Ensure `getBotFleetSafetyHtml` normalizes `(fleetItem.status || '').toUpperCase() === 'COOLDOWN'` so individual held fleet cards still render `⏳ COOLDOWN` + `✅ Safe to log in` while active runners render `⛔ DO NOT LOG IN`.
+  - Ensure `hasActiveRunner` also honors `health.isServerRunningNow` alongside `data.isExecutingTasks === true || status === 'ACTIVE'`.
 
-### 4. Styling (`style.css`)
-- Add responsive dark-glass styling for `#autoSleepBanner` ensuring `max-width: calc(100vw - 24px)`, clean wrapping on 375px mobile, high contrast, and zero horizontal overflow.
+### 3. Versioning & Changelog (`v3.4.15`)
+- Bump `3.4.14` -> `3.4.15` across `package.json`, `version.json`, `public/version.json`, `public/sw.js`, `index.html`, and `main.js`.
+- Update `CHANGELOG.md` and `public/CHANGELOG.md` with App Store style bullets (`<= 10` words each).
 
-### 5. Verification, Versioning & Deployment
-- Clean house in `backups/`: remove `wos_website_backup_pre_v3.3.184.tar.gz`, create `wos_website_backup_pre_v3.4.0.tar.gz` (retaining strictly 2 backups).
-- Bump version cleanly under `.99` rollover cap to `3.4.0` in `package.json`, `version.json`, `public/version.json`, `public/sw.js`, `index.html`, `main.js`, `CHANGELOG.md`, and `public/CHANGELOG.md`.
-- Add headless Chrome test suite `tools/test_auto_sleep_shield_headless.cjs` and wire into `package.json` `build` script.
-- Run full `npm run build` (all unit + headless Chrome suites), verify 0 console/page/404/500 errors and 0 horizontal overflow across 375px, 768px, 1280px.
-- Commit and push to `origin/main` (GitHub Pages) and check Firebase Hosting configuration.
+### 4. Automated Headless Chrome Verification
+- Update `tools/test_bot_radar_headless.cjs` to assert:
+  - Active runner (`Daddydiva`, `totalBots: 1`, `serverOnline: true`, `gnbotsOnline: true`, `isExecutingTasks: true`) with background hold (`isCooldownRunning: true`, `cooldownAccount: "Dwarfdaddy"`, `cooldownSecondsLeft: 1553`) displays `🟢 Online` on Bot Server, `Daddydiva` (`● IN PROGRESS`), `.border-active`, hidden global cooldown compartment, and individual `Dwarfdaddy` fleet card in `COOLDOWN`.
+  - Global cooldown (`status: "COOLDOWN"`, `serverOnline: false`, `gnbotsOnline: false`, `totalBots: 0`, `secondsLeft: 1800`) displays `⏸️ Parked (Rest)` and `00:30:00` countdown.
+  - Zero console/page/HTTP errors and zero horizontal overflow across `375px`, `768px`, and `1280px`.
+- Run `npm run build` (includes full static + headless Chrome suites + `vite build`).
+
+### 5. Dual Deploy & Verify
+- Check `git remote -v`, `firebase.json`, `.firebaserc`.
+- Commit with `v3.4.15 : Prioritize active running bots over single-bot cooldown holds` and `Mini Summary:`.
+- Push `git push origin main` and check Firebase Hosting configuration (`firebase.json` only configures RTDB rules; verify live GitHub Pages HTTP 200 & `v3.4.15`).

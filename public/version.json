@@ -1,14 +1,15 @@
 {
-  "version": "3.4.14",
-  "releaseDate": "2026-12-08",
+  "version": "3.4.15",
+  "releaseDate": "2026-12-09",
   "forceReload": true,
-  "title": "What's New in v3.4.14",
+  "title": "What's New in v3.4.15",
   "notes": [
-    "Fixed duplicate alt ownership cleanup, Assign Alt dedupe, and 1-click alt unlink."
+    "Prioritized active running bots over background single-bot cooldown holds on Bot Radar."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.14",
+    "version": "3.4.15",
     "latestChanges": [
+      "v3.4.15: Prioritized active running bots over background single-bot cooldown holds",
       "v3.4.14: Fixed duplicate alt ownership detection, Assign Alt dedupe, and 1-click alt unlink",
       "v3.4.13: Unified Admin Users directory with slide-over player editor and floating bulk bar",
       "v3.4.12: Removed alt-account and owner attribution labels from Alliance Showdown",
