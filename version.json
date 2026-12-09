@@ -1,14 +1,15 @@
 {
-  "version": "3.4.12",
+  "version": "3.4.13",
   "releaseDate": "2026-12-08",
   "forceReload": true,
-  "title": "What's New in v3.4.12",
+  "title": "What's New in v3.4.13",
   "notes": [
-    "Removed alt-account and owner attribution labels from Alliance Showdown."
+    "Unified Admin Users directory with slide-over player editor and bulk bar."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.12",
+    "version": "3.4.13",
     "latestChanges": [
+      "v3.4.13: Unified Admin Users directory with slide-over player editor and floating bulk bar",
       "v3.4.12: Removed alt-account and owner attribution labels from Alliance Showdown",
       "v3.4.11: Fixed Mercenary Prestige Reset button click inside Tools dropdown",
       "v3.4.10: Increased staggered multi-post GateKeeper chat delay to 10 seconds",

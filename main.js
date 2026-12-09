@@ -1424,7 +1424,8 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
         bio,
         isAlt: explicitIsAlt,
         ownerUid: explicitOwnerUid,
-        actionLog
+        actionLog,
+        skipRefresh = false
     } = options;
 
     const rawGid = gameId ? String(gameId).trim() : '';
@@ -1701,8 +1702,8 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
     // Wait for all writes
     await Promise.all(promises);
 
-    // 9. Invalidate caches and refresh active view
-    window.invalidateMemberCaches({ refreshView: true });
+    // 9. Invalidate caches and optionally refresh active view
+    window.invalidateMemberCaches({ refreshView: !skipRefresh });
 
     return true;
 };
@@ -1711,7 +1712,8 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
 // 🛡️ UNIFIED MEMBERSHIP STATUS CONTROLLER
 // =========================================================================
 window.updateMemberStatus = async (name, gid, uid, newStatus, reason = '', isAlt = false) => {
-    const isManager = Boolean(currentUser && (window.isAdminUser(currentUser) || window.getAdminLevel(currentUser) === 'R5' || window.getAdminLevel(currentUser) === 'R4'));
+    const activeActor = currentUser || window.currentUser;
+    const isManager = Boolean(activeActor && (window.isAdminUser(activeActor) || window.getAdminLevel(activeActor) === 'R5' || window.getAdminLevel(activeActor) === 'R4'));
     if (!isManager) {
         if (window.showToast) window.showToast("Only R4/R5 managers can change membership status", "error");
         return false;
@@ -1943,7 +1945,11 @@ window.clearAdminUserSelection = () => {
     window._selectedAdminMembers.clear();
     window._selectedAdminMembersMap.clear();
     const checkboxes = document.querySelectorAll('.admin-user-select-checkbox');
-    checkboxes.forEach(cb => { cb.checked = false; });
+    checkboxes.forEach(cb => {
+        cb.checked = false;
+        const row = cb.closest('tr');
+        if (row) row.classList.remove('udb-row-selected');
+    });
     const selectAllCb = document.getElementById('adminUserSelectAllCheckbox');
     if (selectAllCb) selectAllCb.checked = false;
     window.updateAdminBulkActionToolbar();
@@ -1963,23 +1969,26 @@ window.togglePlayerAltsCollapse = (ownerUid, event) => {
 
     const isCollapsed = window._collapsedAltOwnerUids.has(ownerUid);
     const arrow = document.getElementById(`alt-arrow-${ownerUid}`);
+    const toggleBtn = document.getElementById(`alt-toggle-btn-${ownerUid}`);
     const altRows = document.querySelectorAll(`.alt-of-${ownerUid}`);
 
     if (isCollapsed) {
         window._collapsedAltOwnerUids.delete(ownerUid);
         if (arrow) {
-            arrow.textContent = '▼';
+            arrow.textContent = '▾';
             arrow.style.transform = 'rotate(0deg)';
         }
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
         altRows.forEach(r => {
             r.setAttribute('data-alt-collapsed', 'false');
         });
     } else {
         window._collapsedAltOwnerUids.add(ownerUid);
         if (arrow) {
-            arrow.textContent = '▶';
+            arrow.textContent = '▸';
             arrow.style.transform = 'rotate(0deg)';
         }
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
         altRows.forEach(r => {
             r.setAttribute('data-alt-collapsed', 'true');
         });
@@ -2008,27 +2017,30 @@ window.toggleAllAltsCollapse = () => {
 
     allOwnerUids.forEach(uid => {
         const arrow = document.getElementById(`alt-arrow-${uid}`);
+        const toggleBtn = document.getElementById(`alt-toggle-btn-${uid}`);
         const altRows = document.querySelectorAll(`.alt-of-${uid}`);
         if (shouldCollapse) {
             window._collapsedAltOwnerUids.add(uid);
             if (arrow) {
-                arrow.textContent = '▶';
+                arrow.textContent = '▸';
                 arrow.style.transform = 'rotate(0deg)';
             }
+            if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
             altRows.forEach(r => r.setAttribute('data-alt-collapsed', 'true'));
         } else {
             window._collapsedAltOwnerUids.delete(uid);
             if (arrow) {
-                arrow.textContent = '▼';
+                arrow.textContent = '▾';
                 arrow.style.transform = 'rotate(0deg)';
             }
+            if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
             altRows.forEach(r => r.setAttribute('data-alt-collapsed', 'false'));
         }
     });
 
     const toggleBtnText = document.getElementById('toggleAllAltsText');
     if (toggleBtnText) {
-        toggleBtnText.textContent = shouldCollapse ? 'Expand Alts' : 'Collapse Alts';
+        toggleBtnText.textContent = shouldCollapse ? 'Expand All Alts' : 'Collapse All Alts';
     }
 
     if (typeof window.filterAdminUsersList === 'function') {
@@ -2046,13 +2058,16 @@ window.toggleSelectAdminUser = (checkbox) => {
     const uid = (checkbox.getAttribute('data-uid') || '').trim();
     const isAlt = checkbox.getAttribute('data-is-alt') === 'true';
     const key = gid || (name ? name.toLowerCase() : uid);
+    const row = checkbox.closest('tr');
 
     if (checkbox.checked) {
         window._selectedAdminMembers.add(key);
         window._selectedAdminMembersMap.set(key, { name, gameId: gid, uid, isAlt });
+        if (row) row.classList.add('udb-row-selected');
     } else {
         window._selectedAdminMembers.delete(key);
         window._selectedAdminMembersMap.delete(key);
+        if (row) row.classList.remove('udb-row-selected');
     }
     window.updateAdminBulkActionToolbar();
 };
@@ -2072,16 +2087,18 @@ window.toggleSelectAllAdminUsers = (checked) => {
         if (checked) {
             window._selectedAdminMembers.add(key);
             window._selectedAdminMembersMap.set(key, { name, gameId: gid, uid, isAlt });
+            if (row) row.classList.add('udb-row-selected');
         } else {
             window._selectedAdminMembers.delete(key);
             window._selectedAdminMembersMap.delete(key);
+            if (row) row.classList.remove('udb-row-selected');
         }
     });
     window.updateAdminBulkActionToolbar();
 };
 
 window.updateAdminBulkActionToolbar = () => {
-    let toolbar = document.getElementById('adminBulkFloatingToolbar');
+    const toolbar = document.getElementById('adminBulkFloatingToolbar');
     const selectedCount = window._selectedAdminMembers.size;
 
     const selectAllCb = document.getElementById('adminUserSelectAllCheckbox');
@@ -2096,10 +2113,154 @@ window.updateAdminBulkActionToolbar = () => {
 
     if (selectedCount > 0) {
         toolbar.style.display = 'flex';
+        toolbar.classList.add('is-visible');
         const countEl = document.getElementById('adminBulkSelectedCount');
-        if (countEl) countEl.textContent = `${selectedCount} Member${selectedCount === 1 ? '' : 's'} Selected`;
+        if (countEl) countEl.textContent = `${selectedCount} selected`;
     } else {
+        toolbar.classList.remove('is-visible');
         toolbar.style.display = 'none';
+    }
+};
+
+window.executeTableBulkAssignAlt = async () => {
+    const membersList = Array.from(window._selectedAdminMembersMap.values());
+    if (membersList.length === 0) {
+        if (window.showToast) window.showToast("Select a player first to assign an alt.", "warning");
+        return;
+    }
+    const primaryTarget = membersList.find(m => !m.isAlt) || membersList[0];
+    if (typeof window.openAdminAssignAltModal === 'function') {
+        await window.openAdminAssignAltModal(primaryTarget.gameId || primaryTarget.name, null);
+    }
+};
+
+window.executeTableBulkCopySyncReminder = async () => {
+    const membersList = Array.from(window._selectedAdminMembersMap.values());
+    if (membersList.length === 0) {
+        if (window.showToast) window.showToast("No members selected", "warning");
+        return;
+    }
+    const siteUrl = (typeof window !== 'undefined' && window.location && window.location.origin && !window.location.origin.startsWith('file'))
+        ? window.location.origin
+        : 'https://wosbdc.github.io';
+    const namesList = membersList.map(m => `• ${m.name || 'Chief'}${m.gameId ? ` (ID: ${m.gameId})` : ''}`).join('\n');
+    const msg = `🔔 30-Day In-Game Sync Reminder (${membersList.length} Chief${membersList.length === 1 ? '' : 's'}):\n${namesList}\n\nPlease visit ${siteUrl}/ -> Account Hub -> In-Game Sync and enter your mailbox verification code so stats and furnace levels keep auto-syncing!`;
+    try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(msg);
+        }
+        window._lastCopiedBulkReminder = msg;
+        if (window.showToast) window.showToast(`📋 Copied sync reminder for ${membersList.length} member(s)!`, "success");
+    } catch (e) {
+        window._lastCopiedBulkReminder = msg;
+        if (window.showToast) window.showToast(`📋 Prepared sync reminder for ${membersList.length} member(s)!`, "success");
+    }
+};
+
+window.executeTableBulkDelete = async () => {
+    const membersList = Array.from(window._selectedAdminMembersMap.values());
+    if (membersList.length === 0) {
+        if (window.showToast) window.showToast("No members selected", "warning");
+        return;
+    }
+    const activeActor = currentUser || window.currentUser;
+    const isManager = Boolean(activeActor && (window.isAdminUser(activeActor) || window.getAdminLevel(activeActor) === 'R5' || window.getAdminLevel(activeActor) === 'R4'));
+    if (!isManager) {
+        if (window.showToast) window.showToast("Only R4/R5 managers can delete players", "error");
+        return;
+    }
+    const hasProtectedRoot = membersList.some(m => String(m.gameId || '').trim() === '318843189');
+    if (hasProtectedRoot) {
+        if (window.showToast) window.showToast("Root Admin (318843189) cannot be deleted.", "error");
+        return;
+    }
+    const ok = await window.customConfirm(`⚠️ BULK DELETE PLAYERS\n\nPermanently delete ${membersList.length} selected member${membersList.length === 1 ? '' : 's'} from roster & database?\n\nThis action cannot be undone.`);
+    if (!ok) return;
+
+    if (window.showToast) window.showToast(`Deleting ${membersList.length} selected member(s)...`, "info", false);
+    try {
+        if (typeof window.executeBatchMemberDelete === 'function') {
+            await window.executeBatchMemberDelete(membersList);
+        } else {
+            const usersSnap = await get(ref(db, 'users')).catch(() => null);
+            const usersObj = (usersSnap && usersSnap.exists()) ? (usersSnap.val() || {}) : {};
+            const removals = [];
+            for (const item of membersList) {
+                const name = String(item.name || '').trim();
+                const gid = String(item.gameId || '').trim();
+                const uid = String(item.uid || '').trim();
+                const normName = name.toLowerCase();
+                const donKey = normName.replace(/[^a-z0-9]/g, '_');
+
+                if (name) {
+                    removals.push(remove(ref(db, `roster_live/${name}`)).catch(() => null));
+                    removals.push(remove(ref(db, `roster_live/${encodeURIComponent(name)}`)).catch(() => null));
+                    removals.push(remove(ref(db, `showdown_live/${name}`)).catch(() => null));
+                    removals.push(remove(ref(db, `championship/${name}`)).catch(() => null));
+                    removals.push(remove(ref(db, `mercenary/${name}`)).catch(() => null));
+                    removals.push(remove(ref(db, `beartrap_wins/${name}`)).catch(() => null));
+                }
+                if (donKey) {
+                    removals.push(remove(ref(db, `beartrap_donations/${donKey}`)).catch(() => null));
+                    removals.push(remove(ref(db, `beartrap_wins/${donKey}`)).catch(() => null));
+                    removals.push(remove(ref(db, `championship/${donKey}`)).catch(() => null));
+                    removals.push(remove(ref(db, `mercenary/${donKey}`)).catch(() => null));
+                }
+                if (gid) {
+                    removals.push(remove(ref(db, `roster_live/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `users_alts/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `giftcode_bot/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `activity_live/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `showdown_live/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `championship/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `mercenary/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `beartrap/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `beartrap_donations/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `avatars/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `staffProfiles/${gid}`)).catch(() => null));
+                    if (window.idToNameMap) delete window.idToNameMap[gid];
+                }
+                if (name && window.nameToIdMap) delete window.nameToIdMap[name];
+                if (normName && window.nameToIdMap) delete window.nameToIdMap[normName];
+
+                if (uid && !item.isAlt) {
+                    removals.push(remove(ref(db, `users/${uid}`)).catch(() => null));
+                } else if (uid && item.isAlt && gid) {
+                    removals.push(remove(ref(db, `users/${uid}/altTokens/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `users/${uid}/linkedAltsData/${gid}`)).catch(() => null));
+                    removals.push(remove(ref(db, `users/${uid}/departedAlts/${gid}`)).catch(() => null));
+                    const ownerRec = usersObj[uid];
+                    if (ownerRec && Array.isArray(ownerRec.linkedGameIds)) {
+                        const filtered = ownerRec.linkedGameIds.filter(id => String(id).trim() !== gid);
+                        ownerRec.linkedGameIds = filtered;
+                        removals.push(set(ref(db, `users/${uid}/linkedGameIds`), filtered).catch(() => null));
+                    }
+                } else if (gid) {
+                    for (const [uKey, uVal] of Object.entries(usersObj)) {
+                        if (uVal && String(uVal.gameId || '').trim() === gid) {
+                            removals.push(remove(ref(db, `users/${uKey}`)).catch(() => null));
+                        }
+                    }
+                }
+            }
+            await Promise.all(removals);
+        }
+
+        window.rosterCache = null;
+        if (typeof window.invalidateMemberCaches === 'function') {
+            window.invalidateMemberCaches({ refreshView: false });
+        }
+        if (window.logAdminAction) {
+            window.logAdminAction("Bulk Delete Players", `Deleted ${membersList.length} player(s): ${membersList.map(m => m.name || m.gameId).join(', ')}`);
+        }
+        window.clearAdminUserSelection();
+        if (window.showToast) window.showToast(`🗑️ Deleted ${membersList.length} member(s) cleanly!`, "success");
+        if (typeof views !== 'undefined' && views && views.admin) {
+            await views.admin('tab-users');
+        }
+    } catch (err) {
+        console.error("executeTableBulkDelete error:", err);
+        if (window.showToast) window.showToast("Bulk delete error: " + err.message, "error");
     }
 };
 
@@ -2227,7 +2388,8 @@ window.submitBulkStatusWithReason = async () => {
 };
 
 window.bulkUpdateMemberStatus = async (membersList, newStatus, reason = '', showProgress = true) => {
-    const isManager = Boolean(currentUser && (window.isAdminUser(currentUser) || window.getAdminLevel(currentUser) === 'R5' || window.getAdminLevel(currentUser) === 'R4'));
+    const activeActor = currentUser || window.currentUser;
+    const isManager = Boolean(activeActor && (window.isAdminUser(activeActor) || window.getAdminLevel(activeActor) === 'R5' || window.getAdminLevel(activeActor) === 'R4'));
     if (!isManager) {
         if (window.showToast) window.showToast("Only R4/R5 managers can perform bulk status updates", "error");
         return false;
@@ -2240,7 +2402,7 @@ window.bulkUpdateMemberStatus = async (membersList, newStatus, reason = '', show
 
     const normStatus = window.normalizeMembershipStatus(newStatus);
     const timestamp = Date.now();
-    const adminName = (currentUser && (currentUser.displayName || currentUser.name)) || 'Admin';
+    const adminName = (activeActor && (activeActor.displayName || activeActor.name)) || 'Admin';
 
     if (showProgress && window.showToast) {
         window.showToast(`Updating ${membersList.length} members to ${normStatus.toUpperCase()}...`, "info");
@@ -2248,8 +2410,13 @@ window.bulkUpdateMemberStatus = async (membersList, newStatus, reason = '', show
 
     try {
         // Pre-fetch users for fast resolution of uids / alt tokens
-        const usersSnap = await get(ref(db, 'users')).catch(() => null);
-        const uData = (usersSnap && usersSnap.exists()) ? (usersSnap.val() || {}) : {};
+        let uData = {};
+        if (typeof window.fetchAdminUsersMapOnly === 'function') {
+            uData = (await window.fetchAdminUsersMapOnly()) || {};
+        } else {
+            const usersSnap = await get(ref(db, 'users')).catch(() => null);
+            uData = (usersSnap && usersSnap.exists()) ? (usersSnap.val() || {}) : {};
+        }
 
         const userByGidMap = {};
         const altTokensByGidMap = {};
@@ -2287,7 +2454,8 @@ window.bulkUpdateMemberStatus = async (membersList, newStatus, reason = '', show
                 membershipStatus: normStatus,
                 statusReason: reason,
                 isAlt,
-                ownerUid: uid
+                ownerUid: uid,
+                skipRefresh: true
             }).catch(e => console.warn("Bulk update item error:", e)));
         }
 
@@ -2302,7 +2470,7 @@ window.bulkUpdateMemberStatus = async (membersList, newStatus, reason = '', show
             window.logAdminAction("Bulk Membership Status Updated", `Updated ${membersList.length} members to ${normStatus.toUpperCase()}${reason ? ` (${reason})` : ''}`);
         }
 
-        const label = normStatus === 'active' ? '🟢 Active' : (normStatus === 'left' ? '🚪 Left Alliance' : '🚫 Banned');
+        const label = normStatus === 'active' ? '🟢 Active' : (normStatus === 'sleeping' ? '😴 Sleeping' : (normStatus === 'left' ? '🚪 Left Alliance' : '🚫 Banned'));
         if (window.showToast) {
             window.showToast(`Successfully updated ${membersList.length} members to ${label}! 🎉`, "success");
         }
@@ -12230,6 +12398,58 @@ window.renderStaffRoles = () => {
     container.innerHTML = html;
 };
 
+window.setAdminStaffRole = async (gameId, uid, newRole = 'Member') => {
+  const cleanGid = String(gameId || '').trim();
+  const normalizedRole = (newRole === 'R5' || newRole === 'R4') ? newRole : 'Member';
+  const activeActor = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+  if (window.getAdminLevel(activeActor) !== 'R5') {
+    if (window.showToast) window.showToast("Only an R5 Leader can change staff roles.", "error");
+    return false;
+  }
+  if (!cleanGid) {
+    if (window.showToast) window.showToast("A valid Game ID is required to update staff role.", "error");
+    return false;
+  }
+  if (cleanGid === '318843189' && normalizedRole !== 'R5') {
+    if (window.showToast) window.showToast("Cannot demote or revoke Root Admin (318843189).", "error");
+    return false;
+  }
+
+  try {
+    if (typeof window.saveAdminStaffRoleToDb === 'function') {
+      await window.saveAdminStaffRoleToDb({ gameId: cleanGid, uid, newRole: normalizedRole });
+      if (normalizedRole === 'Member') {
+        if (window.systemAdmins) delete window.systemAdmins[cleanGid];
+      } else {
+        window.systemAdmins = window.systemAdmins || {};
+        window.systemAdmins[cleanGid] = normalizedRole;
+      }
+    } else if (normalizedRole === 'Member') {
+      await set(ref(db, `config/admins/${cleanGid}`), null);
+      if (window.systemAdmins) delete window.systemAdmins[cleanGid];
+      if (uid) {
+        await update(ref(db, `users/${uid}`), { role: 'user', updatedAt: new Date().toISOString() }).catch(() => null);
+      }
+    } else {
+      await set(ref(db, `config/admins/${cleanGid}`), normalizedRole);
+      window.systemAdmins = window.systemAdmins || {};
+      window.systemAdmins[cleanGid] = normalizedRole;
+      if (uid) {
+        await update(ref(db, `users/${uid}`), { role: normalizedRole, updatedAt: new Date().toISOString() }).catch(() => null);
+      }
+    }
+    if (window.logAdminAction) {
+      const cName = (window.idToNameMap && window.idToNameMap[cleanGid]) || `Chief ${cleanGid}`;
+      window.logAdminAction("Staff Role Updated", `Set ${cName} (ID: ${cleanGid}) staff role to ${normalizedRole}`, cName);
+    }
+    if (typeof window.renderStaffRoles === 'function') window.renderStaffRoles();
+    return true;
+  } catch (e) {
+    if (window.showToast) window.showToast(e.message, "error");
+    return false;
+  }
+};
+
 window.grantAdmin = async (gameId, level = 'R5') => {
   if (window.getAdminLevel(currentUser) !== 'R5') return;
   
@@ -12272,13 +12492,24 @@ const signOutSidebarBtn = document.getElementById('signOutSidebarBtn');
 
 // --- Maintenance Mode State ---
 let globalRosterRegisteredOnly = false;
-onValue(ref(db, 'config/rosterRegisteredOnly'), (snapshot) => {
-  globalRosterRegisteredOnly = snapshot.val() || false;
-  // Auto-refresh roster if currently open
-  const profContainer = document.getElementById('playerProfileContainer');
-  if (profContainer && views && typeof views.roster === 'function') {
-      // It's the roster view, might want to re-render but not strictly necessary for real-time
+window.syncPublicFilterUiState = (val) => {
+  globalRosterRegisteredOnly = Boolean(val);
+  window._globalRosterRegisteredOnly = globalRosterRegisteredOnly;
+  const pill = document.getElementById('adminPublicFilterStatusBadge');
+  if (pill) {
+    pill.textContent = `Public Filter: ${globalRosterRegisteredOnly ? 'ON' : 'OFF'}`;
+    pill.classList.toggle('is-on', globalRosterRegisteredOnly);
   }
+  const cb = document.getElementById('adminPublicFilterToggle');
+  if (cb) cb.checked = globalRosterRegisteredOnly;
+  const statusChip = document.getElementById('adminSettingsFilterStatusChip');
+  if (statusChip) {
+    statusChip.textContent = globalRosterRegisteredOnly ? 'ON' : 'OFF';
+    statusChip.classList.toggle('is-on', globalRosterRegisteredOnly);
+  }
+};
+onValue(ref(db, 'config/rosterRegisteredOnly'), (snapshot) => {
+  window.syncPublicFilterUiState(snapshot.val() || false);
 });
 let maintenanceMode = false;
 let maintenanceEndTime = null;
@@ -13098,13 +13329,28 @@ window.promptLogBearTrapWinner = async (name) => {
     }
 };
 
-window.toggleRosterFilter = async () => {
+window.toggleRosterFilter = async (explicitNextVal = null) => {
+    const activeActor = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+    const isR5Actor = window.getAdminLevel(activeActor) === 'R5';
+    const nextVal = (typeof explicitNextVal === 'boolean') ? explicitNextVal : !globalRosterRegisteredOnly;
+    if (!isR5Actor) {
+        window.syncPublicFilterUiState(globalRosterRegisteredOnly);
+        if (window.showToast) window.showToast("Only an R5 Leader can change Global Chief List Filter.", "error");
+        return false;
+    }
     try {
-        await set(ref(db, 'config/rosterRegisteredOnly'), !globalRosterRegisteredOnly);
-        window.showToast('Global Roster Filter toggled!', 'success');
-        if (document.querySelector('.admin-tab-content')) views.admin();
+        if (typeof window.saveRosterRegisteredOnlySetting === 'function') {
+            await window.saveRosterRegisteredOnlySetting(nextVal);
+        } else {
+            await set(ref(db, 'config/rosterRegisteredOnly'), nextVal);
+        }
+        window.syncPublicFilterUiState(nextVal);
+        if (window.showToast) window.showToast(`Public Chief Filter ${nextVal ? 'enabled' : 'disabled'}`, 'success');
+        return true;
     } catch(e) {
-        window.showToast(e.message, "error");
+        window.syncPublicFilterUiState(globalRosterRegisteredOnly);
+        if (window.showToast) window.showToast(e.message, "error");
+        return false;
     }
 };
 
@@ -34256,6 +34502,32 @@ const views = {
     sessionStorage.setItem('activeAdminTab', targetTab);
     window.activeViewFunc = () => views.admin(window._lastAdminTab || 'tab-tools');
 
+    const copyTextSafe = async (text, successMsg, failMsg) => {
+        try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(text);
+                if (window.showToast) window.showToast(successMsg, "success");
+                return true;
+            }
+        } catch (_) {}
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed; left:-9999px; top:-9999px; opacity:0;';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand && document.execCommand('copy');
+            ta.remove();
+            if (ok) {
+                if (window.showToast) window.showToast(successMsg, "success");
+                return true;
+            }
+        } catch (_) {}
+        if (window.showToast) window.showToast(failMsg, "danger");
+        return false;
+    };
+
     window.copyUnclaimedRosterList = () => {
         const unclaimedRows = document.querySelectorAll('.admin-user-row[data-is-claimed="false"]');
         if (!unclaimedRows || unclaimedRows.length === 0) {
@@ -34271,35 +34543,19 @@ const views = {
         });
         const siteUrl = window.location.origin || 'https://wosbdc.github.io';
         listText += `\nPlease register on our website to claim your profile: ${siteUrl}/`;
-        
-        navigator.clipboard.writeText(listText).then(() => {
-            if (window.showToast) window.showToast(`📋 Copied ${unclaimedRows.length} unclaimed roster members to clipboard!`, "success");
-        }).catch(err => {
-            console.error("Copy failed:", err);
-            if (window.showToast) window.showToast("Failed to copy unclaimed list.", "danger");
-        });
+        copyTextSafe(listText, `📋 Copied ${unclaimedRows.length} unclaimed roster members to clipboard!`, "Failed to copy unclaimed list.");
     };
 
     window.copyPlayerClaimLink = (gameId, chiefName) => {
         const siteUrl = window.location.origin || 'https://wosbdc.github.io';
         const claimMsg = `Hi ${chiefName}! Claim your Whiteout Survival profile on our website here: ${siteUrl}/`;
-        navigator.clipboard.writeText(claimMsg).then(() => {
-            if (window.showToast) window.showToast(`📋 Copied claim link message for ${chiefName}!`, "success");
-        }).catch(err => {
-            console.error("Copy claim link failed:", err);
-            if (window.showToast) window.showToast("Failed to copy claim link.", "danger");
-        });
+        copyTextSafe(claimMsg, `📋 Copied claim link message for ${chiefName}!`, "Failed to copy claim link.");
     };
 
     window.copyTokenReminderMessage = (chiefName, gameId) => {
         const siteUrl = window.location.origin || 'https://wosbdc.github.io';
         const msg = `Hi ${chiefName || 'Chief'}! Your Whiteout Survival in-game sync token needs to be verified/renewed on our alliance website. Please visit ${siteUrl}/ -> Account Hub -> In-Game Sync and enter your mailbox verification code so your stats and furnace levels continue auto-syncing!`;
-        navigator.clipboard.writeText(msg).then(() => {
-            if (window.showToast) window.showToast(`📋 Copied sync token reminder for ${chiefName}!`, "success");
-        }).catch(err => {
-            console.error("Copy reminder failed:", err);
-            if (window.showToast) window.showToast("Failed to copy reminder message.", "danger");
-        });
+        copyTextSafe(msg, `📋 Copied sync token reminder for ${chiefName}!`, "Failed to copy reminder message.");
     };
 
     window.copyUnsyncedTokensList = () => {
@@ -34416,6 +34672,862 @@ const views = {
         }
     };
 
+    window.fetchAdminUsersDirectoryData = window.fetchAdminUsersDirectoryData || (async () => {
+        const [usersSnap, rosterRawData, fcmSnap] = await Promise.all([
+            get(ref(db, 'users')).catch(() => ({ val: () => ({}), exists: () => false })),
+            window.fetchRoster(),
+            get(ref(db, 'fcmTokens')).catch(() => ({ val: () => ({}), exists: () => false }))
+        ]);
+        const users = (usersSnap && typeof usersSnap.val === 'function') ? (usersSnap.val() || {}) : {};
+        const fcmData = (fcmSnap && typeof fcmSnap.exists === 'function' && fcmSnap.exists()) ? (fcmSnap.val() || {}) : {};
+        return { users, rosterRawData, fcmData };
+    });
+
+    window.adminDeleteCustomAvatar = async (gid) => {
+        const cleanGid = String(gid || '').trim();
+        if (!cleanGid) return;
+        const confirmed = await window.customConfirm("Are you sure you want to delete this custom avatar?");
+        if (!confirmed) return;
+        try {
+            await deleteAvatar(cleanGid);
+            if (window.showToast) window.showToast("Custom avatar deleted!", "success");
+            if (typeof views !== 'undefined' && views && views.admin) await views.admin('tab-users');
+        } catch (err) {
+            if (window.showToast) window.showToast(err.message, "error");
+        }
+    };
+
+    window.closeAdminUsersPopovers = () => {
+        ['adminUsersToolsPopover', 'adminUsersSettingsPopover', 'adminRowMorePopover'].forEach((pid) => {
+            const popEl = document.getElementById(pid);
+            if (!popEl) return;
+            try {
+                if (typeof popEl.hidePopover === 'function' && popEl.matches(':popover-open')) {
+                    popEl.hidePopover();
+                }
+            } catch (_) {}
+            popEl.classList.remove(':popover-open');
+        });
+    };
+
+    window.positionAdminPopoverFallback = (triggerEl, popEl) => {
+        if (!triggerEl || !popEl) return;
+        const supportsAnchor = (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('position-area: block-end'));
+        if (supportsAnchor) return;
+        const r = triggerEl.getBoundingClientRect();
+        const popW = Math.min(270, window.innerWidth - 24);
+        const left = Math.max(12, Math.min(r.right - popW, window.innerWidth - popW - 12));
+        const top = Math.min(r.bottom + 6, window.innerHeight - 240);
+        popEl.style.position = 'fixed';
+        popEl.style.left = `${left}px`;
+        popEl.style.top = `${Math.max(12, top)}px`;
+        popEl.style.margin = '0';
+    };
+
+    if (!window._udbPopoverToggleWired && typeof document !== 'undefined') {
+        document.addEventListener('toggle', (ev) => {
+            const popEl = ev.target;
+            if (!popEl || !popEl.classList || !popEl.classList.contains('udb-popover')) return;
+            if (ev.newState === 'open') {
+                const triggerBtn = popEl.id ? document.querySelector(`[popovertarget="${popEl.id}"]`) : null;
+                if (triggerBtn) window.positionAdminPopoverFallback(triggerBtn, popEl);
+            }
+        }, true);
+        window._udbPopoverToggleWired = true;
+    }
+
+    window.openAdminRowMoreMenu = (rowKey, triggerBtn, ev) => {
+        if (ev) {
+            ev.stopPropagation();
+            if (ev.preventDefault) ev.preventDefault();
+        }
+        const rec = window._adminUsersDirectoryIndex ? window._adminUsersDirectoryIndex.get(rowKey) : null;
+        const pop = document.getElementById('adminRowMorePopover');
+        if (!rec || !pop) return;
+
+        const safeName = escapeHTML(rec.name || 'Player');
+        const safeGid = escapeHTML(rec.gameId || '');
+        const safeUid = escapeHTML(rec.uid || '');
+        const safeOwnerUid = escapeHTML(rec.ownerUid || rec.uid || '');
+
+        let itemsHtml = `
+          <button type="button" class="udb-popover-item" id="udbMoreViewProfileBtn">
+            <span>👁️</span> <span>View Profile</span>
+          </button>
+        `;
+
+        if (rec.isClaimed) {
+            itemsHtml += `
+              <button type="button" class="udb-popover-item" id="udbMoreCopySyncBtn">
+                <span>📋</span> <span>Copy Sync Reminder</span>
+              </button>
+            `;
+        } else {
+            itemsHtml += `
+              <button type="button" class="udb-popover-item" id="udbMoreCopyClaimBtn">
+                <span>📋</span> <span>Copy Claim Link</span>
+              </button>
+            `;
+        }
+
+        if (rec.isAlt && rec.ownerUid && rec.gameId) {
+            itemsHtml += `
+              <button type="button" class="udb-popover-item" id="udbMoreToggleAltEventsBtn">
+                <span>${rec.showInEvents ? '🚫' : '📅'}</span> <span>${rec.showInEvents ? 'Hide Alt from Events' : 'Include Alt in Events'}</span>
+              </button>
+            `;
+        } else if (!rec.isAlt && rec.uid) {
+            itemsHtml += `
+              <button type="button" class="udb-popover-item" id="udbMoreRepairIdBtn">
+                <span>🛠️</span> <span>ID &amp; Swap Wizard</span>
+              </button>
+            `;
+        }
+
+        if (rec.hasAvatar && rec.gameId) {
+            itemsHtml += `
+              <button type="button" class="udb-popover-item is-danger" id="udbMoreDeleteAvatarBtn">
+                <span>🖼️</span> <span>Delete Custom Avatar</span>
+              </button>
+            `;
+        }
+
+        itemsHtml += `<div class="udb-popover-divider"></div>`;
+        if (String(rec.gameId || '') !== '318843189') {
+            itemsHtml += `
+              <button type="button" class="udb-popover-item is-danger" id="udbMoreDeletePlayerBtn">
+                <span>🗑️</span> <span>Delete Player</span>
+              </button>
+            `;
+        } else {
+            itemsHtml += `
+              <div style="padding:6px 10px; font-size:11px; color:var(--text-muted);">🛡️ Root Leader Protected</div>
+            `;
+        }
+
+        pop.innerHTML = itemsHtml;
+
+        const wire = (id, fn) => {
+            const b = document.getElementById(id);
+            if (b) {
+                b.onclick = () => {
+                    window.closeAdminUsersPopovers();
+                    fn();
+                };
+            }
+        };
+
+        wire('udbMoreViewProfileBtn', () => {
+            views.roster();
+            setTimeout(() => {
+                const inp = document.getElementById('playerLookupSelect');
+                if (inp) {
+                    inp.value = rec.name;
+                    inp.dispatchEvent(new Event('input'));
+                    const firstOpt = document.querySelector('.custom-dropdown-item');
+                    if (firstOpt) firstOpt.click();
+                }
+            }, 150);
+        });
+        wire('udbMoreCopySyncBtn', () => window.copyTokenReminderMessage(rec.name, rec.gameId));
+        wire('udbMoreCopyClaimBtn', () => window.copyPlayerClaimLink(rec.gameId, rec.name));
+        wire('udbMoreToggleAltEventsBtn', () => {
+            const pill = document.querySelector(`[data-alt-events-pill="${rec.gameId}"]`);
+            if (typeof window.toggleAltEventVisibility === 'function') {
+                window.toggleAltEventVisibility(rec.gameId, safeOwnerUid, rec.name, null, pill);
+                rec.showInEvents = !rec.showInEvents;
+            }
+        });
+        wire('udbMoreRepairIdBtn', () => {
+            if (typeof window.openAdminRepairUserModal === 'function') window.openAdminRepairUserModal(safeUid);
+        });
+        wire('udbMoreDeleteAvatarBtn', () => window.adminDeleteCustomAvatar(safeGid));
+        wire('udbMoreDeletePlayerBtn', () => window.adminDeletePlayer(rec.name, rec.gameId, rec.isAlt ? null : (rec.uid || null)));
+
+        if (typeof pop.showPopover === 'function') {
+            try {
+                if (pop.matches(':popover-open')) pop.hidePopover();
+                pop.showPopover();
+            } catch (_) {
+                pop.classList.add(':popover-open');
+            }
+        } else {
+            pop.classList.add(':popover-open');
+        }
+        window.positionAdminPopoverFallback(triggerBtn, pop);
+    };
+
+    window.normalizeAdminDrawerFurnaceValue = (rawVal) => {
+        const norm = String(rawVal || '').trim().toUpperCase();
+        if (!norm) return '';
+        const fcMatch = norm.match(/(?:FC|FIRE\s*CRYSTAL|STOVE_LV_)\s*[\.-]?\s*(\d+)/i);
+        if (fcMatch) {
+            const pFc = parseInt(fcMatch[1], 10);
+            if (pFc >= 1 && pFc <= 10) return `FC ${pFc}`;
+            if (pFc > 30 && pFc <= 40) return `FC ${pFc - 30}`;
+            if (pFc > 40 && pFc <= 80) return `FC ${Math.ceil((pFc - 30) / 5)}`;
+        }
+        const numMatch = norm.match(/(\d+)/);
+        if (numMatch) {
+            const n = parseInt(numMatch[1], 10);
+            if (n > 30 && n <= 40) return `FC ${n - 30}`;
+            if (n > 40 && n <= 80) return `FC ${Math.ceil((n - 30) / 5)}`;
+            if (n >= 1 && n <= 30) return String(n);
+        }
+        return '';
+    };
+
+    window._udbDrawerState = window._udbDrawerState || {
+        rowKey: null,
+        uid: '',
+        ownerUid: '',
+        isAlt: false,
+        isClaimed: false,
+        origName: '',
+        origGid: '',
+        origRole: 'Member',
+        draftStatus: 'active',
+        draftRole: 'Member',
+        draftAlts: [],
+        removedAltGids: [],
+        draftShowInEvents: false
+    };
+
+    window.ensureAdminPlayerEditorDrawer = () => {
+        let dlg = document.getElementById('adminPlayerEditorDrawer');
+        if (dlg) return dlg;
+
+        dlg = document.createElement('dialog');
+        dlg.id = 'adminPlayerEditorDrawer';
+        dlg.className = 'udb-drawer-dialog';
+        dlg.setAttribute('closedby', 'any');
+        dlg.setAttribute('aria-labelledby', 'udbDrawerTitle');
+
+        let furnaceOptionsHtml = '<option value="">Not Set</option><optgroup label="🔥 Fire Crystal (FC)">';
+        for (let fc = 10; fc >= 1; fc--) {
+            furnaceOptionsHtml += `<option value="FC ${fc}">FC ${fc}</option>`;
+        }
+        furnaceOptionsHtml += '</optgroup><optgroup label="🪵 Standard Furnace">';
+        for (let lv = 30; lv >= 1; lv--) {
+            furnaceOptionsHtml += `<option value="${lv}">Lv ${lv}</option>`;
+        }
+        furnaceOptionsHtml += '</optgroup>';
+
+        dlg.innerHTML = `
+          <form id="udbDrawerForm" class="udb-drawer-form">
+            <div class="udb-drawer-header">
+              <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                <div class="udb-avatar" id="udbDrawerAvatarWrap">
+                  <img id="udbDrawerAvatarImg" src="" alt="" />
+                </div>
+                <div style="min-width:0;">
+                  <h2 id="udbDrawerTitle" style="margin:0; font-size:16px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Edit Player</h2>
+                  <div id="udbDrawerSubMeta" style="font-size:11.5px; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
+                </div>
+              </div>
+              <button type="button" id="udbDrawerCloseBtn" aria-label="Close player editor" class="udb-btn udb-btn-sm" style="width:32px; height:32px; padding:0; font-size:16px;">&times;</button>
+            </div>
+
+            <div class="udb-drawer-body">
+              <div>
+                <label for="udbEditChiefName" class="udb-field-label">Chief Name</label>
+                <input id="udbEditChiefName" type="text" required maxlength="40" class="udb-input" style="font-size:14px; font-weight:700;" />
+              </div>
+
+              <div style="display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px;">
+                <div>
+                  <label for="udbEditGameId" class="udb-field-label">Game ID</label>
+                  <div style="display:flex; gap:6px; align-items:center;">
+                    <input id="udbEditGameId" type="text" class="udb-input" style="font-family:monospace; font-size:13px;" />
+                    <button type="button" id="udbVerifyGidBtn" class="udb-btn udb-btn-sm" title="Lookup Game ID on official server">🔍</button>
+                  </div>
+                </div>
+                <div>
+                  <label for="udbEditFurnace" class="udb-field-label">Furnace Level</label>
+                  <select id="udbEditFurnace" class="udb-select" style="font-size:13px;">${furnaceOptionsHtml}</select>
+                </div>
+              </div>
+
+              <div>
+                <span class="udb-field-label">Membership Status</span>
+                <div id="udbEditStatusPills" class="udb-seg-group udb-seg-group--4">
+                  <button type="button" data-udb-status="active" class="udb-seg-btn">Active</button>
+                  <button type="button" data-udb-status="sleeping" class="udb-seg-btn">Sleeping</button>
+                  <button type="button" data-udb-status="left" class="udb-seg-btn">Left</button>
+                  <button type="button" data-udb-status="banned" class="udb-seg-btn">Banned</button>
+                </div>
+              </div>
+
+              <div id="udbEditRoleBlock">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                  <span class="udb-field-label" style="margin:0;">Alliance Staff Role</span>
+                  <span id="udbRoleLockHint" style="font-size:11px; color:var(--text-muted);"></span>
+                </div>
+                <div id="udbEditRolePills" class="udb-seg-group udb-seg-group--3">
+                  <button type="button" data-udb-role="Member" class="udb-seg-btn">Member</button>
+                  <button type="button" data-udb-role="R4" class="udb-seg-btn">R4</button>
+                  <button type="button" data-udb-role="R5" class="udb-seg-btn">R5</button>
+                </div>
+              </div>
+
+              <div id="udbEditAltsSection" style="padding:12px; border-radius:12px; background:var(--bg-main); border:1px solid var(--border); display:flex; flex-direction:column; gap:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <span id="udbAltsSectionTitle" style="font-size:12px; font-weight:800; color:var(--text-main);">Linked Alts</span>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <button type="button" id="udbToggleQuickLinkAltBtn" style="background:none; border:none; color:#38bdf8; font-size:12px; font-weight:700; cursor:pointer; padding:2px 4px; min-height:24px;">+ Link Alt</button>
+                    <button type="button" id="udbOpenAssignWizardBtn" style="background:none; border:none; color:var(--text-muted); font-size:11.5px; font-weight:600; cursor:pointer; padding:2px 4px; min-height:24px;" title="Open full Assign / Reassign Alt wizard">Reassign</button>
+                  </div>
+                </div>
+                <div id="udbEditAltsChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+                <div id="udbQuickLinkAltBox" style="display:none; flex-direction:column; gap:6px; padding-top:4px; border-top:1px solid var(--border);">
+                  <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px; align-items:center;">
+                    <input id="udbQuickLinkAltQuery" type="text" placeholder="Alt Game ID or Name..." class="udb-input" style="font-size:12px; padding:6px 10px;" />
+                    <input id="udbQuickLinkAltName" type="text" placeholder="Alt Name (opt)" class="udb-input" style="font-size:12px; padding:6px 10px;" />
+                    <button type="button" id="udbConfirmQuickLinkAltBtn" class="udb-btn udb-btn-sm udb-btn-accent">Add</button>
+                  </div>
+                </div>
+                <div id="udbAltOwnerControls" style="display:none; flex-direction:column; gap:8px;"></div>
+              </div>
+
+              <div style="padding:12px; border-radius:12px; background:var(--bg-main); border:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                <div style="min-width:0;">
+                  <div style="font-size:12px; font-weight:800;">30-Day Sync Token</div>
+                  <div id="udbEditorSyncReadout" style="font-size:12px; color:var(--text-muted); margin-top:2px;"></div>
+                </div>
+                <button type="button" id="udbEditorCopySyncBtn" class="udb-btn udb-btn-sm">Copy Reminder</button>
+              </div>
+            </div>
+
+            <div class="udb-drawer-footer">
+              <button type="button" id="udbEditorDeleteBtn" class="udb-btn udb-btn-sm udb-btn-danger">Delete Player</button>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <button type="button" id="udbEditorCancelBtn" class="udb-btn udb-btn-sm">Cancel</button>
+                <button type="submit" id="udbEditorSaveBtn" class="udb-btn udb-btn-primary">Save Changes</button>
+              </div>
+            </div>
+          </form>
+        `;
+
+        document.body.appendChild(dlg);
+
+        const closeDrawer = () => {
+            if (dlg.open) dlg.close();
+        };
+        document.getElementById('udbDrawerCloseBtn')?.addEventListener('click', closeDrawer);
+        document.getElementById('udbEditorCancelBtn')?.addEventListener('click', closeDrawer);
+
+        // Progressive enhancement fallback for closedby="any"
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            const outside = (ev, dialog) => {
+                const r = dialog.getBoundingClientRect();
+                return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+            };
+            let pressedOutside = false;
+            dlg.addEventListener('pointerdown', (ev) => { pressedOutside = outside(ev, dlg); });
+            dlg.addEventListener('pointerup', (ev) => { if (pressedOutside && outside(ev, dlg)) dlg.close(); });
+        }
+
+        dlg.querySelectorAll('[data-udb-status]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                window._udbDrawerState.draftStatus = btn.getAttribute('data-udb-status') || 'active';
+                window.syncUdbDrawerPills();
+            });
+        });
+
+        dlg.querySelectorAll('[data-udb-role]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (btn.disabled) return;
+                window._udbDrawerState.draftRole = btn.getAttribute('data-udb-role') || 'Member';
+                window.syncUdbDrawerPills();
+            });
+        });
+
+        document.getElementById('udbToggleQuickLinkAltBtn')?.addEventListener('click', () => {
+            const box = document.getElementById('udbQuickLinkAltBox');
+            if (!box) return;
+            const isHidden = box.style.display === 'none' || !box.style.display;
+            box.style.display = isHidden ? 'flex' : 'none';
+            if (isHidden) document.getElementById('udbQuickLinkAltQuery')?.focus();
+        });
+
+        document.getElementById('udbOpenAssignWizardBtn')?.addEventListener('click', () => {
+            const st = window._udbDrawerState;
+            closeDrawer();
+            if (typeof window.openAdminAssignAltModal === 'function') {
+                window.openAdminAssignAltModal(st.isAlt ? null : (st.origGid || st.origName), st.isAlt ? st.origGid : null);
+            }
+        });
+
+        document.getElementById('udbConfirmQuickLinkAltBtn')?.addEventListener('click', () => {
+            const qEl = document.getElementById('udbQuickLinkAltQuery');
+            const nEl = document.getElementById('udbQuickLinkAltName');
+            const rawQ = (qEl?.value || '').trim();
+            const rawN = (nEl?.value || '').trim();
+            if (!rawQ) return;
+
+            const st = window._udbDrawerState;
+            let altGid = /^\d{5,}$/.test(rawQ) ? rawQ : '';
+            let altName = rawN || (!altGid ? rawQ : '');
+
+            if (!altGid && window.nameToIdMap) {
+                altGid = window.nameToIdMap[rawQ] || window.nameToIdMap[rawQ.toLowerCase()] || '';
+            }
+            if (!altGid && window._adminUsersDirectoryIndex) {
+                for (const rec of window._adminUsersDirectoryIndex.values()) {
+                    if (rec && rec.name && rec.name.toLowerCase() === rawQ.toLowerCase() && rec.gameId) {
+                        altGid = rec.gameId;
+                        if (!altName) altName = rec.name;
+                        break;
+                    }
+                }
+            }
+            if (!altGid) {
+                altGid = String(Math.floor(300000000 + Math.random() * 90000000));
+            }
+            if (!altName) {
+                altName = (window.idToNameMap && window.idToNameMap[altGid]) || `Alt (${altGid})`;
+            }
+            if (altGid === (document.getElementById('udbEditGameId')?.value || '').trim()) {
+                if (window.showToast) window.showToast("Alt Game ID cannot match the Main Chief Game ID.", "error");
+                return;
+            }
+            if (!st.draftAlts.some(a => String(a.gameId) === String(altGid))) {
+                st.draftAlts.push({ gameId: altGid, name: altName, furnace: '30', status: 'active', isNewLink: true });
+                st.removedAltGids = st.removedAltGids.filter(id => String(id) !== String(altGid));
+            }
+            if (qEl) qEl.value = '';
+            if (nEl) nEl.value = '';
+            const box = document.getElementById('udbQuickLinkAltBox');
+            if (box) box.style.display = 'none';
+            window.renderUdbDrawerAltChips();
+        });
+
+        document.getElementById('udbVerifyGidBtn')?.addEventListener('click', async () => {
+            const gidInput = document.getElementById('udbEditGameId');
+            const nameInput = document.getElementById('udbEditChiefName');
+            const furnaceSel = document.getElementById('udbEditFurnace');
+            const gidVal = (gidInput?.value || '').trim();
+            if (!gidVal || typeof window.apiLookupPlayer !== 'function') return;
+            const btn = document.getElementById('udbVerifyGidBtn');
+            if (btn) { btn.disabled = true; btn.textContent = '…'; }
+            try {
+                const res = await window.apiLookupPlayer(gidVal);
+                const p = (res && (res.player || res)) || null;
+                if (p && (p.nickname || p.name)) {
+                    if (nameInput) nameInput.value = p.nickname || p.name;
+                    const normF = window.normalizeAdminDrawerFurnaceValue(p.stove_lv_content || p.stove_lv || p.furnaceLevel);
+                    if (normF && furnaceSel) furnaceSel.value = normF;
+                    if (window.showToast) window.showToast(`Verified: ${p.nickname || p.name}`, "success");
+                } else {
+                    if (window.showToast) window.showToast("Could not verify Game ID from game server.", "warning");
+                }
+            } catch (err) {
+                if (window.showToast) window.showToast("Lookup failed: " + err.message, "error");
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '🔍'; }
+            }
+        });
+
+        document.getElementById('udbEditorCopySyncBtn')?.addEventListener('click', () => {
+            const st = window._udbDrawerState;
+            const curName = (document.getElementById('udbEditChiefName')?.value || st.origName || '').trim();
+            const curGid = (document.getElementById('udbEditGameId')?.value || st.origGid || '').trim();
+            if (st.isClaimed) {
+                window.copyTokenReminderMessage(curName, curGid);
+            } else {
+                window.copyPlayerClaimLink(curGid, curName);
+            }
+        });
+
+        document.getElementById('udbEditorDeleteBtn')?.addEventListener('click', async () => {
+            const st = window._udbDrawerState;
+            if (String(st.origGid) === '318843189') {
+                if (window.showToast) window.showToast("Root Admin (318843189) cannot be deleted.", "error");
+                return;
+            }
+            closeDrawer();
+            await window.adminDeletePlayer(st.origName, st.origGid, st.isAlt ? null : (st.uid || null));
+        });
+
+        document.getElementById('udbDrawerForm')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            await window.saveAdminPlayerDrawerChanges();
+        });
+
+        return dlg;
+    };
+
+    window.syncUdbDrawerPills = () => {
+        const dlg = document.getElementById('adminPlayerEditorDrawer');
+        if (!dlg) return;
+        const st = window._udbDrawerState;
+        dlg.querySelectorAll('[data-udb-status]').forEach((b) => {
+            b.classList.toggle('is-active', b.getAttribute('data-udb-status') === st.draftStatus);
+        });
+        dlg.querySelectorAll('[data-udb-role]').forEach((b) => {
+            b.classList.toggle('is-active', b.getAttribute('data-udb-role') === st.draftRole);
+        });
+    };
+
+    window.renderUdbDrawerAltChips = () => {
+        const container = document.getElementById('udbEditAltsChips');
+        if (!container) return;
+        const st = window._udbDrawerState;
+        if (st.isAlt) {
+            container.innerHTML = '';
+            return;
+        }
+        if (!st.draftAlts || st.draftAlts.length === 0) {
+            container.innerHTML = `<span style="font-size:12px; color:var(--text-muted);">No linked alts</span>`;
+            return;
+        }
+        container.innerHTML = st.draftAlts.map((a) => `
+          <span class="udb-chip">
+            <span>${escapeHTML(a.name || a.gameId)}</span>
+            <span style="font-family:monospace; font-size:10.5px; color:var(--text-muted);">${escapeHTML(a.gameId || '')}</span>
+            <button type="button" class="udb-chip-rm" data-udb-remove-alt="${escapeHTML(String(a.gameId))}" aria-label="Unlink ${escapeHTML(a.name || a.gameId)}">&times;</button>
+          </span>
+        `).join('');
+
+        container.querySelectorAll('[data-udb-remove-alt]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const rmGid = btn.getAttribute('data-udb-remove-alt');
+                st.draftAlts = st.draftAlts.filter(x => String(x.gameId) !== String(rmGid));
+                if (rmGid && !st.removedAltGids.includes(rmGid)) {
+                    st.removedAltGids.push(rmGid);
+                }
+                window.renderUdbDrawerAltChips();
+            });
+        });
+    };
+
+    window.openAdminPlayerEditorDrawer = (rowKeyOrOpts) => {
+        const rec = (typeof rowKeyOrOpts === 'string' && window._adminUsersDirectoryIndex)
+            ? window._adminUsersDirectoryIndex.get(rowKeyOrOpts)
+            : (rowKeyOrOpts && typeof rowKeyOrOpts === 'object' ? rowKeyOrOpts : null);
+        if (!rec) return;
+
+        const dlg = window.ensureAdminPlayerEditorDrawer();
+        const activeActor = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+        const actorIsR5 = window.getAdminLevel(activeActor) === 'R5';
+        const isRootAdminTarget = String(rec.gameId || '').trim() === '318843189';
+
+        const st = window._udbDrawerState;
+        st.rowKey = rec.rowKey || null;
+        st.uid = rec.uid || '';
+        st.ownerUid = rec.ownerUid || rec.uid || '';
+        st.isAlt = Boolean(rec.isAlt);
+        st.isClaimed = Boolean(rec.isClaimed);
+        st.origName = rec.name || '';
+        st.origGid = rec.gameId || '';
+        st.origRole = isRootAdminTarget ? 'R5' : (rec.role === 'R5' || rec.role === 'R4' ? rec.role : 'Member');
+        st.draftStatus = window.normalizeMembershipStatus(rec.membershipStatus || 'active');
+        st.draftRole = st.origRole;
+        st.draftAlts = Array.isArray(rec.alts) ? rec.alts.map(a => ({ ...a })) : [];
+        st.removedAltGids = [];
+        st.draftShowInEvents = Boolean(rec.showInEvents);
+
+        const avatarImg = document.getElementById('udbDrawerAvatarImg');
+        if (avatarImg) {
+            avatarImg.src = window.getAvatarUrl ? window.getAvatarUrl(rec.gameId, rec.name) : '';
+            avatarImg.alt = rec.name || 'Chief';
+        }
+
+        const titleEl = document.getElementById('udbDrawerTitle');
+        if (titleEl) titleEl.textContent = `${rec.isAlt ? 'Edit Alt' : 'Edit Player'} — ${rec.name || rec.gameId || 'Chief'}`;
+
+        const subMetaEl = document.getElementById('udbDrawerSubMeta');
+        if (subMetaEl) {
+            const originLabel = rec.isAlt
+                ? `Linked Alt of ${rec.ownerName || 'Main'}`
+                : (rec.isClaimed ? 'Registered Account' : 'Unclaimed Roster Entry');
+            subMetaEl.textContent = `${originLabel} • ID ${rec.gameId || 'N/A'}${rec.email && rec.email !== 'unclaimed' ? ` • ${rec.email}` : ''}`;
+        }
+
+        const nameInput = document.getElementById('udbEditChiefName');
+        if (nameInput) nameInput.value = rec.name || '';
+        const gidInput = document.getElementById('udbEditGameId');
+        if (gidInput) {
+            gidInput.value = rec.gameId || '';
+            gidInput.readOnly = isRootAdminTarget;
+        }
+        const furnaceSel = document.getElementById('udbEditFurnace');
+        if (furnaceSel) {
+            furnaceSel.value = window.normalizeAdminDrawerFurnaceValue(rec.furnace || '');
+        }
+
+        // Staff role controls & R5 protection
+        const roleBlock = document.getElementById('udbEditRoleBlock');
+        const roleLockHint = document.getElementById('udbRoleLockHint');
+        const roleBtns = dlg.querySelectorAll('[data-udb-role]');
+        if (roleBlock) {
+            roleBlock.style.display = rec.isAlt ? 'none' : 'block';
+        }
+        roleBtns.forEach((b) => {
+            const rVal = b.getAttribute('data-udb-role');
+            if (isRootAdminTarget) {
+                b.disabled = rVal !== 'R5';
+            } else if (!actorIsR5 || !rec.gameId) {
+                b.disabled = true;
+            } else {
+                b.disabled = false;
+            }
+        });
+        if (roleLockHint) {
+            if (isRootAdminTarget) roleLockHint.textContent = '🛡️ Protected R5 Root Admin';
+            else if (!rec.gameId) roleLockHint.textContent = 'Game ID required';
+            else if (!actorIsR5) roleLockHint.textContent = 'R5 required to edit roles';
+            else roleLockHint.textContent = '';
+        }
+
+        // Linked Alts vs Alt Owner controls
+        const altsTitle = document.getElementById('udbAltsSectionTitle');
+        const quickLinkBtn = document.getElementById('udbToggleQuickLinkAltBtn');
+        const quickLinkBox = document.getElementById('udbQuickLinkAltBox');
+        const chipsEl = document.getElementById('udbEditAltsChips');
+        const altOwnerBox = document.getElementById('udbAltOwnerControls');
+        if (quickLinkBox) quickLinkBox.style.display = 'none';
+
+        if (rec.isAlt) {
+            if (altsTitle) altsTitle.textContent = `Linked Owner: ${rec.ownerName || 'Main Chief'}`;
+            if (quickLinkBtn) quickLinkBtn.style.display = 'none';
+            if (chipsEl) chipsEl.style.display = 'none';
+            if (altOwnerBox) {
+                altOwnerBox.style.display = 'flex';
+                altOwnerBox.innerHTML = `
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <button type="button" id="udbAltSwapPrimaryBtn" class="udb-btn udb-btn-sm udb-btn-accent">⭐ Make Primary</button>
+                    <button type="button" id="udbAltEventsToggleBtn" class="udb-btn udb-btn-sm" style="border-color:${st.draftShowInEvents ? '#10b981' : 'var(--border)'}; color:${st.draftShowInEvents ? '#10b981' : 'var(--text-muted)'};">${st.draftShowInEvents ? '📅 Events: ON' : '📅 Events: OFF'}</button>
+                  </div>
+                `;
+                document.getElementById('udbAltSwapPrimaryBtn')?.addEventListener('click', async () => {
+                    if (dlg.open) dlg.close();
+                    if (typeof window.adminExecuteSwapPrimary === 'function' && st.ownerUid && st.origGid) {
+                        await window.adminExecuteSwapPrimary(st.ownerUid, st.origGid, st.origName);
+                    }
+                });
+                document.getElementById('udbAltEventsToggleBtn')?.addEventListener('click', (ev) => {
+                    st.draftShowInEvents = !st.draftShowInEvents;
+                    ev.currentTarget.textContent = st.draftShowInEvents ? '📅 Events: ON' : '📅 Events: OFF';
+                    ev.currentTarget.style.color = st.draftShowInEvents ? '#10b981' : 'var(--text-muted)';
+                    ev.currentTarget.style.borderColor = st.draftShowInEvents ? '#10b981' : 'var(--border)';
+                });
+            }
+        } else {
+            if (altsTitle) altsTitle.textContent = 'Linked Alts';
+            if (quickLinkBtn) quickLinkBtn.style.display = rec.uid ? 'inline-block' : 'none';
+            if (chipsEl) chipsEl.style.display = 'flex';
+            if (altOwnerBox) altOwnerBox.style.display = 'none';
+            window.renderUdbDrawerAltChips();
+        }
+
+        const syncReadout = document.getElementById('udbEditorSyncReadout');
+        const syncCopyBtn = document.getElementById('udbEditorCopySyncBtn');
+        if (syncReadout) {
+            if (rec.syncStatus === 'active') syncReadout.textContent = `🟢 ${rec.syncDays} days remaining`;
+            else if (rec.syncStatus === 'expiring') syncReadout.textContent = `🟠 Expiring soon (${rec.syncDays}d left)`;
+            else if (rec.syncStatus === 'expired') syncReadout.textContent = '🔴 Expired — renewal needed';
+            else if (rec.syncStatus === 'exempt') syncReadout.textContent = '⚪ Exempt (Inactive / Hiatus)';
+            else syncReadout.textContent = '⚪ Unverified';
+        }
+        if (syncCopyBtn) {
+            syncCopyBtn.textContent = rec.isClaimed ? 'Copy Reminder' : 'Copy Claim Link';
+        }
+
+        const delBtn = document.getElementById('udbEditorDeleteBtn');
+        if (delBtn) {
+            delBtn.disabled = isRootAdminTarget;
+            delBtn.style.opacity = isRootAdminTarget ? '0.45' : '1';
+        }
+
+        window.syncUdbDrawerPills();
+
+        if (typeof dlg.showModal === 'function') {
+            if (!dlg.open) dlg.showModal();
+        } else {
+            dlg.setAttribute('open', 'open');
+        }
+        if (nameInput) nameInput.focus();
+    };
+
+    window.saveAdminPlayerDrawerChanges = async () => {
+        const st = window._udbDrawerState;
+        const dlg = document.getElementById('adminPlayerEditorDrawer');
+        const saveBtn = document.getElementById('udbEditorSaveBtn');
+
+        const newName = (document.getElementById('udbEditChiefName')?.value || '').replace(/\s+/g, ' ').trim();
+        const newGidRaw = (document.getElementById('udbEditGameId')?.value || '').trim();
+        const newGid = newGidRaw || st.origGid;
+        const newFurnace = (document.getElementById('udbEditFurnace')?.value || '').trim();
+        const newStatus = window.normalizeMembershipStatus(st.draftStatus || 'active');
+        const newRole = st.draftRole || 'Member';
+
+        if (!newName) {
+            if (window.showToast) window.showToast("Chief Name is required.", "error");
+            return;
+        }
+
+        if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
+
+        try {
+            const targetGid = newGid;
+            const gidChanged = Boolean(st.origGid && newGid && String(st.origGid) !== String(newGid));
+
+            // 1. Persist unified profile fields (name, furnace, membership status) across roster_live, users, users_alts, giftcode_bot, activity_live, showdown_live
+            await window.executeUnifiedMemberUpdate({
+                gameId: targetGid || st.origGid,
+                name: newName,
+                furnaceLevel: newFurnace || undefined,
+                membershipStatus: newStatus,
+                isAlt: Boolean(st.isAlt),
+                ownerUid: st.ownerUid || st.uid || null,
+                skipRefresh: true,
+                actionLog: {
+                    title: "Player Updated (Directory Drawer)",
+                    details: `Updated ${newName} (ID: ${targetGid || 'N/A'}) — Status: ${newStatus.toUpperCase()}${newFurnace ? `, Furnace: ${newFurnace}` : ''}${!st.isAlt ? `, Role: ${newRole}` : ''}`
+                }
+            });
+
+            // 2. Persist explicit name & Game ID updates in users / users_alts / roster_live
+            if (typeof window.executeAdminDrawerExtraRtdbPersist === 'function') {
+                await window.executeAdminDrawerExtraRtdbPersist({
+                    state: st,
+                    newName,
+                    newGid,
+                    targetGid,
+                    gidChanged,
+                    newFurnace,
+                    newStatus,
+                    newRole
+                });
+            } else {
+                if (st.origName && st.origName !== newName) {
+                    await remove(ref(db, `roster_live/${st.origName}`)).catch(() => null);
+                    if (window.nameToIdMap && window.nameToIdMap[st.origName.toLowerCase()] === targetGid) {
+                        delete window.nameToIdMap[st.origName.toLowerCase()];
+                    }
+                }
+                if (targetGid && window.idToNameMap) window.idToNameMap[targetGid] = newName;
+                if (newName && targetGid && window.nameToIdMap) {
+                    window.nameToIdMap[newName] = targetGid;
+                    window.nameToIdMap[newName.toLowerCase()] = targetGid;
+                }
+
+                if (st.uid && !st.isAlt) {
+                    const userPatch = {
+                        name: newName,
+                        chiefName: newName,
+                        updatedAt: new Date().toISOString()
+                    };
+                    if (gidChanged && String(st.origGid) !== '318843189') {
+                        userPatch.gameId = newGid;
+                        await remove(ref(db, `roster_live/${st.origGid}`)).catch(() => null);
+                    }
+                    await update(ref(db, `users/${st.uid}`), userPatch).catch(() => null);
+                } else if (st.isAlt && st.ownerUid) {
+                    const activeGid = targetGid || st.origGid;
+                    if (activeGid) {
+                        await update(ref(db, `users/${st.ownerUid}/altTokens/${activeGid}`), {
+                            nickname: newName,
+                            name: newName,
+                            showInEvents: Boolean(st.draftShowInEvents)
+                        }).catch(() => null);
+                        await update(ref(db, `users/${st.ownerUid}/linkedAltsData/${activeGid}`), {
+                            name: newName,
+                            gameId: activeGid,
+                            showInEvents: Boolean(st.draftShowInEvents)
+                        }).catch(() => null);
+                        await update(ref(db, `users_alts/${activeGid}`), {
+                            name: newName,
+                            nickname: newName,
+                            showInEvents: Boolean(st.draftShowInEvents)
+                        }).catch(() => null);
+                    }
+                }
+
+                // 4. Persist Linked Alt additions / unlinks for Main Accounts
+                if (!st.isAlt && st.uid) {
+                    if (st.removedAltGids.length > 0 || st.draftAlts.some(a => a.isNewLink)) {
+                        const uSnap = await get(ref(db, `users/${st.uid}`)).catch(() => null);
+                        const uObj = (uSnap && uSnap.exists()) ? (uSnap.val() || {}) : {};
+                        let nextLinks = Array.isArray(uObj.linkedGameIds) ? uObj.linkedGameIds.map(String) : [];
+
+                        for (const rmGid of st.removedAltGids) {
+                            const cleanRm = String(rmGid).trim();
+                            nextLinks = nextLinks.filter(id => id !== cleanRm);
+                            await remove(ref(db, `users/${st.uid}/altTokens/${cleanRm}`)).catch(() => null);
+                            await remove(ref(db, `users/${st.uid}/linkedAltsData/${cleanRm}`)).catch(() => null);
+                            await remove(ref(db, `users/${st.uid}/departedAlts/${cleanRm}`)).catch(() => null);
+                            await update(ref(db, `users_alts/${cleanRm}`), { ownerUid: null, mainGid: null, mainChiefName: null }).catch(() => null);
+                        }
+                        await set(ref(db, `users/${st.uid}/linkedGameIds`), nextLinks).catch(() => null);
+
+                        for (const altItem of st.draftAlts) {
+                            if (!altItem.isNewLink) continue;
+                            const aGid = String(altItem.gameId || '').trim();
+                            if (!aGid) continue;
+                            try {
+                                await window.executeAdminAssignAlt(targetGid, aGid, { restoreActive: true, syncCenturyToken: true });
+                            } catch (_) {
+                                if (!nextLinks.includes(aGid)) nextLinks.push(aGid);
+                                await set(ref(db, `users/${st.uid}/linkedGameIds`), nextLinks).catch(() => null);
+                                await set(ref(db, `users/${st.uid}/linkedAltsData/${aGid}`), {
+                                    name: altItem.name || `Alt ${aGid}`,
+                                    gameId: aGid,
+                                    furnace: altItem.furnace || '30',
+                                    membershipStatus: 'active',
+                                    status: 'active',
+                                    linkedAt: new Date().toISOString()
+                                }).catch(() => null);
+                                await update(ref(db, `users_alts/${aGid}`), {
+                                    gameId: aGid,
+                                    name: altItem.name || `Alt ${aGid}`,
+                                    ownerUid: st.uid,
+                                    mainGid: targetGid,
+                                    mainChiefName: newName,
+                                    isAlt: true
+                                }).catch(() => null);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Persist Alliance Staff Role (/config/admins + users/${uid}/role)
+            const activeActor = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+            if (!st.isAlt && targetGid && String(targetGid) !== '318843189' && newRole !== st.origRole && window.getAdminLevel(activeActor) === 'R5') {
+                await window.setAdminStaffRole(targetGid, st.uid || null, newRole);
+            }
+
+            if (typeof window.invalidateMemberCaches === 'function') {
+                window.invalidateMemberCaches({ roster: true, users: true, trackers: true, refreshView: false });
+            }
+
+            // Update local directory index immediately in case offline/mocked
+            if (window._adminUsersDirectoryIndex && st.rowKey && window._adminUsersDirectoryIndex.has(st.rowKey)) {
+                const rec = window._adminUsersDirectoryIndex.get(st.rowKey);
+                rec.name = newName;
+                rec.gameId = targetGid;
+                rec.furnace = newFurnace || rec.furnace;
+                rec.membershipStatus = newStatus;
+                rec.role = (String(targetGid) === '318843189') ? 'R5' : newRole;
+                rec.alts = st.draftAlts.map(a => ({ ...a }));
+                rec.showInEvents = Boolean(st.draftShowInEvents);
+            }
+
+            if (dlg && dlg.open) dlg.close();
+            if (window.showToast) window.showToast(`✅ Saved changes for ${newName}!`, "success");
+            if (typeof views !== 'undefined' && views && views.admin) {
+                await views.admin('tab-users');
+            }
+        } catch (err) {
+            console.error("saveAdminPlayerDrawerChanges error:", err);
+            if (window.showToast) window.showToast("Failed to save changes: " + err.message, "error");
+        } finally {
+            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Changes'; }
+        }
+    };
+
     window.currentAdminUserPopulationTab = 'mains';
     window._adminUserPage = 1;
     window._adminUserPageSize = (typeof window !== 'undefined' && window.innerWidth <= 768) ? 15 : 25;
@@ -34442,38 +35554,42 @@ const views = {
         window._adminUserPage = 1;
         document.querySelectorAll('.admin-user-filter-tab').forEach(b => {
             b.classList.remove('active');
-            b.style.background = 'transparent';
-            b.style.color = 'var(--text-muted)';
+            b.style.background = '';
+            b.style.color = '';
         });
-        if (btnEl) {
-            btnEl.classList.add('active');
+        const targetBtn = btnEl || document.querySelector(`.admin-user-filter-tab[data-tab="${tabName}"]`);
+        if (targetBtn) {
+            targetBtn.classList.add('active');
             if (tabName === 'active') {
-                btnEl.style.background = '#10b981';
-                btnEl.style.color = '#fff';
+                targetBtn.style.background = '#10b981';
+                targetBtn.style.color = '#fff';
             } else if (tabName === 'sleeping') {
-                btnEl.style.background = '#6366f1';
-                btnEl.style.color = '#fff';
+                targetBtn.style.background = '#6366f1';
+                targetBtn.style.color = '#fff';
             } else if (tabName === 'left') {
-                btnEl.style.background = '#f59e0b';
-                btnEl.style.color = '#fff';
+                targetBtn.style.background = '#f59e0b';
+                targetBtn.style.color = '#0f172a';
             } else if (tabName === 'banned') {
-                btnEl.style.background = '#ef4444';
-                btnEl.style.color = '#fff';
+                targetBtn.style.background = '#ef4444';
+                targetBtn.style.color = '#fff';
             } else if (tabName === 'unclaimed') {
-                btnEl.style.background = '#ef4444';
-                btnEl.style.color = '#fff';
+                targetBtn.style.background = '#ef4444';
+                targetBtn.style.color = '#fff';
             } else if (tabName === 'claimed') {
-                btnEl.style.background = '#10b981';
-                btnEl.style.color = '#fff';
+                targetBtn.style.background = '#10b981';
+                targetBtn.style.color = '#fff';
             } else if (tabName === 'mains') {
-                btnEl.style.background = '#3b82f6';
-                btnEl.style.color = '#fff';
+                targetBtn.style.background = '#3b82f6';
+                targetBtn.style.color = '#fff';
             } else if (tabName === 'alts') {
-                btnEl.style.background = '#a855f7';
-                btnEl.style.color = '#fff';
+                targetBtn.style.background = '#a855f7';
+                targetBtn.style.color = '#fff';
+            } else if (tabName === 'staff') {
+                targetBtn.style.background = '#eab308';
+                targetBtn.style.color = '#0f172a';
             } else {
-                btnEl.style.background = 'var(--accent)';
-                btnEl.style.color = '#fff';
+                targetBtn.style.background = 'var(--accent)';
+                targetBtn.style.color = '#fff';
             }
         }
         window.filterAdminUsersList(false);
@@ -34484,6 +35600,7 @@ const views = {
 
     window.closeAllUserActionMenus = () => {
         document.querySelectorAll('.actions-dropdown-content').forEach(m => m.style.display = 'none');
+        window.closeAdminUsersPopovers();
     };
 
     window.toggleUserActionsMenu = (menuId, e) => {
@@ -34503,7 +35620,7 @@ const views = {
     if (!window._userActionsClickListenerAdded && typeof document !== 'undefined') {
         document.addEventListener('click', (e) => {
             if (!e.target.closest || !e.target.closest('.user-actions-container')) {
-                window.closeAllUserActionMenus();
+                document.querySelectorAll('.actions-dropdown-content').forEach(m => m.style.display = 'none');
             }
         });
         window._userActionsClickListenerAdded = true;
@@ -34551,6 +35668,7 @@ const views = {
             const name = row.getAttribute('data-name') || '';
             const gid = row.getAttribute('data-gid') || '';
             const email = row.getAttribute('data-email') || '';
+            const altNames = row.getAttribute('data-alt-names') || '';
             const isNew = row.getAttribute('data-is-new') === 'true';
             const isAdmin = row.getAttribute('data-is-admin') === 'true';
             const hasAlts = row.getAttribute('data-has-alts') === 'true';
@@ -34563,17 +35681,26 @@ const views = {
             const normTokenStatus = (rawTokenStatus === 'expiring_soon') ? 'expiring' : rawTokenStatus;
             const isPushOn = row.getAttribute('data-push-enabled') === 'true';
 
-            const matchesSearch = !searchVal || name.includes(searchVal) || gid.includes(searchVal) || email.includes(searchVal);
+            const matchesSearch = !searchVal || name.includes(searchVal) || gid.includes(searchVal) || email.includes(searchVal) || altNames.includes(searchVal);
+
+            const isAltRow = row.classList.contains('alt-character-row');
+            const ownerUid = row.getAttribute('data-owner-uid');
+            const isAltCollapsed = isAltRow && ownerUid && window._collapsedAltOwnerUids && window._collapsedAltOwnerUids.has(ownerUid);
+            const isExplicitAltTab = (activeTab === 'alts');
+            const isStatusTab = (activeTab === 'banned' || activeTab === 'left') || (activeTab === 'sleeping');
+            const isStatusAttr = (attrFilter === 'banned_members' || attrFilter === 'left_members') || (attrFilter === 'sleeping_members');
+            const isSpecificSearchMatch = Boolean(searchVal && (name.includes(searchVal) || gid.includes(searchVal)));
 
             let matchesTab = true;
             if (activeTab === 'active') matchesTab = (memStatus === 'active');
             else if (activeTab === 'sleeping') matchesTab = (memStatus === 'sleeping');
             else if (activeTab === 'left') matchesTab = (memStatus === 'left');
             else if (activeTab === 'banned') matchesTab = (memStatus === 'banned');
-            else if (activeTab === 'mains') matchesTab = !isAlt;
+            else if (activeTab === 'mains') matchesTab = !isAlt || !isAltCollapsed || isSpecificSearchMatch;
             else if (activeTab === 'alts') matchesTab = isAlt;
             else if (activeTab === 'unclaimed') matchesTab = !isClaimed && !isAlt;
             else if (activeTab === 'claimed') matchesTab = isClaimed;
+            else if (activeTab === 'staff') matchesTab = isAdmin && !isAlt;
 
             let matchesToken = true;
             if (tokenFilter !== 'all') {
@@ -34634,14 +35761,6 @@ const views = {
                 }
             }
 
-            const isAltRow = row.classList.contains('alt-character-row');
-            const ownerUid = row.getAttribute('data-owner-uid');
-            const isAltCollapsed = isAltRow && ownerUid && window._collapsedAltOwnerUids && window._collapsedAltOwnerUids.has(ownerUid);
-            const isExplicitAltTab = (activeTab === 'alts');
-            const isStatusTab = (activeTab === 'banned' || activeTab === 'left') || (activeTab === 'sleeping');
-            const isStatusAttr = (attrFilter === 'banned_members' || attrFilter === 'left_members') || (attrFilter === 'sleeping_members');
-            const isSpecificSearchMatch = Boolean(searchVal && (row.getAttribute('data-name')?.includes(searchVal) || row.getAttribute('data-gid')?.includes(searchVal)));
-
             if (matchesSearch && matchesTab && matchesToken && matchesAttr) {
                 if (isAltCollapsed && !isExplicitAltTab && !isStatusTab && !isStatusAttr && !isSpecificSearchMatch) {
                     row.style.display = 'none';
@@ -34681,24 +35800,24 @@ const views = {
                 pagContainer.innerHTML = '';
             } else {
                 pagContainer.innerHTML = `
-                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:12px 16px; background:var(--card-bg); border:1px solid var(--border); border-radius:12px; margin-top:14px; box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:12px 16px; background:var(--card-bg); border:1px solid var(--border); border-radius:14px; margin-top:14px;">
                     <div style="font-size:12.5px; color:var(--text-muted); font-weight:600;">
                       Showing <strong style="color:var(--text-main);">${totalMatching > 0 ? startIdx + 1 : 0}–${endIdx}</strong> of <strong style="color:var(--text-main);">${totalMatching}</strong> members
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
-                      <button type="button" onclick="window.changeAdminUserPage(-1)" ${window._adminUserPage <= 1 ? 'disabled' : ''} style="background:${window._adminUserPage <= 1 ? 'rgba(255,255,255,0.03)' : 'var(--bg-main)'}; color:${window._adminUserPage <= 1 ? 'var(--text-muted)' : 'var(--text-main)'}; border:1px solid var(--border); padding:6px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:${window._adminUserPage <= 1 ? 'not-allowed' : 'pointer'}; opacity:${window._adminUserPage <= 1 ? '0.4' : '1'}; transition:0.15s;">
+                      <button type="button" onclick="window.changeAdminUserPage(-1)" ${window._adminUserPage <= 1 ? 'disabled' : ''} class="udb-btn udb-btn-sm" style="opacity:${window._adminUserPage <= 1 ? '0.4' : '1'}; cursor:${window._adminUserPage <= 1 ? 'not-allowed' : 'pointer'};">
                         ◀ Prev
                       </button>
                       <span style="font-size:12px; font-weight:bold; color:var(--text-main); padding:0 4px;">
                         Page ${window._adminUserPage} of ${totalPages}
                       </span>
-                      <button type="button" onclick="window.changeAdminUserPage(1)" ${window._adminUserPage >= totalPages ? 'disabled' : ''} style="background:${window._adminUserPage >= totalPages ? 'rgba(255,255,255,0.03)' : 'var(--bg-main)'}; color:${window._adminUserPage >= totalPages ? 'var(--text-muted)' : 'var(--text-main)'}; border:1px solid var(--border); padding:6px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:${window._adminUserPage >= totalPages ? 'not-allowed' : 'pointer'}; opacity:${window._adminUserPage >= totalPages ? '0.4' : '1'}; transition:0.15s;">
+                      <button type="button" onclick="window.changeAdminUserPage(1)" ${window._adminUserPage >= totalPages ? 'disabled' : ''} class="udb-btn udb-btn-sm" style="opacity:${window._adminUserPage >= totalPages ? '0.4' : '1'}; cursor:${window._adminUserPage >= totalPages ? 'not-allowed' : 'pointer'};">
                         Next ▶
                       </button>
                     </div>
                     <div style="display:flex; align-items:center; gap:6px;">
                       <span style="font-size:11.5px; color:var(--text-muted); font-weight:bold;">Per Page:</span>
-                      <select onchange="window.setAdminUserPageSize(this.value)" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:12px; font-weight:bold; cursor:pointer;">
+                      <select onchange="window.setAdminUserPageSize(this.value)" class="udb-select" style="width:auto; padding:4px 8px; font-size:12px;">
                         <option value="15" ${window._adminUserPageSize == 15 ? 'selected' : ''}>15</option>
                         <option value="25" ${window._adminUserPageSize == 25 ? 'selected' : ''}>25</option>
                         <option value="50" ${window._adminUserPageSize == 50 ? 'selected' : ''}>50</option>
@@ -34746,41 +35865,43 @@ const views = {
         const btnUnclaimed = document.querySelector('.admin-user-filter-tab[data-tab="unclaimed"]');
         if (btnUnclaimed) btnUnclaimed.textContent = `⚠️ Unclaimed (${countUnclaimed})`;
 
-        // Dynamically update Attributes Dropdown Options
-        updateSelectOptionText('adminUserAttrFilter', 'all', `🏷️ Attributes: All (${countAll})`);
-        updateSelectOptionText('adminUserAttrFilter', 'active_members', `🟢 Active Members (${countActive})`);
-        updateSelectOptionText('adminUserAttrFilter', 'sleeping_members', `😴 Sleeping / Hiatus (${countSleeping})`);
-        updateSelectOptionText('adminUserAttrFilter', 'left_members', `🚪 Left Alliance (${countLeft})`);
-        updateSelectOptionText('adminUserAttrFilter', 'banned_members', `🚫 Banned (${countBanned})`);
+        const btnStaff = document.querySelector('.admin-user-filter-tab[data-tab="staff"]');
+        if (btnStaff) btnStaff.textContent = `👑 Staff (${countStaff})`;
+
+        // Dynamically update Features Dropdown Options
+        updateSelectOptionText('adminUserAttrFilter', 'all', `🏷️ Features: All (${countAll})`);
         updateSelectOptionText('adminUserAttrFilter', 'push_on', `🔔 Push: Enabled (${countPushOn})`);
         updateSelectOptionText('adminUserAttrFilter', 'push_off', `🔕 Push: Disabled (${countPushOff})`);
         updateSelectOptionText('adminUserAttrFilter', 'alts', `👥 Accounts with Alts (${countHasAlts})`);
-        updateSelectOptionText('adminUserAttrFilter', 'all_alts', `🔗 All Linked Alts (${countAllAlts})`);
         updateSelectOptionText('adminUserAttrFilter', 'new', `🆕 New Signups (${countNew})`);
         updateSelectOptionText('adminUserAttrFilter', 'enrolled', `🎁 Gift Codes (${countEnrolled})`);
-        updateSelectOptionText('adminUserAttrFilter', 'staff', `👑 R4/R5 Staff (${countStaff})`);
 
         // Dynamically update 30-Day Token Dropdown Options
-        updateSelectOptionText('adminUserTokenFilter', 'all', `🛡️ Token: All (${countAll})`);
-        updateSelectOptionText('adminUserTokenFilter', 'active', `🟢 Active Sync (${countActiveToken})`);
+        updateSelectOptionText('adminUserTokenFilter', 'all', `🛡️ 30d Sync: All (${countAll})`);
+        updateSelectOptionText('adminUserTokenFilter', 'active', `🟢 Sync: Healthy (${countActiveToken})`);
         updateSelectOptionText('adminUserTokenFilter', 'expiring', `🟠 Expiring Soon (${countExpiringToken})`);
-        updateSelectOptionText('adminUserTokenFilter', 'expired', `🔴 Expired Sync (${countExpiredToken})`);
+        updateSelectOptionText('adminUserTokenFilter', 'expired', `🔴 Expired (${countExpiredToken})`);
         updateSelectOptionText('adminUserTokenFilter', 'unverified', `⚪ Unverified (${countUnverifiedToken})`);
 
-        // Dynamically update Action Buttons
+        // Dynamically update Tools Menu Action Counts
         const copyUnclBtn = document.querySelector('button[onclick*="copyUnclaimedRosterList"]');
         if (copyUnclBtn) copyUnclBtn.textContent = `📋 Copy Unclaimed (${countUnclaimed})`;
 
         const copyUnsyncBtn = document.querySelector('button[onclick*="copyUnsyncedTokensList"]');
         if (copyUnsyncBtn) copyUnsyncBtn.textContent = `📋 Copy Unsynced (${countExpiredToken + countUnverifiedToken})`;
 
+        const totalBadgeEl = document.getElementById('adminUserTotalBadge');
+        if (totalBadgeEl) {
+            totalBadgeEl.textContent = `${countMains} mains • ${countAlts} alts`;
+        }
+
         // Dynamically update subtitle summary counter
         const subEl = document.getElementById('adminUserSubtitleCounter');
         if (subEl) {
             if (searchVal || activeTab !== 'all' || tokenFilter !== 'all' || attrFilter !== 'all') {
-                subEl.innerHTML = `<span style="color:var(--accent); font-weight:bold;">Showing ${visibleCount} of ${rows.length} member(s)</span> • ${countMains} mains • ${countAlts} alts • ${countClaimed} claimed • ${countUnclaimed} unclaimed`;
+                subEl.innerHTML = `<span style="color:var(--accent); font-weight:bold;">Showing ${visibleCount} of ${rows.length}</span> • 🟢 ${countActive} active • 😴 ${countSleeping} sleeping • 🚪 ${countLeft} left • 🚫 ${countBanned} banned • ${countUnclaimed} unclaimed`;
             } else {
-                subEl.textContent = `${rows.length} total chief(s) • ${countMains} mains • ${countAlts} linked alt(s) • ${countClaimed} registered user(s) • ${countUnclaimed} unclaimed roster`;
+                subEl.textContent = `${rows.length} total • 🟢 ${countActive} active • 😴 ${countSleeping} sleeping • 🚪 ${countLeft} left • 🚫 ${countBanned} banned • ${countUnclaimed} unclaimed`;
             }
         }
 
@@ -34790,25 +35911,43 @@ const views = {
     };
 
     window.sortAdminUsersList = () => {
-        const sortVal = document.getElementById('adminUserSortFilter')?.value || 'name_asc';
+        const sortVal = document.getElementById('adminUserSortFilter')?.value || 'role_name';
         const tbody = document.getElementById('adminUsersTbody');
         if (!tbody) return;
-        const rows = Array.from(tbody.querySelectorAll('.admin-user-row'));
-        
-        rows.sort((a, b) => {
-            if (sortVal === 'name_asc') {
-                const nameA = (a.getAttribute('data-name-raw') || '').toLowerCase();
-                const nameB = (b.getAttribute('data-name-raw') || '').toLowerCase();
+        const allRows = Array.from(tbody.querySelectorAll('.admin-user-row'));
+        const roleWeight = { R5: 0, R4: 1, Member: 2 };
+
+        const mainRows = allRows.filter(r => !r.classList.contains('alt-character-row'));
+        const altsByOwner = new Map();
+        const orphanAlts = [];
+
+        allRows.filter(r => r.classList.contains('alt-character-row')).forEach(altRow => {
+            const oUid = altRow.getAttribute('data-owner-uid') || '';
+            if (oUid && mainRows.some(m => m.getAttribute('data-main-uid') === oUid)) {
+                if (!altsByOwner.has(oUid)) altsByOwner.set(oUid, []);
+                altsByOwner.get(oUid).push(altRow);
+            } else {
+                orphanAlts.push(altRow);
+            }
+        });
+
+        const compareFn = (a, b) => {
+            const nameA = (a.getAttribute('data-name-raw') || '').toLowerCase();
+            const nameB = (b.getAttribute('data-name-raw') || '').toLowerCase();
+            if (sortVal === 'role_name') {
+                const rwA = roleWeight[a.getAttribute('data-role') || 'Member'] ?? 9;
+                const rwB = roleWeight[b.getAttribute('data-role') || 'Member'] ?? 9;
+                if (rwA !== rwB) return rwA - rwB;
+                return nameA.localeCompare(nameB);
+            } else if (sortVal === 'name_asc') {
                 return nameA.localeCompare(nameB);
             } else if (sortVal === 'name_desc') {
-                const nameA = (a.getAttribute('data-name-raw') || '').toLowerCase();
-                const nameB = (b.getAttribute('data-name-raw') || '').toLowerCase();
                 return nameB.localeCompare(nameA);
             } else if (sortVal === 'furnace_desc') {
                 const fA = parseInt(a.getAttribute('data-furnace-score') || '0', 10);
                 const fB = parseInt(b.getAttribute('data-furnace-score') || '0', 10);
                 if (fB !== fA) return fB - fA;
-                return (a.getAttribute('data-name-raw') || '').localeCompare(b.getAttribute('data-name-raw') || '');
+                return nameA.localeCompare(nameB);
             } else if (sortVal === 'newest') {
                 const tA = parseInt(a.getAttribute('data-created-ms') || '0', 10);
                 const tB = parseInt(b.getAttribute('data-created-ms') || '0', 10);
@@ -34823,9 +35962,23 @@ const views = {
                 return gA - gB;
             }
             return 0;
-        });
+        };
 
-        rows.forEach(r => tbody.appendChild(r));
+        mainRows.sort(compareFn);
+        orphanAlts.sort(compareFn);
+
+        mainRows.forEach(mainRow => {
+            tbody.appendChild(mainRow);
+            const oUid = mainRow.getAttribute('data-main-uid');
+            if (oUid && altsByOwner.has(oUid)) {
+                altsByOwner.get(oUid).forEach(altRow => tbody.appendChild(altRow));
+            }
+        });
+        orphanAlts.forEach(altRow => tbody.appendChild(altRow));
+
+        if (typeof window.filterAdminUsersList === 'function') {
+            window.filterAdminUsersList(false);
+        }
     };
 
     window.refreshAdminUsers = async () => {
@@ -34875,13 +36028,7 @@ const views = {
     const isR5 = window.getAdminLevel(activeAdminUser) === 'R5';
     
     try {
-      const [usersSnap, rosterRawData, fcmSnap] = await Promise.all([
-        get(ref(db, 'users')).catch(() => ({ val: () => ({}), exists: () => false })),
-        window.fetchRoster(),
-        get(ref(db, 'fcmTokens')).catch(() => ({ val: () => ({}), exists: () => false }))
-      ]);
-      const users = (usersSnap && typeof usersSnap.val === 'function') ? (usersSnap.val() || {}) : {};
-      const fcmData = (fcmSnap && typeof fcmSnap.exists === 'function' && fcmSnap.exists()) ? (fcmSnap.val() || {}) : {};
+      const { users, rosterRawData, fcmData } = await window.fetchAdminUsersDirectoryData();
       
       await refreshIdToNameMap();
       if (window.deduplicateRosterLive) window.deduplicateRosterLive().catch(() => null);
@@ -37175,11 +38322,11 @@ const views = {
                 #adminTabNav::-webkit-scrollbar-track { background: transparent; }
                 .admin-tab-btn { flex-shrink: 0; user-select: none; }
               </style>
-              <button class="admin-tab-btn ${targetTab !== 'tab-bots' ? 'active' : ''}" data-tab="tab-tools" style="background:none; border:none; color:${targetTab !== 'tab-bots' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab !== 'tab-bots' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">🛠️ Daily Tools</button>
+              <button class="admin-tab-btn ${targetTab !== 'tab-bots' && targetTab !== 'tab-users' ? 'active' : ''}" data-tab="tab-tools" style="background:none; border:none; color:${targetTab !== 'tab-bots' && targetTab !== 'tab-users' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab !== 'tab-bots' && targetTab !== 'tab-users' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">🛠️ Daily Tools</button>
               <button class="admin-tab-btn ${targetTab === 'tab-bots' ? 'active' : ''}" data-tab="tab-bots" style="background:none; border:none; color:${targetTab === 'tab-bots' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab === 'tab-bots' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">🤖 Bots</button>
               <button class="admin-tab-btn" data-tab="tab-indev" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">🧪 In-Dev</button>
               <button class="admin-tab-btn" data-tab="tab-feedback" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">🎫 Tickets</button>
-              <button class="admin-tab-btn" data-tab="tab-users" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">👥 Users</button>
+              <button class="admin-tab-btn ${targetTab === 'tab-users' ? 'active' : ''}" data-tab="tab-users" style="background:none; border:none; color:${targetTab === 'tab-users' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab === 'tab-users' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">👥 Users</button>
               ${isR5 ? `<button class="admin-tab-btn" data-tab="tab-settings" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">⚙️ Settings</button>` : ''}
               <button class="admin-tab-btn" data-tab="tab-logs" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">📋 Logs</button>
               ${isR5 ? `<button class="admin-tab-btn" data-tab="tab-system" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">⚡ System</button>` : ''}
@@ -37187,7 +38334,7 @@ const views = {
           </div>
           
           <!-- Tab 1: Daily Tools -->
-          <div id="tab-tools" class="admin-tab-content" style="display:${targetTab !== 'tab-bots' ? 'block' : 'none'};">
+          <div id="tab-tools" class="admin-tab-content" style="display:${targetTab !== 'tab-bots' && targetTab !== 'tab-users' ? 'block' : 'none'};">
             <!-- Category 1: Active Alliance Events Tools -->
             <div style="background:var(--bg-main); padding:20px; border-radius:12px; border:1px solid var(--accent); margin-bottom:20px;">
               <h3 style="margin:0 0 5px 0; color:var(--accent); text-align:left; font-size:16px;">⚔️ Active Alliance Events Tools</h3>
@@ -37211,7 +38358,7 @@ const views = {
                 <button onclick="window.openMemberInviteModal()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(16,185,129,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">📢 Member Invite & Announcement Hub</button>
                 <button onclick="views.feedback()" style="background:linear-gradient(135deg, #06b6d4, #8b5cf6); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(6,182,212,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">💡 Feature & Bug Tracker</button>
                 <button onclick="views.admin('tab-users')" style="background:linear-gradient(135deg, #6366f1, #4f46e5); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(99,102,241,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">👥 Member Database & User Hub</button>
-                <button onclick="document.querySelector('.admin-tab-btn[data-tab=\'tab-users\']')?.click(); if(window.showToast) window.showToast('Click 🛠️ Repair ID next to any member in the table to swap or fix IDs!', 'info');" style="background:linear-gradient(135deg, #a855f7, #9333ea); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(168,85,247,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">🛠️ Chief Character & ID Repair</button>
+                <button onclick="document.querySelector('.admin-tab-btn[data-tab=\'tab-users\']')?.click(); if(window.showToast) window.showToast('Click ✏️ Edit next to any member to edit Profile, Game ID, Role, or Linked Alts!', 'info');" style="background:linear-gradient(135deg, #a855f7, #9333ea); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(168,85,247,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">🛠️ Chief Character & ID Repair</button>
                 <button onclick="window.openAdminAssignAltModal()" style="background:linear-gradient(135deg, #0284c7, #0369a1); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(2,132,199,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">🔗 Assign Alt to Main</button>
                 <button onclick="window.openNewMembersModal()" style="background:linear-gradient(135deg, #06b6d4, #3b82f6); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(6,182,212,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">🔔 Recent Member Signups</button>
                 <button id="syncAllSheetsBtn" onclick="window.syncAllSheetsToFirebase()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(16,185,129,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">⚡ Master Sync Sheets ➔ Firebase</button>
@@ -37581,40 +38728,24 @@ const views = {
               </div>
             </div>
 
-          <!-- Tab 2: Users -->
-          <div id="tab-users" class="admin-tab-content" style="display:none;">
-            <div style="display:flex; justify-content:flex-end; align-items:center; margin-bottom:15px; gap:10px;">
-                <button onclick="window.openAdminAssignAltModal()" style="background:linear-gradient(135deg, #0284c7, #0369a1); border:none; color:#fff; padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; display:flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(2,132,199,0.25); transition:0.2s;">
-                    <span>🔗</span> Assign Alt Account
-                </button>
-                <button onclick="window.refreshAdminUsers()" style="background:var(--card-bg); border:1px solid var(--border); color:var(--text-main); padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; display:flex; align-items:center; gap:6px; transition:0.2s;">
-                    <span id="adminRefreshIcon">🔄</span> Refresh User List
-                </button>
-            </div>
-              <div style="background:var(--bg-main); padding:15px; border-radius:12px; border:1px solid var(--accent); margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
-                <div>
-                  <h3 style="margin:0; color:var(--text-main);">Global Chief List Filter</h3>
-                  <p style="margin:5px 0 0 0; font-size:12px; color:var(--text-muted);">Permanently hide unregistered users from the Player Lookup list for everyone.</p>
-                </div>
-                <button onclick="window.toggleRosterFilter()" style="background:${globalRosterRegisteredOnly ? 'var(--success)' : 'var(--bg-main)'}; color:${globalRosterRegisteredOnly ? '#fff' : 'var(--text-main)'}; border:1px solid ${globalRosterRegisteredOnly ? 'transparent' : 'var(--border)'}; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:bold; min-width:100px;">
-                  ${globalRosterRegisteredOnly ? 'ON' : 'OFF'}
-                </button>
-              </div>
-
-              <div style="background:var(--bg-main); padding:15px; border-radius:12px; border:1px solid var(--accent); margin-bottom:20px;">
-                <div style="margin-bottom:15px;">
-                  <h3 style="margin:0; color:var(--accent);">👑 Staff Roles (Admins)</h3>
-                  <p style="margin:5px 0 0 0; font-size:12px; color:var(--text-muted);">List of players who currently have Admin Dashboard access. You can grant admin access directly from a player's profile card.</p>
-                </div>
-                <div id="adminStaffListContainer" style="display:flex; flex-direction:column; gap:8px;">
-                   <!-- Rendered by window.renderStaffRoles -->
-                </div>
-              </div>
-
-          <!-- Registered Users Table Section -->
-          <div style="background:var(--bg-main); padding:18px; border-radius:14px; border:1px solid var(--border); margin-bottom:20px;">
-            
+          <!-- Tab 2: Users (Option A Unified Master Directory + Floating Bulk Bar) -->
+          <div id="tab-users" class="admin-tab-content" style="display:${targetTab === 'tab-users' ? 'block' : 'none'};">
+            <div class="udb-shell">
             ${(() => {
+              window._adminUsersDirectoryIndex = new Map();
+              window._collapsedAltOwnerUids = window._collapsedAltOwnerUids || new Set();
+              if (!window._adminAltsCollapseSeeded) {
+                Object.entries(users).forEach(([uId, uObj]) => {
+                  if (!uObj) return;
+                  const hasAnyAlt = (uObj.altTokens && Object.keys(uObj.altTokens).length > 0)
+                    || (uObj.linkedAltsData && Object.keys(uObj.linkedAltsData).length > 0)
+                    || (Array.isArray(uObj.linkedGameIds) && uObj.linkedGameIds.length > 0)
+                    || (uObj.departedAlts && Object.keys(uObj.departedAlts).length > 0);
+                  if (hasAnyAlt) window._collapsedAltOwnerUids.add(uId);
+                });
+                window._adminAltsCollapseSeeded = true;
+              }
+
               // Calculate claimed mains, linked alts, and unclaimed roster members
               const registeredGids = new Set();
               const allAltsList = [];
@@ -37623,7 +38754,7 @@ const views = {
               Object.entries(users).forEach(([uid, u]) => {
                 const uGid = String(u.gameId || '').trim();
                 if (uGid) registeredGids.add(uGid.toLowerCase());
-                
+
                 const rMatch = rosterRawData && (rosterRawData[uGid] || Object.values(rosterRawData).find(rp => rp && String(rp.gameId || rp.id || rp.gid || '').trim() === uGid));
                 const rName = rMatch ? (rMatch.chiefName || rMatch.name) : '';
                 const ownerName = window.resolveChiefName(u.chiefName || u.name, uGid, uid, (idToNameMap && idToNameMap[uGid]) || rName);
@@ -37685,7 +38816,7 @@ const views = {
 
                   const pGid = rawGid.toLowerCase();
                   const pNameLower = rawName.toLowerCase();
-                  
+
                   let isClaimed = (pGid && registeredGids.has(pGid));
                   if (!isClaimed) {
                     isClaimed = Object.values(users).some(u => {
@@ -37696,7 +38827,7 @@ const views = {
                       return uName && uName === pNameLower;
                     });
                   }
-                  
+
                   if (isClaimed) {
                     if (pGid) claimedRosterGids.add(pGid);
                     if (pNameLower) claimedRosterGids.add(pNameLower);
@@ -37715,10 +38846,7 @@ const views = {
                   }
                 });
               }
-              return '';
-            })()}
 
-            ${(() => {
               // Calculate attribute and token counters
               const totalUsersCount = Object.keys(users).length;
               const userAltGidsSet = new Set();
@@ -37775,7 +38903,6 @@ const views = {
                   else if (s !== 'exempt') tokenUnverifiedCount++;
                 }
 
-                // Also count all alt tokens corresponding to alt rows in the table
                 const processedAltGids = new Set();
                 const checkAltTok = (aid, aTok) => {
                   const cleanAid = String(aid).trim();
@@ -37815,12 +38942,10 @@ const views = {
                 if (ms > 0 && (Date.now() - ms) <= (7 * 24 * 60 * 60 * 1000)) newSignupsCount++;
 
                 const uAltCount = processedAltGids.size;
-                if (uAltCount > 0) {
-                  hasAltsCount++;
-                }
+                if (uAltCount > 0) hasAltsCount++;
 
                 const adminLvl = window.getAdminLevel(u);
-                if (u.role === 'admin' || u.role === 'R5' || (adminLvl !== false && adminLvl !== 'User')) staffCount++;
+                if (u.role === 'admin' || u.role === 'R5' || u.role === 'R4' || (adminLvl !== false && adminLvl !== 'User')) staffCount++;
 
                 const isPush = u.pushEnabled === true || (u.fcmToken && fcmData[u.fcmToken]) || Object.values(fcmData).some(item => item && (item.uid === uid || (item.gameId && u.gameId && String(item.gameId) === String(u.gameId))));
                 if (isPush) pushEnabledCount++;
@@ -37850,148 +38975,198 @@ const views = {
                 });
               }
 
+              const anyAltsExpanded = Object.entries(users).some(([uid, u]) => {
+                const hasAlt = u && ((u.altTokens && Object.keys(u.altTokens).length > 0) || (u.linkedAltsData && Object.keys(u.linkedAltsData).length > 0) || (Array.isArray(u.linkedGameIds) && u.linkedGameIds.length > 0));
+                return hasAlt && !window._collapsedAltOwnerUids.has(uid);
+              });
+
+              const curPopTab = window.currentAdminUserPopulationTab || 'mains';
+
               return `
-                <!-- Search & Filter Controls Bar -->
-                <div style="display:flex; flex-direction:column; gap:14px; margin-bottom:18px; background:var(--card-bg); padding:16px; border-radius:14px; border:1px solid var(--border);">
-                  
-                  <!-- Top Row: Title & Primary Segmented View Switcher -->
-                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                    <div>
-                      <div style="font-weight:bold; font-size:16px; color:var(--text-main); display:flex; align-items:center; gap:8px;">
-                        👥 Alliance Members & Player Database
-                      </div>
-                      <div id="adminUserSubtitleCounter" style="font-size:12px; color:var(--text-muted); margin-top:2px;">
-                        ${totalMembersCount} total • 🟢 ${activeMembersCount} active • 😴 ${sleepingMembersCount} sleeping • 🚪 ${leftMembersCount} left • 🚫 ${bannedMembersCount} banned • ${totalMainsCount} mains • ${totalAltsCount} alts • ${unclaimedCount} unclaimed
-                      </div>
+                <!-- Compact Unified Header -->
+                <header class="udb-header-card">
+                  <div class="udb-header-meta">
+                    <div class="udb-title-row">
+                      <h3 class="udb-title">👥 Alliance Members &amp; Player Database</h3>
+                      <span id="adminUserTotalBadge" class="udb-meta-pill">${totalMainsCount} mains • ${totalAltsCount} alts</span>
+                      <span id="adminPublicFilterStatusBadge" class="udb-meta-pill ${globalRosterRegisteredOnly ? 'is-on' : ''}">Public Filter: ${globalRosterRegisteredOnly ? 'ON' : 'OFF'}</span>
                     </div>
-
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                      <!-- Add Player Button -->
-                      <button onclick="window.openAddPlayerModal()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:7px 16px; border-radius:10px; font-size:12.5px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 3px 10px rgba(16,185,129,0.3); transition:0.2s;" onmouseover="this.style.transform='translateY(-1px)';" onmouseout="this.style.transform='translateY(0)';" title="Add a new player or character to the alliance database & roster">
-                        ➕ Add Player
-                      </button>
-
-                      <!-- Primary Segmented Switcher -->
-                      <div style="display:inline-flex; background:var(--bg-main); padding:3px; border-radius:10px; border:1px solid var(--border); gap:4px; flex-wrap:wrap;">
-                        <button class="admin-user-filter-tab" data-tab="all" onclick="window.setAdminUserPopulationTab('all', this)" style="background:transparent; color:var(--text-muted); border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                          👥 All (${totalMembersCount})
-                        </button>
-                        <button class="admin-user-filter-tab" data-tab="active" onclick="window.setAdminUserPopulationTab('active', this)" style="background:transparent; color:var(--text-muted); border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                          🟢 Active (${activeMembersCount})
-                        </button>
-                        <button class="admin-user-filter-tab" data-tab="sleeping" onclick="window.setAdminUserPopulationTab('sleeping', this)" style="background:transparent; color:var(--text-muted); border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                          😴 Sleeping (${sleepingMembersCount})
-                        </button>
-                        <button class="admin-user-filter-tab" data-tab="left" onclick="window.setAdminUserPopulationTab('left', this)" style="background:transparent; color:var(--text-muted); border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                          🚪 Left (${leftMembersCount})
-                        </button>
-                        <button class="admin-user-filter-tab" data-tab="banned" onclick="window.setAdminUserPopulationTab('banned', this)" style="background:transparent; color:var(--text-muted); border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                          🚫 Banned (${bannedMembersCount})
-                        </button>
-                        <button class="admin-user-filter-tab active" data-tab="mains" onclick="window.setAdminUserPopulationTab('mains', this)" style="background:#3b82f6; color:#fff; border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                          ⭐ Mains (${totalMainsCount})
-                        </button>
-                        <button class="admin-user-filter-tab" data-tab="alts" onclick="window.setAdminUserPopulationTab('alts', this)" style="background:transparent; color:var(--text-muted); border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                          🎭 Alts (${totalAltsCount})
-                        </button>
-                        <button class="admin-user-filter-tab" data-tab="claimed" onclick="window.setAdminUserPopulationTab('claimed', this)" style="background:transparent; color:var(--text-muted); border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                          ✅ Claimed (${totalClaimedCount})
-                        </button>
-                        <button class="admin-user-filter-tab" data-tab="unclaimed" onclick="window.setAdminUserPopulationTab('unclaimed', this)" style="background:transparent; color:var(--text-muted); border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                          ⚠️ Unclaimed (${unclaimedCount})
-                        </button>
-                      </div>
+                    <div id="adminUserSubtitleCounter" class="udb-subtitle">
+                      ${totalMembersCount} total • 🟢 ${activeMembersCount} active • 😴 ${sleepingMembersCount} sleeping • 🚪 ${leftMembersCount} left • 🚫 ${bannedMembersCount} banned • ${unclaimedCount} unclaimed
                     </div>
                   </div>
 
-                  <!-- Bottom Row: Search + Attributes + Token + Sort + Copy Action Button -->
-                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <!-- Search Input -->
-                    <div style="position:relative; flex:2 1 220px; min-width:200px;">
-                      <input type="text" id="adminUserSearchInput" oninput="window.filterAdminUsersList(true)" placeholder="🔍 Search Name, Game ID, or Email..." style="width:100%; padding:9px 30px 9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:13px; font-weight:bold; box-sizing:border-box;">
-                      <button onclick="let i=document.getElementById('adminUserSearchInput'); if(i){i.value=''; window.filterAdminUsersList(true); i.focus();}" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer; font-weight:bold; font-size:14px;">✕</button>
+                  <div class="udb-header-actions">
+                    <button type="button" onclick="window.openAddPlayerModal()" class="udb-btn udb-btn-primary" title="Add a new player or character to the alliance database & roster">
+                      ➕ Add Player
+                    </button>
+                    <button type="button" onclick="window.openAdminAssignAltModal()" class="udb-btn udb-btn-accent" title="Link or reassign an alt account to a main chief">
+                      🔗 Assign Alt
+                    </button>
+
+                    <button type="button" id="adminUsersToolsBtn" popovertarget="adminUsersToolsPopover" class="udb-btn">
+                      Tools &#9662;
+                    </button>
+                    <div id="adminUsersToolsPopover" popover="auto" class="udb-popover">
+                      <button type="button" id="toggleAllAltsCollapseBtn" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.toggleAllAltsCollapse()">
+                        <span id="toggleAllAltsIcon">👥</span>
+                        <span id="toggleAllAltsText">${anyAltsExpanded ? 'Collapse All Alts' : 'Expand All Alts'}</span>
+                      </button>
+                      <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.copyUnclaimedRosterList()">
+                        📋 Copy Unclaimed (${unclaimedCount})
+                      </button>
+                      <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.copyUnsyncedTokensList()">
+                        📋 Copy Unsynced (${tokenExpiredCount + tokenUnverifiedCount})
+                      </button>
+                      <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.openMemberInviteModal()">
+                        📢 Share Member Invite
+                      </button>
+                      <div class="udb-popover-divider"></div>
+                      <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.openBulkMembershipManagerModal()">
+                        ⚡ Bulk Manage Status
+                      </button>
+                      <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.refreshAdminUsers()">
+                        <span id="adminRefreshIcon">🔄</span> Refresh User List
+                      </button>
                     </div>
 
-                    <!-- Feature Attributes Selector with Live Counters -->
-                    <select id="adminUserAttrFilter" onchange="window.filterAdminUsersList(true)" style="flex:1 1 170px; min-width:160px; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:12px; font-weight:bold; cursor:pointer; outline:none; box-sizing:border-box;">
-                      <option value="all">🏷️ Attributes: All (${totalMembersCount})</option>
-                      <option value="active_members">🟢 Active Members (${activeMembersCount})</option>
-                      <option value="sleeping_members">😴 Sleeping / Hiatus (${sleepingMembersCount})</option>
-                      <option value="left_members">🚪 Left Alliance (${leftMembersCount})</option>
-                      <option value="banned_members">🚫 Banned (${bannedMembersCount})</option>
-                      <option value="push_on">🔔 Push: Enabled (${pushEnabledCount})</option>
-                      <option value="push_off">🔕 Push: Disabled (${pushDisabledCount})</option>
-                      <option value="alts">👥 Accounts with Alts (${hasAltsCount})</option>
-                      <option value="all_alts">🔗 All Linked Alts (${totalAltsCount})</option>
-                      <option value="new">🆕 New Signups (${newSignupsCount})</option>
-                      <option value="enrolled">🎁 Gift Codes (${giftCodesCount})</option>
-                      <option value="staff">👑 R4/R5 Staff (${staffCount})</option>
-                    </select>
+                    <button type="button" id="adminUsersSettingsBtn" popovertarget="adminUsersSettingsPopover" class="udb-btn">
+                      Settings &#9662;
+                    </button>
+                    <div id="adminUsersSettingsPopover" popover="auto" class="udb-popover udb-popover--settings">
+                      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                        <span style="font-size:12.5px; font-weight:800;">Directory Visibility</span>
+                        <span id="adminSettingsFilterStatusChip" class="udb-meta-pill ${globalRosterRegisteredOnly ? 'is-on' : ''}">${globalRosterRegisteredOnly ? 'ON' : 'OFF'}</span>
+                      </div>
+                      <label style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; font-size:12px; color:var(--text-muted); cursor:${isR5 ? 'pointer' : 'not-allowed'}; line-height:1.4;">
+                        <span>Hide unregistered players from public Player Lookup</span>
+                        <input id="adminPublicFilterToggle" type="checkbox" ${globalRosterRegisteredOnly ? 'checked' : ''} ${isR5 ? '' : 'disabled'} onchange="window.toggleRosterFilter(this.checked)" style="margin-top:2px; width:16px; height:16px; accent-color:#10b981; cursor:${isR5 ? 'pointer' : 'not-allowed'}; flex-shrink:0;" />
+                      </label>
+                      ${!isR5 ? `<div style="margin-top:8px; font-size:11px; color:var(--text-muted);">🛡️ Only R5 Leader can toggle public visibility.</div>` : ''}
+                    </div>
+                  </div>
+                </header>
 
-                    <!-- 30-Day Token Status Selector with Live Counters -->
-                    <select id="adminUserTokenFilter" onchange="window.filterAdminUsersList(true)" style="flex:1 1 150px; min-width:140px; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:12px; font-weight:bold; cursor:pointer; outline:none; box-sizing:border-box;">
-                      <option value="all">🛡️ Token: All (${totalMembersCount})</option>
-                      <option value="active">🟢 Active Sync (${tokenActiveCount})</option>
+                <!-- Compact Filter Strip & Search Toolbar -->
+                <section class="udb-toolbar-card">
+                  <div class="udb-pill-strip" role="tablist" aria-label="Player population filters">
+                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'all' ? 'active' : ''}" data-tab="all" onclick="window.setAdminUserPopulationTab('all', this)">
+                      👥 All (${totalMembersCount})
+                    </button>
+                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'active' ? 'active' : ''}" data-tab="active" onclick="window.setAdminUserPopulationTab('active', this)">
+                      🟢 Active (${activeMembersCount})
+                    </button>
+                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'sleeping' ? 'active' : ''}" data-tab="sleeping" onclick="window.setAdminUserPopulationTab('sleeping', this)">
+                      😴 Sleeping (${sleepingMembersCount})
+                    </button>
+                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'left' ? 'active' : ''}" data-tab="left" onclick="window.setAdminUserPopulationTab('left', this)">
+                      🚪 Left (${leftMembersCount})
+                    </button>
+                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'banned' ? 'active' : ''}" data-tab="banned" onclick="window.setAdminUserPopulationTab('banned', this)">
+                      🚫 Banned (${bannedMembersCount})
+                    </button>
+                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'mains' ? 'active' : ''}" data-tab="mains" onclick="window.setAdminUserPopulationTab('mains', this)" style="${curPopTab === 'mains' ? 'background:#3b82f6; color:#fff;' : ''}">
+                      ⭐ Mains (${totalMainsCount})
+                    </button>
+                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'alts' ? 'active' : ''}" data-tab="alts" onclick="window.setAdminUserPopulationTab('alts', this)">
+                      🎭 Alts (${totalAltsCount})
+                    </button>
+                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'claimed' ? 'active' : ''}" data-tab="claimed" onclick="window.setAdminUserPopulationTab('claimed', this)">
+                      ✅ Claimed (${totalClaimedCount})
+                    </button>
+                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'unclaimed' ? 'active' : ''}" data-tab="unclaimed" onclick="window.setAdminUserPopulationTab('unclaimed', this)">
+                      ⚠️ Unclaimed (${unclaimedCount})
+                    </button>
+                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'staff' ? 'active' : ''}" data-tab="staff" onclick="window.setAdminUserPopulationTab('staff', this)">
+                      👑 Staff (${staffCount})
+                    </button>
+                  </div>
+
+                  <div class="udb-filters-grid">
+                    <div class="udb-search-wrap">
+                      <input type="text" id="adminUserSearchInput" oninput="window.filterAdminUsersList(true)" placeholder="🔍 Search Name, Game ID, Email, or Alt..." class="udb-input" />
+                      <button type="button" onclick="let i=document.getElementById('adminUserSearchInput'); if(i){i.value=''; window.filterAdminUsersList(true); i.focus();}" class="udb-search-clear" aria-label="Clear search">✕</button>
+                    </div>
+
+                    <select id="adminUserTokenFilter" onchange="window.filterAdminUsersList(true)" aria-label="Filter by 30d Sync" class="udb-select">
+                      <option value="all">🛡️ 30d Sync: All (${totalMembersCount})</option>
+                      <option value="active">🟢 Sync: Healthy (${tokenActiveCount})</option>
                       <option value="expiring">🟠 Expiring Soon (${tokenExpiringCount})</option>
-                      <option value="expired">🔴 Expired Sync (${tokenExpiredCount})</option>
+                      <option value="expired">🔴 Expired (${tokenExpiredCount})</option>
                       <option value="unverified">⚪ Unverified (${tokenUnverifiedCount})</option>
                     </select>
 
-                    <!-- Sort Selector -->
-                    <select id="adminUserSortFilter" onchange="window.sortAdminUsersList()" style="flex:1 1 150px; min-width:140px; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:12px; font-weight:bold; cursor:pointer; outline:none; box-sizing:border-box;">
-                      <option value="name_asc">🔤 Sort: Name (A-Z)</option>
-                      <option value="name_desc">🔤 Sort: Name (Z-A)</option>
-                      <option value="furnace_desc">🔥 Furnace (High ➔ Low)</option>
-                      <option value="newest">🕒 Newest Signups</option>
-                      <option value="oldest">⌛ Oldest Signups</option>
-                      <option value="gid_asc">🔢 Game ID (Asc)</option>
+                    <select id="adminUserAttrFilter" onchange="window.filterAdminUsersList(true)" aria-label="Filter by features" class="udb-select">
+                      <option value="all">🏷️ Features: All (${totalMembersCount})</option>
+                      <option value="push_on">🔔 Push: Enabled (${pushEnabledCount})</option>
+                      <option value="push_off">🔕 Push: Disabled (${pushDisabledCount})</option>
+                      <option value="enrolled">🎁 Gift Codes (${giftCodesCount})</option>
+                      <option value="new">🆕 New Signups (${newSignupsCount})</option>
+                      <option value="alts">👥 Accounts with Alts (${hasAltsCount})</option>
                     </select>
 
-                    <!-- Bulk Manage Status Button -->
-                    <button onclick="window.openBulkMembershipManagerModal()" style="background:rgba(6,182,212,0.14); color:#06b6d4; border:1px solid rgba(6,182,212,0.35); padding:9px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; gap:5px;" onmouseover="this.style.background='rgba(6,182,212,0.25)'" onmouseout="this.style.background='rgba(6,182,212,0.14)'" title="Open interactive Bulk Membership Status Manager & Paste Importer">
-                      ⚡ Bulk Manage Status
-                    </button>
-
-                    <!-- Toggle All Alts Collapse Button -->
-                    <button id="toggleAllAltsCollapseBtn" onclick="window.toggleAllAltsCollapse()" style="background:rgba(168,85,247,0.12); color:#c084fc; border:1px solid rgba(168,85,247,0.35); padding:9px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; gap:5px;" onmouseover="this.style.background='rgba(168,85,247,0.22)'" onmouseout="this.style.background='rgba(168,85,247,0.12)'" title="Expand or collapse all linked alt character rows across the whole table">
-                      <span id="toggleAllAltsIcon">👥</span> <span id="toggleAllAltsText">Collapse Alts</span>
-                    </button>
-
-                    <!-- Copy Unclaimed Button -->
-                    <button onclick="window.copyUnclaimedRosterList()" style="background:rgba(239,68,68,0.12); color:#ef4444; border:1px solid rgba(239,68,68,0.3); padding:9px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s; white-space:nowrap; flex-shrink:0;" onmouseover="this.style.background='rgba(239,68,68,0.2)'" onmouseout="this.style.background='rgba(239,68,68,0.12)'" title="Copy all unclaimed alliance roster members">
-                      📋 Copy Unclaimed (${unclaimedCount})
-                    </button>
-
-                    <!-- Copy Unsynced Tokens Button -->
-                    <button onclick="window.copyUnsyncedTokensList()" style="background:rgba(245,158,11,0.12); color:#f59e0b; border:1px solid rgba(245,158,11,0.35); padding:9px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; gap:5px;" onmouseover="this.style.background='rgba(245,158,11,0.22)'" onmouseout="this.style.background='rgba(245,158,11,0.12)'" title="Copy all alliance characters with expired or unverified in-game sync tokens">
-                      📋 Copy Unsynced (${tokenExpiredCount + tokenUnverifiedCount})
-                    </button>
-
-                    <!-- Share Member Invite Button -->
-                    <button onclick="window.openMemberInviteModal()" style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.35); padding:9px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; gap:5px;" onmouseover="this.style.background='rgba(16,185,129,0.22)'" onmouseout="this.style.background='rgba(16,185,129,0.12)'" title="Open Alliance Member Onboarding & Invite Hub with Discord, Mail, and Chat templates">
-                      📢 Share Member Invite
-                    </button>
+                    <select id="adminUserSortFilter" onchange="window.sortAdminUsersList()" aria-label="Sort players" class="udb-select">
+                      <option value="role_name">👑 Sort: Rank &amp; Name</option>
+                      <option value="name_asc">🔤 Sort: Name (A–Z)</option>
+                      <option value="name_desc">🔤 Sort: Name (Z–A)</option>
+                      <option value="furnace_desc">🔥 Furnace (High–Low)</option>
+                      <option value="gid_asc">🔢 Game ID (Asc)</option>
+                      <option value="newest">🕒 Newest Signups</option>
+                      <option value="oldest">⌛ Oldest Signups</option>
+                    </select>
                   </div>
-                </div>
+                </section>
               `;
             })()}
 
-            <div style="overflow-x:auto; min-height:300px; padding-bottom:80px;">
-              <table style="width:100%; border-collapse:collapse; text-align:left;">
-                <thead>
-                  <tr style="border-bottom:2px solid var(--border); color:var(--text-muted); font-size:12px; text-transform:uppercase;">
-                    <th style="width:36px; padding:12px 6px; text-align:center;">
-                      <input type="checkbox" id="adminUserSelectAllCheckbox" onchange="window.toggleSelectAllAdminUsers(this.checked)" title="Select all visible members">
-                    </th>
-                    <th style="padding:12px 10px;">Chief & ID</th>
-                    <th style="padding:12px 10px;">Roster & 30d Sync</th>
-                    <th style="padding:12px 10px;">Email & Signup Date</th>
-                    <th style="padding:12px 10px; text-align:right;">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="adminUsersTbody">
+            <div class="udb-table-card">
+              <div class="udb-table-wrap">
+                <table id="adminUsersTable" class="udb-table">
+                  <thead>
+                    <tr>
+                      <th style="width:36px; text-align:center;">
+                        <input type="checkbox" id="adminUserSelectAllCheckbox" onchange="window.toggleSelectAllAdminUsers(this.checked)" title="Select all visible members" style="width:15px; height:15px; accent-color:var(--accent); cursor:pointer;" />
+                      </th>
+                      <th>Player</th>
+                      <th>Furnace</th>
+                      <th>Status</th>
+                      <th>30d Sync</th>
+                      <th style="text-align:right;">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminUsersTbody">
       `;
-      
+
+      const formatStatusBadgeHtml = (status) => {
+        if (status === 'sleeping') {
+          return `<span class="udb-tag" style="color:#a5b4fc; border-color:rgba(99,102,241,0.4); background:rgba(99,102,241,0.14);"><span style="width:6px; height:6px; border-radius:50%; background:#818cf8; display:inline-block;"></span>Sleeping</span>`;
+        }
+        if (status === 'left') {
+          return `<span class="udb-tag" style="color:#f59e0b; border-color:rgba(245,158,11,0.4); background:rgba(245,158,11,0.14);"><span style="width:6px; height:6px; border-radius:50%; background:#f59e0b; display:inline-block;"></span>Left</span>`;
+        }
+        if (status === 'banned') {
+          return `<span class="udb-tag" style="color:#ef4444; border-color:rgba(239,68,68,0.4); background:rgba(239,68,68,0.14);"><span style="width:6px; height:6px; border-radius:50%; background:#ef4444; display:inline-block;"></span>Banned</span>`;
+        }
+        return `<span class="udb-tag" style="color:#10b981; border-color:rgba(16,185,129,0.35); background:rgba(16,185,129,0.12);"><span style="width:6px; height:6px; border-radius:50%; background:#10b981; display:inline-block;"></span>Active</span>`;
+      };
+
+      const formatFurnacePillHtml = (furnaceRaw, onClickJs) => {
+        if (!furnaceRaw) {
+          return `<span class="udb-tag" style="color:var(--text-muted);">—</span>`;
+        }
+        const normF = window.normalizeAdminDrawerFurnaceValue ? window.normalizeAdminDrawerFurnaceValue(furnaceRaw) : furnaceRaw;
+        const label = normF ? (normF.startsWith('FC') ? normF.replace(/\s+/g, '') : `Lv ${normF}`) : String(furnaceRaw);
+        return `<button type="button" onclick="${onClickJs}" class="udb-tag" style="cursor:pointer; color:var(--text-main); font-weight:700;" title="Click to edit player & furnace">${window.getFurnaceIconHtml(furnaceRaw, 18)} <span>${escapeHTML(label)}</span></button>`;
+      };
+
+      const resolveStaffRole = (u, gidStr) => {
+        if (String(gidStr) === '318843189') return 'R5';
+        const lvl = window.getAdminLevel(u);
+        if (lvl === 'R5' || u.role === 'R5' || u.role === 'admin') return 'R5';
+        if (lvl === 'R4' || u.role === 'R4') return 'R4';
+        return 'Member';
+      };
+
       const userEntries = Object.entries(users).map(([uid, u]) => {
         let createdMs = 0;
         if (u.createdAt) {
@@ -38000,29 +39175,28 @@ const views = {
           createdMs = Number(u.timestamp);
         }
         const isNew = createdMs > 0 && (Date.now() - createdMs) <= (7 * 24 * 60 * 60 * 1000);
-        return { uid, u, createdMs, isNew };
+        const uGidStr = String(u.gameId || '').trim();
+        const role = resolveStaffRole(u, uGidStr);
+        const rMatch = rosterRawData && (rosterRawData[uGidStr] || Object.values(rosterRawData).find(rp => rp && String(rp.gameId || rp.id || rp.gid || '').trim() === uGidStr));
+        const rName = rMatch ? (rMatch.chiefName || rMatch.name) : '';
+        const resolvedName = window.resolveChiefName(u.chiefName || u.name, uGidStr, uid, (idToNameMap && idToNameMap[uGidStr]) || rName);
+        return { uid, u, createdMs, isNew, role, sortName: (resolvedName || '').toLowerCase() };
       });
 
-      // Sort alphabetically by name initially for clean roster directory
+      const roleWeightInit = { R5: 0, R4: 1, Member: 2 };
       userEntries.sort((a, b) => {
-        const uGidA = String(a.u.gameId || '').trim();
-        const uGidB = String(b.u.gameId || '').trim();
-        const rMatchA = rosterRawData && (rosterRawData[uGidA] || Object.values(rosterRawData).find(rp => rp && String(rp.gameId || rp.id || rp.gid || '').trim() === uGidA));
-        const rMatchB = rosterRawData && (rosterRawData[uGidB] || Object.values(rosterRawData).find(rp => rp && String(rp.gameId || rp.id || rp.gid || '').trim() === uGidB));
-        const rNameA = rMatchA ? (rMatchA.chiefName || rMatchA.name) : '';
-        const rNameB = rMatchB ? (rMatchB.chiefName || rMatchB.name) : '';
-        const nameA = window.resolveChiefName(a.u.chiefName || a.u.name, uGidA, a.uid, (idToNameMap && idToNameMap[uGidA]) || rNameA).toLowerCase();
-        const nameB = window.resolveChiefName(b.u.chiefName || b.u.name, uGidB, b.uid, (idToNameMap && idToNameMap[uGidB]) || rNameB).toLowerCase();
-        return nameA.localeCompare(nameB);
+        const rw = (roleWeightInit[a.role] ?? 9) - (roleWeightInit[b.role] ?? 9);
+        if (rw !== 0) return rw;
+        return a.sortName.localeCompare(b.sortName);
       });
 
       for (const item of userEntries) {
-        const { uid, u, createdMs, isNew } = item;
+        const { uid, u, createdMs, isNew, role: staffRole } = item;
         const uGidStr = String(u.gameId || '').trim();
         const rMatch = rosterRawData && (rosterRawData[uGidStr] || Object.values(rosterRawData).find(rp => rp && String(rp.gameId || rp.id || rp.gid || '').trim() === uGidStr));
         const rChiefName = rMatch ? (rMatch.chiefName || rMatch.name) : '';
         let cName = window.resolveChiefName(u.chiefName || u.name, uGidStr, uid, (idToNameMap && idToNameMap[uGidStr]) || rChiefName);
-        
+
         if (!cName || /^\d+$/.test(cName)) {
           if (rChiefName && !/^\d+$/.test(rChiefName)) cName = window.cleanChiefName(rChiefName);
           else if (uGidStr && idToNameMap && idToNameMap[uGidStr]) cName = idToNameMap[uGidStr];
@@ -38030,11 +39204,10 @@ const views = {
           else cName = 'Unknown User';
         }
 
-        const isAdminUser = u.role === 'admin' || u.role === 'R5' || (window.getAdminLevel(u) !== false && window.getAdminLevel(u) !== 'User');
-        const hasAvatar = (typeof avatarMap !== 'undefined' && avatarMap && avatarMap[uGidStr]) || (u.avatar && u.avatar.length > 5);
+        const isAdminUser = staffRole === 'R5' || staffRole === 'R4';
+        const hasAvatar = Boolean((typeof avatarMap !== 'undefined' && avatarMap && avatarMap[uGidStr]) || (u.avatar && u.avatar.length > 5));
         const avatarSrc = window.getAvatarUrl(uGidStr, cName);
 
-        // Check if roster entry exists in rosterRawData
         let rEntry = null;
         if (rosterRawData) {
           rEntry = Object.values(rosterRawData).find(p => {
@@ -38047,19 +39220,11 @@ const views = {
 
         const furnaceLv = (rEntry && rEntry.furnaceLevel) || u.furnaceLevel || u.stove_lv || '';
         const furnaceScore = window.getFurnaceNumericValue(furnaceLv);
-        const isEnrolled = (rEntry && (rEntry.giftCodes === true || rEntry.giftCodes === 'TRUE' || (typeof rEntry.giftCodes === 'string' && rEntry.giftCodes.toLowerCase().trim() === 'true')));
+        const isEnrolled = Boolean(rEntry && (rEntry.giftCodes === true || rEntry.giftCodes === 'TRUE' || (typeof rEntry.giftCodes === 'string' && rEntry.giftCodes.toLowerCase().trim() === 'true')));
 
         const memStatus = window.normalizeMembershipStatus(u.membershipStatus || u.status || (rEntry && (rEntry.membershipStatus || rEntry.status)));
-        let memStatusPill = `<span style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">🟢 Active</span>`;
-        if (memStatus === 'sleeping') {
-          memStatusPill = `<span style="background:rgba(99,102,241,0.15); color:#a5b4fc; border:1px solid rgba(99,102,241,0.35); padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">😴 Sleeping</span>`;
-        } else if (memStatus === 'left') {
-          memStatusPill = `<span style="background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.4); padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">🚪 Left Alliance</span>`;
-        } else if (memStatus === 'banned') {
-          memStatusPill = `<span style="background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.4); padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">🚫 Banned</span>`;
-        }
+        const memStatusPill = formatStatusBadgeHtml(memStatus);
 
-        // Collect all alts for this user (including active, left, and banned alts)
         const altGidsSet = new Set();
         if (u.altTokens && typeof u.altTokens === 'object') {
           Object.keys(u.altTokens).forEach(aid => altGidsSet.add(String(aid).trim()));
@@ -38076,25 +39241,44 @@ const views = {
         const userAltGids = Array.from(altGidsSet);
         const totalAlts = userAltGids.length;
 
+        // Pre-resolve alts summary for drawer chips & search indexing
+        const resolvedAltsForIndex = [];
+        userAltGids.forEach(agid => {
+          const altGidStr = String(agid).trim();
+          const aTok = (u.altTokens && u.altTokens[altGidStr]) || {};
+          const aData = (u.linkedAltsData && u.linkedAltsData[altGidStr]) || {};
+          const aDep = (u.departedAlts && u.departedAlts[altGidStr]) || {};
+          let aName = window.resolveChiefName(aTok.nickname || aTok.name || aTok.chiefName || aData.name || aData.chiefName || aDep.name, altGidStr, '', (idToNameMap && idToNameMap[altGidStr]));
+          let aFurnace = aTok.stove_lv || aTok.furnaceLevel || aData.stove_lv || aData.furnaceLevel || '';
+          const aREntry = rosterRawData && (rosterRawData[altGidStr] || rosterRawData[aName] || Object.values(rosterRawData).find(r => r && (String(r.gameId || r.id || r.gid) === altGidStr || (r.chiefName && r.chiefName.toLowerCase() === aName.toLowerCase()))));
+          if (aREntry) {
+            if (!aFurnace) aFurnace = aREntry.furnaceLevel || aREntry.stove_lv || '';
+            if (!aName || aName.startsWith('Alt (') || /^\d+$/.test(aName)) aName = aREntry.chiefName || aREntry.name || aName;
+          }
+          if (!aName || /^\d+$/.test(aName)) aName = (idToNameMap && idToNameMap[altGidStr]) || `Alt (${altGidStr})`;
+          resolvedAltsForIndex.push({
+            gameId: altGidStr,
+            name: aName,
+            furnace: aFurnace,
+            status: window.normalizeMembershipStatus(aTok.membershipStatus || aTok.status || aData.membershipStatus || aData.status || aDep.membershipStatus || (aREntry && (aREntry.membershipStatus || aREntry.status)) || memStatus)
+          });
+        });
+
         const tokenStatus = window.getMemberTokenStatus(u);
         let rowTokenStatus = (tokenStatus.status === 'expiring_soon') ? 'expiring' : (tokenStatus.status || 'unverified');
         if (memStatus !== 'active' || u.banned || u.isBanned || u.deleted || u.isDeleted) {
           rowTokenStatus = 'exempt';
         }
-        let tokenPill = `<span style="background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border); padding:3px 8px; border-radius:10px; font-size:11px;">⚪ Unverified</span>`;
+        let tokenPill = `<span class="udb-tag" style="color:var(--text-muted);">Unverified</span>`;
         if (rowTokenStatus === 'exempt') {
-          tokenPill = tokenStatus.badge || `<span style="background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border); padding:3px 8px; border-radius:10px; font-size:11px;">⚪ Exempt</span>`;
+          tokenPill = `<span class="udb-tag" style="color:var(--text-muted);">Exempt</span>`;
         } else if (rowTokenStatus === 'active') {
-          tokenPill = `<span style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">🟢 ${tokenStatus.daysLeft}d Sync</span>`;
+          tokenPill = `<span class="udb-tag" style="color:#10b981; border-color:rgba(16,185,129,0.35); background:rgba(16,185,129,0.1);">✓ ${tokenStatus.daysLeft}d Sync</span>`;
         } else if (rowTokenStatus === 'expiring') {
-          tokenPill = `<span style="background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.4); padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">🟠 ${tokenStatus.daysLeft}d Expiring</span>`;
+          tokenPill = `<span class="udb-tag" style="color:#f59e0b; border-color:rgba(245,158,11,0.4); background:rgba(245,158,11,0.12);">⚠ ${tokenStatus.daysLeft}d Exp</span>`;
         } else if (rowTokenStatus === 'expired') {
-          tokenPill = `<span style="background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.4); padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">🔴 Expired Sync</span>`;
+          tokenPill = `<span class="udb-tag" style="color:#ef4444; border-color:rgba(239,68,68,0.4); background:rgba(239,68,68,0.12);">✕ Expired</span>`;
         }
-
-        let rosterInfoHtml = '';
-        if (furnaceLv) rosterInfoHtml += `<span onclick="window.openAdminEditFurnaceModal('${escapeHTML(cName)}', '${uGidStr}', '${furnaceLv}')" style="cursor:pointer; display:inline-flex; align-items:center;" title="Click to Edit Furnace Level">${window.getFurnaceIconHtml(furnaceLv, 32)}</span>`;
-        if (isEnrolled) rosterInfoHtml += `<span style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">✅ Enrolled</span>`;
 
         let altSyncedCount = 0;
         if (totalAlts > 0 && u.altTokens) {
@@ -38108,16 +39292,52 @@ const views = {
 
         const isPush = u.pushEnabled === true || (u.fcmToken && fcmData[u.fcmToken]) || Object.values(fcmData).some(item => item && (item.uid === uid || (item.gameId && u.gameId && String(item.gameId) === String(u.gameId))));
 
+        const rowKey = `user:${uid}`;
+        const safeRowKeyJs = escapeHTML(rowKey.replace(/'/g, "\\'"));
+        const safeNameJs = escapeHTML(cName.replace(/'/g, "\\'"));
+        const altNamesSearchStr = resolvedAltsForIndex.map(a => `${a.name} ${a.gameId}`).join(' ').toLowerCase();
+        const isOwnerCollapsed = Boolean(window._collapsedAltOwnerUids && window._collapsedAltOwnerUids.has(uid));
+
+        window._adminUsersDirectoryIndex.set(rowKey, {
+          rowKey,
+          uid,
+          ownerUid: uid,
+          ownerName: cName,
+          isAlt: false,
+          isClaimed: true,
+          name: cName,
+          gameId: uGidStr,
+          email: u.email || '',
+          furnace: furnaceLv,
+          membershipStatus: memStatus,
+          role: staffRole,
+          hasAvatar,
+          syncStatus: rowTokenStatus,
+          syncDays: tokenStatus.daysLeft || 0,
+          createdMs,
+          alts: resolvedAltsForIndex
+        });
+
+        const sleepBtnHtml = memStatus === 'sleeping'
+          ? `<button type="button" onclick="window.updateMemberStatus('${safeNameJs}', '${escapeHTML(uGidStr)}', '${escapeHTML(uid)}', 'active', 'Woken up by admin', false)" class="udb-btn udb-btn-sm" style="color:#10b981; border-color:rgba(16,185,129,0.4);" title="Wake Up (Set to Active)" aria-label="Wake Up (Set to Active)">⏰ Wake</button>`
+          : (memStatus === 'active'
+            ? `<button type="button" onclick="window.updateMemberStatus('${safeNameJs}', '${escapeHTML(uGidStr)}', '${escapeHTML(uid)}', 'sleeping', 'Put on break / sleeping by admin', false)" class="udb-btn udb-btn-sm" style="color:#a5b4fc;" title="Put to Sleep (Hiatus)">😴 Sleep</button>`
+            : `<button type="button" onclick="window.updateMemberStatus('${safeNameJs}', '${escapeHTML(uGidStr)}', '${escapeHTML(uid)}', 'active', 'Restored to active by admin', false)" class="udb-btn udb-btn-sm" style="color:#10b981;" title="Wake Up (Set to Active)">⏰ Wake</button>`);
+
         html += `
-          <tr class="admin-user-row" 
-              data-name="${escapeHTML(cName.toLowerCase())}" 
+          <tr class="admin-user-row"
+              data-row-key="${escapeHTML(rowKey)}"
+              data-main-uid="${escapeHTML(uid)}"
+              data-role="${escapeHTML(staffRole)}"
+              data-name="${escapeHTML(cName.toLowerCase())}"
               data-name-raw="${escapeHTML(cName)}"
-              data-gid="${escapeHTML(uGidStr.toLowerCase())}" 
-              data-email="${escapeHTML((u.email || '').toString().toLowerCase())}" 
-              data-is-new="${isNew ? 'true' : 'false'}" 
-              data-is-admin="${isAdminUser ? 'true' : 'false'}" 
-              data-has-alts="${totalAlts > 0 ? 'true' : 'false'}" 
-              data-is-enrolled="${isEnrolled ? 'true' : 'false'}" 
+              data-gid="${escapeHTML(uGidStr.toLowerCase())}"
+              data-email="${escapeHTML((u.email || '').toString().toLowerCase())}"
+              data-alt-names="${escapeHTML(altNamesSearchStr)}"
+              data-is-new="${isNew ? 'true' : 'false'}"
+              data-is-admin="${isAdminUser ? 'true' : 'false'}"
+              data-has-alts="${totalAlts > 0 ? 'true' : 'false'}"
+              data-is-enrolled="${isEnrolled ? 'true' : 'false'}"
               data-token-status="${rowTokenStatus}"
               data-alt-synced-count="${altSyncedCount}"
               data-membership-status="${memStatus}"
@@ -38126,129 +39346,58 @@ const views = {
               data-push-enabled="${isPush ? 'true' : 'false'}"
               data-furnace-score="${furnaceScore}"
               data-created-ms="${createdMs}"
-              style="border-bottom:1px solid var(--border); transition:0.2s; ${memStatus === 'sleeping' ? 'opacity:0.85; background:rgba(99,102,241,0.03);' : (memStatus === 'left' ? 'opacity:0.75; background:rgba(245,158,11,0.03);' : (memStatus === 'banned' ? 'opacity:0.65; background:rgba(239,68,68,0.04);' : ''))}">
-            
-            <td style="padding:12px 6px; text-align:center;">
-              <input type="checkbox" class="admin-user-select-checkbox" data-name="${escapeHTML(cName)}" data-gid="${escapeHTML(uGidStr)}" data-uid="${escapeHTML(uid)}" data-is-alt="false" onchange="window.toggleSelectAdminUser(this)">
+              style="${memStatus === 'sleeping' ? 'opacity:0.88;' : (memStatus === 'left' ? 'opacity:0.78;' : (memStatus === 'banned' ? 'opacity:0.7;' : ''))}">
+
+            <td style="text-align:center;">
+              <input type="checkbox" class="admin-user-select-checkbox" data-name="${escapeHTML(cName)}" data-gid="${escapeHTML(uGidStr)}" data-uid="${escapeHTML(uid)}" data-is-alt="false" onchange="window.toggleSelectAdminUser(this)" style="width:15px; height:15px; accent-color:var(--accent); cursor:pointer;" />
             </td>
 
-            <td style="padding:12px 10px;">
-              <div style="display:flex; align-items:center; gap:12px;">
-                <div style="width:40px; height:40px; border-radius:50%; overflow:hidden; background:var(--card-bg); flex-shrink:0; border:2px solid ${memStatus === 'sleeping' ? '#818cf8' : (memStatus === 'left' ? '#f59e0b' : (memStatus === 'banned' ? '#ef4444' : 'var(--accent)'))}; display:flex; align-items:center; justify-content:center;">
-                  <img src="${avatarSrc}" style="width:100%; height:100%; object-fit:cover;" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(cName)}&background=3b82f6&color=fff&bold=true&size=128';">
+            <td>
+              <div class="udb-player-cell">
+                ${totalAlts > 0 ? `
+                <button type="button"
+                        onclick="window.togglePlayerAltsCollapse('${escapeHTML(uid)}', event)"
+                        id="alt-toggle-btn-${escapeHTML(uid)}"
+                        data-owner-uid="${escapeHTML(uid)}"
+                        aria-expanded="${isOwnerCollapsed ? 'false' : 'true'}"
+                        class="alt-toggle-pill-btn udb-chevron-btn"
+                        title="Show/hide ${totalAlts} linked alt character(s)">
+                  <span class="alt-toggle-arrow" id="alt-arrow-${escapeHTML(uid)}">${isOwnerCollapsed ? '▸' : '▾'}</span>
+                </button>` : `<span class="udb-chevron-spacer"></span>`}
+
+                <div class="udb-avatar" style="border-color:${memStatus === 'sleeping' ? '#818cf8' : (memStatus === 'left' ? '#f59e0b' : (memStatus === 'banned' ? '#ef4444' : 'var(--accent)'))};">
+                  <img src="${avatarSrc}" alt="${escapeHTML(cName)}" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(cName)}&background=3b82f6&color=fff&bold=true&size=128';" />
                 </div>
-                <div style="display:flex; flex-direction:column; gap:2px;">
-                  <div style="font-weight:bold; font-size:14px; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <span>${escapeHTML(cName)}</span>
-                    ${memStatus !== 'active' ? memStatusPill : ''}
-                    ${isAdminUser ? `<span style="background:rgba(234,179,8,0.15); color:#eab308; border:1px solid rgba(234,179,8,0.4); padding:2px 8px; border-radius:12px; font-size:10px; font-weight:bold;">👑 ${u.role === 'R5' ? 'R5 LEADER' : 'R4 STAFF'}</span>` : ''}
-                    ${isNew ? `<span style="background:rgba(59,130,246,0.15); color:#3b82f6; border:1px solid rgba(59,130,246,0.4); padding:2px 8px; border-radius:12px; font-size:10px; font-weight:bold;">✨ NEW</span>` : ''}
-                    ${totalAlts > 0 ? `
-                    <button onclick="window.togglePlayerAltsCollapse('${escapeHTML(uid)}', event)" 
-                            id="alt-toggle-btn-${escapeHTML(uid)}" 
-                            data-owner-uid="${escapeHTML(uid)}"
-                            class="alt-toggle-pill-btn" 
-                            style="background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.35); padding:2px 8px; border-radius:12px; font-size:10.5px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:0.2s;" 
-                            onmouseover="this.style.background='rgba(168,85,247,0.25)';" 
-                            onmouseout="this.style.background='rgba(168,85,247,0.15)';" 
-                            title="Click to show/hide ${totalAlts} linked alt character(s)">
-                      <span>👥 ${totalAlts} Alt${totalAlts === 1 ? '' : 's'}</span>
-                      <span class="alt-toggle-arrow" id="alt-arrow-${escapeHTML(uid)}" style="font-size:9px; transition:transform 0.2s ease; display:inline-block;">${(window._collapsedAltOwnerUids && window._collapsedAltOwnerUids.has(uid)) ? '▶' : '▼'}</span>
-                    </button>` : ''}
-                  </div>
-                  <div style="font-family:monospace; font-size:12px; color:var(--text-muted); font-weight:bold;">
-                    ID: ${escapeHTML(uGidStr || 'N/A')}
-                  </div>
-                </div>
-              </div>
-            </td>
 
-            <td style="padding:12px 10px;">
-              <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
-                ${tokenPill}
-                ${rosterInfoHtml}
-                ${isPush ? `<span style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;" title="Push Notifications Enabled">🔔 Push</span>` : `<span style="background:rgba(255,255,255,0.05); color:var(--text-muted); border:1px solid var(--border); padding:3px 8px; border-radius:10px; font-size:11px;" title="Push Notifications Disabled">🔕 No Push</span>`}
-              </div>
-            </td>
-
-            <td style="padding:12px 10px;">
-              <div style="display:flex; flex-direction:column; gap:2px;">
-                <div style="color:var(--text-main); font-size:12.5px; font-weight:500;">${escapeHTML(u.email || 'No email')}</div>
-                <div style="color:var(--text-muted); font-size:11px;">Joined: ${createdMs ? new Date(createdMs).toLocaleDateString() : 'N/A'}</div>
-              </div>
-            </td>
-
-            <td style="padding:12px 10px; text-align:right;">
-              <div class="user-actions-container" style="position:relative; display:inline-block; text-align:left;">
-                <button onclick="window.toggleUserActionsMenu('actions-menu-${uid}', event)" 
-                        style="background:var(--card-bg); border:1px solid var(--border); color:var(--text-main); padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s ease;" 
-                        onmouseover="this.style.borderColor='var(--accent)';" 
-                        onmouseout="this.style.borderColor='var(--border)';"
-                        title="Open Actions Menu">
-                  ⚡ Actions <span style="font-size:9px; opacity:0.7;">▼</span>
-                </button>
-                <div id="actions-menu-${uid}" class="actions-dropdown-content" style="display:none; position:absolute; right:0; top:calc(100% + 4px); background:#0f172a; border:1px solid rgba(255,255,255,0.15); border-radius:10px; box-shadow:0 10px 25px -5px rgba(0,0,0,0.7), 0 0 15px rgba(0,0,0,0.3); min-width:215px; padding:6px; z-index:9999; backdrop-filter:blur(12px);">
-                  <div style="padding:4px 8px 2px 8px; font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Profile & Edits</div>
-                  <div onclick="window.closeAllUserActionMenus(); window.openAdminEditChiefNameModal('${escapeHTML(cName.replace(/'/g, "\\'"))}', '${uGidStr}', '${uid}', false);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#38bdf8; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(56,189,248,0.15)';" onmouseout="this.style.background='transparent';">
-                    <span style="font-size:14px;">✏️</span> Edit Chief Name
+                <div style="min-width:0;">
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <span style="font-weight:700; font-size:13.5px; color:var(--text-main);">${escapeHTML(cName)}</span>
+                    ${staffRole === 'R5' ? `<span class="udb-tag udb-tag--role-r5">R5</span>` : (staffRole === 'R4' ? `<span class="udb-tag udb-tag--role-r4">R4</span>` : '')}
+                    ${isNew ? `<span class="udb-tag" style="color:#38bdf8; border-color:rgba(56,189,248,0.4);">NEW</span>` : ''}
+                    ${totalAlts > 0 ? `<span class="udb-tag udb-tag--alt">${totalAlts} alt${totalAlts === 1 ? '' : 's'}</span>` : ''}
                   </div>
-                  <div onclick="window.closeAllUserActionMenus(); views.roster(); setTimeout(() => { const i=document.getElementById('playerLookupSelect'); if(i){ i.value='${escapeHTML(cName.replace(/'/g, "\\'"))}'; i.dispatchEvent(new Event('input')); const f=document.querySelector('.custom-dropdown-item'); if(f) f.click(); } }, 150);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--text-main); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(56,189,248,0.15)'; this.style.color='#38bdf8';" onmouseout="this.style.background='transparent'; this.style.color='var(--text-main)';">
-                    <span style="font-size:14px;">👁️</span> View Profile
-                  </div>
-                  <div onclick="window.closeAllUserActionMenus(); window.openAdminEditFurnaceModal('${escapeHTML(cName)}', '${uGidStr}', '${furnaceLv || ''}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--text-main); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(249,115,22,0.15)'; this.style.color='#f97316';" onmouseout="this.style.background='transparent'; this.style.color='var(--text-main)';">
-                    <span style="font-size:14px;">🔥</span> Edit Furnace Level
-                  </div>
-
-                  <div style="height:1px; background:rgba(255,255,255,0.08); margin:4px 0;"></div>
-                  <div style="padding:4px 8px 2px 8px; font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Status & Roles</div>
-                  ${memStatus === 'sleeping' ? `
-                  <div onclick="window.closeAllUserActionMenus(); window.updateMemberStatus('${escapeHTML(cName.replace(/'/g, "\\'"))}', '${uGidStr}', '${uid}', 'active', 'Woken up by admin', false);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#10b981; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(16,185,129,0.15)';" onmouseout="this.style.background='transparent';">
-                    <span style="font-size:14px;">⏰</span> Wake Up (Set to Active)
-                  </div>` : (memStatus === 'active' ? `
-                  <div onclick="window.closeAllUserActionMenus(); window.updateMemberStatus('${escapeHTML(cName.replace(/'/g, "\\'"))}', '${uGidStr}', '${uid}', 'sleeping', 'Put on break / sleeping by admin', false);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#a5b4fc; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(99,102,241,0.15)';" onmouseout="this.style.background='transparent';">
-                    <span style="font-size:14px;">😴</span> Put to Sleep (Hiatus)
-                  </div>` : '')}
-                  <div onclick="window.closeAllUserActionMenus(); window.openChangeMembershipStatusModal('${escapeHTML(cName.replace(/'/g, "\\'"))}', '${uGidStr}', '${uid}', '${memStatus}', false);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#38bdf8; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(56,189,248,0.15)';" onmouseout="this.style.background='transparent';">
-                    <span style="font-size:14px;">🛡️</span> Membership Status
-                  </div>
-                  ${(isAdminUser && u.gameId != 318843189) ? `
-                  <div onclick="window.closeAllUserActionMenus(); window.revokeAdmin('${u.gameId}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#eab308; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(234,179,8,0.15)';" onmouseout="this.style.background='transparent';">
-                    <span style="font-size:14px;">👑</span> Revoke Staff Role
-                  </div>` : (!isAdminUser && u.gameId ? `
-                  <div onclick="window.closeAllUserActionMenus(); window.grantAdmin('${u.gameId}', 'R4');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#10b981; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(16,185,129,0.15)';" onmouseout="this.style.background='transparent';">
-                    <span style="font-size:14px;">👑</span> Grant Staff Role (R4)
-                  </div>` : '')}
-
-                  <div style="height:1px; background:rgba(255,255,255,0.08); margin:4px 0;"></div>
-                  <div style="padding:4px 8px 2px 8px; font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Account Tools</div>
-                  <div onclick="window.closeAllUserActionMenus(); window.adminManageAltsPrompt('${uid}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--text-main); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.color='#3b82f6';" onmouseout="this.style.background='transparent'; this.style.color='var(--text-main)';">
-                    <span style="font-size:14px;">🔗</span> Manage Linked Alts
-                  </div>
-                  <div onclick="window.closeAllUserActionMenus(); window.openAdminRepairUserModal('${uid}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--text-main); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(168,85,247,0.15)'; this.style.color='#c084fc';" onmouseout="this.style.background='transparent'; this.style.color='var(--text-main)';">
-                    <span style="font-size:14px;">🛠️</span> Repair Game ID
-                  </div>
-                  ${(memStatus === 'active' && !u.banned && !u.isBanned && !u.deleted && !u.isDeleted && (tokenStatus.status === 'expired' || tokenStatus.status === 'unverified' || tokenStatus.status === 'expiring')) ? `
-                  <div onclick="window.closeAllUserActionMenus(); window.copyTokenReminderMessage('${escapeHTML(cName.replace(/'/g, "\\'"))}', '${uGidStr}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#f59e0b; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(245,158,11,0.15)';" onmouseout="this.style.background='transparent';">
-                    <span style="font-size:14px;">📋</span> Copy Sync Reminder
-                  </div>` : ''}
-                  ${hasAvatar ? `
-                  <div class="delete-avatar-btn" data-id="${u.gameId}" onclick="window.closeAllUserActionMenus();" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--danger); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(239,68,68,0.15)';" onmouseout="this.style.background='transparent';">
-                    <span style="font-size:14px;">🖼️</span> Delete Custom Avatar
-                  </div>` : ''}
-
-                  <div style="height:1px; background:rgba(255,255,255,0.08); margin:4px 0;"></div>
-                  <div style="padding:4px 8px 2px 8px; font-size:10px; font-weight:800; color:#ef4444; text-transform:uppercase; letter-spacing:0.5px;">Danger Zone</div>
-                  <div onclick="window.closeAllUserActionMenus(); window.adminDeletePlayer('${escapeHTML(cName.replace(/'/g, "\\'"))}', '${uGidStr}', '${uid}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#ef4444; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(239,68,68,0.18)';" onmouseout="this.style.background='transparent';">
-                    <span style="font-size:14px;">🗑️</span> Delete Player Permanently
+                  <div style="font-family:monospace; font-size:11.5px; color:var(--text-muted); margin-top:2px;">
+                    ID ${escapeHTML(uGidStr || 'N/A')}
                   </div>
                 </div>
               </div>
             </td>
 
+            <td style="white-space:nowrap;">${formatFurnacePillHtml(furnaceLv, `window.openAdminPlayerEditorDrawer('${safeRowKeyJs}')`)}</td>
+            <td style="white-space:nowrap;">${memStatusPill}</td>
+            <td style="white-space:nowrap;">${tokenPill}</td>
+
+            <td style="text-align:right; white-space:nowrap;">
+              <div class="udb-row-actions">
+                <button type="button" onclick="window.openAdminPlayerEditorDrawer('${safeRowKeyJs}')" class="udb-btn udb-btn-sm">✏️ Edit</button>
+                ${sleepBtnHtml}
+                <button type="button" onclick="window.openAdminRowMoreMenu('${safeRowKeyJs}', this, event)" class="udb-more-btn" aria-label="More actions for ${escapeHTML(cName)}" title="More actions">⋯</button>
+              </div>
+            </td>
           </tr>
         `;
 
-        // Render dedicated sub-rows for each linked alt character
+        // Render dedicated indented sub-rows for each linked alt character
         if (totalAlts > 0) {
           userAltGids.forEach(agid => {
             const altGidStr = String(agid).trim();
@@ -38257,21 +39406,14 @@ const views = {
             const aDep = (u.departedAlts && u.departedAlts[altGidStr]) || {};
             let altName = window.resolveChiefName(aTok.nickname || aTok.name || aTok.chiefName || aData.name || aData.chiefName || aDep.name, altGidStr, '', (idToNameMap && idToNameMap[altGidStr]));
             let altFurnace = aTok.stove_lv || aTok.furnaceLevel || aData.stove_lv || aData.furnaceLevel || '';
-            const rEntry = rosterRawData && (rosterRawData[altGidStr] || rosterRawData[altName] || Object.values(rosterRawData).find(r => r && (String(r.gameId || r.id || r.gid) === altGidStr || (r.chiefName && r.chiefName.toLowerCase() === altName.toLowerCase()))));
-            if (rEntry) {
-              if (!altFurnace) altFurnace = rEntry.furnaceLevel || rEntry.stove_lv || '';
-              if (!altName || altName.startsWith('Alt (') || /^\d+$/.test(altName)) altName = rEntry.chiefName || rEntry.name || altName;
+            const altREntry = rosterRawData && (rosterRawData[altGidStr] || rosterRawData[altName] || Object.values(rosterRawData).find(r => r && (String(r.gameId || r.id || r.gid) === altGidStr || (r.chiefName && r.chiefName.toLowerCase() === altName.toLowerCase()))));
+            if (altREntry) {
+              if (!altFurnace) altFurnace = altREntry.furnaceLevel || altREntry.stove_lv || '';
+              if (!altName || altName.startsWith('Alt (') || /^\d+$/.test(altName)) altName = altREntry.chiefName || altREntry.name || altName;
             }
             if (!altName || /^\d+$/.test(altName)) altName = (idToNameMap && idToNameMap[altGidStr]) || `Alt (${altGidStr})`;
-            const altMemStatus = window.normalizeMembershipStatus(aTok.membershipStatus || aTok.status || aData.membershipStatus || aData.status || aDep.membershipStatus || (rEntry && (rEntry.membershipStatus || rEntry.status)) || memStatus);
-            let altMemPill = `<span style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); padding:2px 6px; border-radius:10px; font-size:10px; font-weight:bold;">🟢 Active</span>`;
-            if (altMemStatus === 'sleeping') {
-              altMemPill = `<span style="background:rgba(99,102,241,0.15); color:#a5b4fc; border:1px solid rgba(99,102,241,0.35); padding:2px 6px; border-radius:10px; font-size:10px; font-weight:bold;">😴 Sleeping</span>`;
-            } else if (altMemStatus === 'left') {
-              altMemPill = `<span style="background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.4); padding:2px 6px; border-radius:10px; font-size:10px; font-weight:bold;">🚪 Left</span>`;
-            } else if (altMemStatus === 'banned') {
-              altMemPill = `<span style="background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.4); padding:2px 6px; border-radius:10px; font-size:10px; font-weight:bold;">🚫 Banned</span>`;
-            }
+            const altMemStatus = window.normalizeMembershipStatus(aTok.membershipStatus || aTok.status || aData.membershipStatus || aData.status || aDep.membershipStatus || (altREntry && (altREntry.membershipStatus || altREntry.status)) || memStatus);
+            const altMemPill = formatStatusBadgeHtml(altMemStatus);
 
             const altStat = (typeof window.getAltTokenStatus === 'function')
               ? window.getAltTokenStatus({ ...aData, ...aTok, ...aDep, membershipStatus: altMemStatus })
@@ -38280,15 +39422,15 @@ const views = {
             if (altMemStatus !== 'active' || (u.departedAlts && u.departedAlts[altGidStr]) || aTok.banned || aTok.deleted) {
               altTokenStatus = 'exempt';
             }
-            let altTokenPill = `<span style="background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border); padding:2px 8px; border-radius:10px; font-size:11px;">⚪ Unverified Alt</span>`;
+            let altTokenPill = `<span class="udb-tag" style="color:var(--text-muted);">Unverified</span>`;
             if (altTokenStatus === 'exempt') {
-              altTokenPill = altStat.badge || `<span style="background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border); padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold;">⚪ Exempt</span>`;
+              altTokenPill = `<span class="udb-tag" style="color:var(--text-muted);">Exempt</span>`;
             } else if (altTokenStatus === 'active') {
-              altTokenPill = `<span style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold;">🟢 ${altStat.daysLeft}d Alt Sync</span>`;
+              altTokenPill = `<span class="udb-tag" style="color:#10b981; border-color:rgba(16,185,129,0.35); background:rgba(16,185,129,0.1);">✓ ${altStat.daysLeft}d Sync</span>`;
             } else if (altTokenStatus === 'expiring') {
-              altTokenPill = `<span style="background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.4); padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold;">🟠 ${altStat.daysLeft}d Alt Sync</span>`;
+              altTokenPill = `<span class="udb-tag" style="color:#f59e0b; border-color:rgba(245,158,11,0.4); background:rgba(245,158,11,0.12);">⚠ ${altStat.daysLeft}d Exp</span>`;
             } else if (altTokenStatus === 'expired') {
-              altTokenPill = `<span style="background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.4); padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold;">🔴 Expired Alt Sync</span>`;
+              altTokenPill = `<span class="udb-tag" style="color:#ef4444; border-color:rgba(239,68,68,0.4); background:rgba(239,68,68,0.12);">✕ Expired</span>`;
             }
 
             const altFurnaceScore = window.getFurnaceNumericValue(altFurnace);
@@ -38296,28 +39438,52 @@ const views = {
             const altShowInEvents = (typeof aData.showInEvents === 'boolean')
               ? aData.showInEvents
               : (typeof aTok.showInEvents === 'boolean' ? aTok.showInEvents : false);
-            const altEventsPillHtml = `
-              <button type="button"
-                      data-alt-events-pill="${altGidStr}"
-                      data-show-in-events="${altShowInEvents ? 'true' : 'false'}"
-                      onclick="event.stopPropagation(); window.toggleAltEventVisibility('${altGidStr}', '${escapeHTML(uid)}', '${escapeHTML(altName.replace(/'/g, "\\'"))}', null, this)"
-                      style="background:${altShowInEvents ? 'rgba(16,185,129,0.15)' : 'rgba(100,116,139,0.18)'}; color:${altShowInEvents ? '#10b981' : '#94a3b8'}; border:1px solid ${altShowInEvents ? 'rgba(16,185,129,0.4)' : 'rgba(148,163,184,0.3)'}; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition:0.2s;"
-                      title="${altShowInEvents ? 'Click to hide this alt from event lists (unless active)' : 'Click to include this alt in all alliance events'}">
-                ${altShowInEvents ? '📅 Events: ON' : '📅 Events: OFF'}
-              </button>`;
 
-            const isOwnerCollapsed = Boolean(window._collapsedAltOwnerUids && window._collapsedAltOwnerUids.has(uid));
+            const altRowKey = `alt:${uid}:${altGidStr}`;
+            const safeAltRowKeyJs = escapeHTML(altRowKey.replace(/'/g, "\\'"));
+            const safeAltNameJs = escapeHTML(altName.replace(/'/g, "\\'"));
+            const altHasAvatar = Boolean(typeof avatarMap !== 'undefined' && avatarMap && avatarMap[altGidStr]);
+
+            window._adminUsersDirectoryIndex.set(altRowKey, {
+              rowKey: altRowKey,
+              uid,
+              ownerUid: uid,
+              ownerName: cName,
+              isAlt: true,
+              isClaimed: true,
+              name: altName,
+              gameId: altGidStr,
+              email: u.email || '',
+              furnace: altFurnace,
+              membershipStatus: altMemStatus,
+              role: 'Member',
+              hasAvatar: altHasAvatar,
+              syncStatus: altTokenStatus,
+              syncDays: altStat.daysLeft || 0,
+              createdMs,
+              alts: [],
+              showInEvents: altShowInEvents
+            });
+
+            const altSleepBtnHtml = altMemStatus === 'sleeping'
+              ? `<button type="button" onclick="window.updateMemberStatus('${safeAltNameJs}', '${escapeHTML(altGidStr)}', '${escapeHTML(uid)}', 'active', 'Woken up by admin', true)" class="udb-btn udb-btn-sm" style="color:#10b981; border-color:rgba(16,185,129,0.4);" title="Wake Up (Set to Active)">⏰ Wake</button>`
+              : (altMemStatus === 'active'
+                ? `<button type="button" onclick="window.updateMemberStatus('${safeAltNameJs}', '${escapeHTML(altGidStr)}', '${escapeHTML(uid)}', 'sleeping', 'Put on break / sleeping by admin', true)" class="udb-btn udb-btn-sm" style="color:#a5b4fc;" title="Put to Sleep (Hiatus)">😴 Sleep</button>`
+                : `<button type="button" onclick="window.updateMemberStatus('${safeAltNameJs}', '${escapeHTML(altGidStr)}', '${escapeHTML(uid)}', 'active', 'Restored to active by admin', true)" class="udb-btn udb-btn-sm" style="color:#10b981;" title="Wake Up (Set to Active)">⏰ Wake</button>`);
 
             html += `
-              <tr class="admin-user-row alt-character-row alt-of-${escapeHTML(uid)}" 
-                  data-name="${escapeHTML(altName.toLowerCase())}" 
+              <tr class="admin-user-row alt-character-row alt-of-${escapeHTML(uid)}"
+                  data-row-key="${escapeHTML(altRowKey)}"
+                  data-role="Member"
+                  data-name="${escapeHTML(altName.toLowerCase())}"
                   data-name-raw="${escapeHTML(altName)}"
-                  data-gid="${escapeHTML(altGidStr.toLowerCase())}" 
-                  data-email="${escapeHTML((u.email || '').toString().toLowerCase())}" 
-                  data-is-new="false" 
-                  data-is-admin="false" 
-                  data-has-alts="false" 
-                  data-is-enrolled="false" 
+                  data-gid="${escapeHTML(altGidStr.toLowerCase())}"
+                  data-email="${escapeHTML((u.email || '').toString().toLowerCase())}"
+                  data-alt-names=""
+                  data-is-new="false"
+                  data-is-admin="false"
+                  data-has-alts="false"
+                  data-is-enrolled="false"
                   data-token-status="${altTokenStatus}"
                   data-membership-status="${altMemStatus}"
                   data-is-claimed="true"
@@ -38326,95 +39492,50 @@ const views = {
                   data-alt-collapsed="${isOwnerCollapsed ? 'true' : 'false'}"
                   data-furnace-score="${altFurnaceScore}"
                   data-created-ms="${createdMs}"
-                  style="border-bottom:1px solid rgba(255,255,255,0.05); background:rgba(30,41,59,0.35); ${isOwnerCollapsed ? 'display:none;' : ''} ${altMemStatus === 'left' ? 'opacity:0.75;' : (altMemStatus === 'banned' ? 'opacity:0.65;' : '')}">
-                
-                <td style="padding:10px 6px; text-align:center;">
-                  <input type="checkbox" class="admin-user-select-checkbox" data-name="${escapeHTML(altName)}" data-gid="${escapeHTML(altGidStr)}" data-uid="${escapeHTML(uid)}" data-is-alt="true" onchange="window.toggleSelectAdminUser(this)">
+                  style="${isOwnerCollapsed ? 'display:none;' : ''} ${altMemStatus === 'left' ? 'opacity:0.78;' : (altMemStatus === 'banned' ? 'opacity:0.7;' : '')}">
+
+                <td style="text-align:center;">
+                  <input type="checkbox" class="admin-user-select-checkbox" data-name="${escapeHTML(altName)}" data-gid="${escapeHTML(altGidStr)}" data-uid="${escapeHTML(uid)}" data-is-alt="true" onchange="window.toggleSelectAdminUser(this)" style="width:15px; height:15px; accent-color:var(--accent); cursor:pointer;" />
                 </td>
 
-                <td style="padding:10px 10px 10px 30px;">
-                  <div style="display:flex; align-items:center; gap:10px;">
-                    <span style="color:var(--text-muted); font-size:16px;">↳</span>
-                    <div style="width:32px; height:32px; border-radius:50%; overflow:hidden; background:rgba(168,85,247,0.15); flex-shrink:0; border:1.5px solid rgba(168,85,247,0.4);">
-                      <img src="${altAvatarSrc}" style="width:100%; height:100%; object-fit:cover;" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(altName)}&background=a855f7&color=fff&bold=true&size=128';">
+                <td style="padding-left:34px;">
+                  <div class="udb-player-cell">
+                    <span style="color:var(--text-muted); font-size:14px;">↳</span>
+                    <div class="udb-avatar udb-avatar--alt">
+                      <img src="${altAvatarSrc}" alt="${escapeHTML(altName)}" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(altName)}&background=a855f7&color=fff&bold=true&size=128';" />
                     </div>
-                    <div style="display:flex; flex-direction:column; gap:2px;">
-                      <div style="font-weight:bold; font-size:13px; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                        <span>${escapeHTML(altName)}</span>
-                        ${altMemStatus !== 'active' ? altMemPill : ''}
-                        <span style="background:rgba(168,85,247,0.12); color:#c084fc; border:1px solid rgba(168,85,247,0.3); padding:1px 6px; border-radius:10px; font-size:10px; font-weight:bold;">🎭 Alt of ${escapeHTML(cName)}</span>
+                    <div style="min-width:0;">
+                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span class="udb-tag udb-tag--alt">ALT</span>
+                        <span style="font-weight:700; font-size:13px; color:var(--text-main);">${escapeHTML(altName)}</span>
+                        <button type="button"
+                                data-alt-events-pill="${escapeHTML(altGidStr)}"
+                                data-show-in-events="${altShowInEvents ? 'true' : 'false'}"
+                                onclick="event.stopPropagation(); window.toggleAltEventVisibility('${escapeHTML(altGidStr)}', '${escapeHTML(uid)}', '${safeAltNameJs}', null, this)"
+                                class="udb-tag"
+                                style="cursor:pointer; color:${altShowInEvents ? '#10b981' : 'var(--text-muted)'}; border-color:${altShowInEvents ? 'rgba(16,185,129,0.4)' : 'var(--border)'};"
+                                title="${altShowInEvents ? 'Hide alt from events' : 'Include alt in alliance events'}">
+                          ${altShowInEvents ? '📅 Events: ON' : '📅 Events: OFF'}
+                        </button>
                       </div>
-                      <div style="font-family:monospace; font-size:11.5px; color:var(--text-muted); font-weight:bold;">
-                        ID: ${escapeHTML(altGidStr)}
-                      </div>
-                    </div>
-                  </div>
-                </td>
-
-                <td style="padding:10px 10px;">
-                  <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
-                    ${altTokenPill}
-                    ${altEventsPillHtml}
-                    ${altFurnace ? `<span onclick="window.openAdminEditFurnaceModal('${escapeHTML(altName)}', '${altGidStr}', '${altFurnace}')" style="cursor:pointer; display:inline-flex; align-items:center;" title="Click to Edit Furnace Level">${window.getFurnaceIconHtml(altFurnace, 28)}</span>` : ''}
-                  </div>
-                </td>
-
-                <td style="padding:10px 10px;">
-                  <div style="display:flex; flex-direction:column; gap:2px;">
-                    <div style="color:var(--text-muted); font-size:11.5px;">Main: <strong style="color:var(--text-main);">${escapeHTML(cName)}</strong></div>
-                    <div style="color:var(--text-muted); font-size:11px; opacity:0.8;">${escapeHTML(u.email || 'No email')}</div>
-                  </div>
-                </td>
-
-                <td style="padding:10px 10px; text-align:right;">
-                  <div class="user-actions-container" style="position:relative; display:inline-block; text-align:left;">
-                    <button onclick="window.toggleUserActionsMenu('actions-menu-alt-${altGidStr}', event)" 
-                            style="background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.25); color:#c084fc; padding:5px 10px; border-radius:8px; font-size:11.5px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s ease;" 
-                            onmouseover="this.style.background='rgba(168,85,247,0.18)'; this.style.borderColor='rgba(168,85,247,0.5)';" 
-                            onmouseout="this.style.background='rgba(168,85,247,0.08)'; this.style.borderColor='rgba(168,85,247,0.25)';"
-                            title="Open Alt Options">
-                      ⚡ Actions <span style="font-size:9px; opacity:0.7;">▼</span>
-                    </button>
-                    <div id="actions-menu-alt-${altGidStr}" class="actions-dropdown-content" style="display:none; position:absolute; right:0; top:calc(100% + 4px); background:#0f172a; border:1px solid rgba(255,255,255,0.15); border-radius:10px; box-shadow:0 10px 25px -5px rgba(0,0,0,0.7), 0 0 15px rgba(168,85,247,0.1); min-width:205px; padding:6px; z-index:9999; backdrop-filter:blur(12px);">
-                      <div style="padding:4px 8px 2px 8px; font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Profile & Edits</div>
-                      <div onclick="window.closeAllUserActionMenus(); window.openAdminEditChiefNameModal('${escapeHTML(altName.replace(/'/g, "\\'"))}', '${altGidStr}', '${uid}', true);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#c084fc; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(168,85,247,0.15)';" onmouseout="this.style.background='transparent';">
-                        <span style="font-size:14px;">✏️</span> Edit Alt Name
-                      </div>
-                      <div onclick="window.closeAllUserActionMenus(); views.roster(); setTimeout(() => { const i=document.getElementById('playerLookupSelect'); if(i){ i.value='${escapeHTML(altName.replace(/'/g, "\\'"))}'; i.dispatchEvent(new Event('input')); const f=document.querySelector('.custom-dropdown-item'); if(f) f.click(); } }, 150);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--text-main); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(56,189,248,0.15)'; this.style.color='#38bdf8';" onmouseout="this.style.background='transparent'; this.style.color='var(--text-main)';">
-                        <span style="font-size:14px;">👁️</span> View Profile
-                      </div>
-                      <div onclick="window.closeAllUserActionMenus(); window.openAdminEditFurnaceModal('${escapeHTML(altName)}', '${altGidStr}', '${altFurnace}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--text-main); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(249,115,22,0.15)'; this.style.color='#f97316';" onmouseout="this.style.background='transparent'; this.style.color='var(--text-main)';">
-                        <span style="font-size:14px;">🔥</span> Edit Furnace Level
-                      </div>
-
-                      <div style="height:1px; background:rgba(255,255,255,0.08); margin:4px 0;"></div>
-                      <div style="padding:4px 8px 2px 8px; font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Status & Tools</div>
-                      <div id="altEventsDropdown-${altGidStr}" data-show-in-events="${altShowInEvents ? 'true' : 'false'}" onclick="window.closeAllUserActionMenus(); window.toggleAltEventVisibility('${altGidStr}', '${escapeHTML(uid)}', '${escapeHTML(altName.replace(/'/g, "\\'"))}', null, this);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:${altShowInEvents ? '#f59e0b' : '#10b981'}; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(16,185,129,0.15)';" onmouseout="this.style.background='transparent';">
-                        ${altShowInEvents ? '<span style="font-size:14px;">🚫</span> Hide Alt from Events' : '<span style="font-size:14px;">📅</span> Include Alt in All Events'}
-                      </div>
-                      ${altMemStatus === 'sleeping' ? `
-                      <div onclick="window.closeAllUserActionMenus(); window.updateMemberStatus('${escapeHTML(altName.replace(/'/g, "\\'"))}', '${altGidStr}', '${uid}', 'active', 'Woken up by admin', true);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#10b981; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(16,185,129,0.15)';" onmouseout="this.style.background='transparent';">
-                        <span style="font-size:14px;">⏰</span> Wake Up (Set to Active)
-                      </div>` : (altMemStatus === 'active' ? `
-                      <div onclick="window.closeAllUserActionMenus(); window.updateMemberStatus('${escapeHTML(altName.replace(/'/g, "\\'"))}', '${altGidStr}', '${uid}', 'sleeping', 'Put on break / sleeping by admin', true);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#a5b4fc; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(99,102,241,0.15)';" onmouseout="this.style.background='transparent';">
-                        <span style="font-size:14px;">😴</span> Put to Sleep (Hiatus)
-                      </div>` : '')}
-                      <div onclick="window.closeAllUserActionMenus(); window.openChangeMembershipStatusModal('${escapeHTML(altName.replace(/'/g, "\\'"))}', '${altGidStr}', '${uid}', '${altMemStatus}', true);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#c084fc; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(168,85,247,0.15)';" onmouseout="this.style.background='transparent';">
-                        <span style="font-size:14px;">🛡️</span> Membership Status
-                      </div>
-                      <div onclick="window.closeAllUserActionMenus(); window.adminManageAltsPrompt('${uid}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--text-main); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.color='#3b82f6';" onmouseout="this.style.background='transparent'; this.style.color='var(--text-main)';">
-                        <span style="font-size:14px;">🔗</span> Manage Linked Alts
-                      </div>
-
-                      <div style="height:1px; background:rgba(255,255,255,0.08); margin:4px 0;"></div>
-                      <div style="padding:4px 8px 2px 8px; font-size:10px; font-weight:800; color:#ef4444; text-transform:uppercase; letter-spacing:0.5px;">Danger Zone</div>
-                      <div onclick="window.closeAllUserActionMenus(); window.adminDeletePlayer('${escapeHTML(altName.replace(/'/g, "\\'"))}', '${altGidStr}', null);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#ef4444; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(239,68,68,0.18)';" onmouseout="this.style.background='transparent';">
-                        <span style="font-size:14px;">🗑️</span> Delete Alt Permanently
+                      <div style="font-family:monospace; font-size:11px; color:var(--text-muted); margin-top:2px;">
+                        ID ${escapeHTML(altGidStr)} • Main: ${escapeHTML(cName)}
                       </div>
                     </div>
                   </div>
                 </td>
 
+                <td style="white-space:nowrap;">${formatFurnacePillHtml(altFurnace, `window.openAdminPlayerEditorDrawer('${safeAltRowKeyJs}')`)}</td>
+                <td style="white-space:nowrap;">${altMemPill}</td>
+                <td style="white-space:nowrap;">${altTokenPill}</td>
+
+                <td style="text-align:right; white-space:nowrap;">
+                  <div class="udb-row-actions">
+                    <button type="button" onclick="window.openAdminPlayerEditorDrawer('${safeAltRowKeyJs}')" class="udb-btn udb-btn-sm">✏️ Edit</button>
+                    ${altSleepBtnHtml}
+                    <button type="button" onclick="window.openAdminRowMoreMenu('${safeAltRowKeyJs}', this, event)" class="udb-more-btn" aria-label="More actions for ${escapeHTML(altName)}" title="More actions">⋯</button>
+                  </div>
+                </td>
               </tr>
             `;
           });
@@ -38435,164 +39556,141 @@ const views = {
           if (!uName) uName = "Unknown Member";
           const flVal = p.furnaceLevel;
           const gcVal = p.giftCodes;
-          const isEnrolled = (gcVal === true || gcVal === 'TRUE' || (typeof gcVal === 'string' && gcVal.toLowerCase().trim() === 'true'));
+          const isEnrolled = Boolean(gcVal === true || gcVal === 'TRUE' || (typeof gcVal === 'string' && gcVal.toLowerCase().trim() === 'true'));
           const avatarSrc = window.getAvatarUrl(uGid, uName);
           const furnaceScore = window.getFurnaceNumericValue(flVal);
-          
-          const unclaimMemStatus = window.normalizeMembershipStatus(p.membershipStatus || p.status);
-          let unclaimMemPill = `<span style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); padding:3px 8px; border-radius:10px; font-size:10px; font-weight:bold;">🟢 Active</span>`;
-          if (unclaimMemStatus === 'sleeping') {
-            unclaimMemPill = `<span style="background:rgba(99,102,241,0.15); color:#a5b4fc; border:1px solid rgba(99,102,241,0.35); padding:3px 8px; border-radius:10px; font-size:10px; font-weight:bold;">😴 Sleeping</span>`;
-          } else if (unclaimMemStatus === 'left') {
-            unclaimMemPill = `<span style="background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.4); padding:3px 8px; border-radius:10px; font-size:10px; font-weight:bold;">🚪 Left</span>`;
-          } else if (unclaimMemStatus === 'banned') {
-            unclaimMemPill = `<span style="background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.4); padding:3px 8px; border-radius:10px; font-size:10px; font-weight:bold;">🚫 Banned</span>`;
-          }
 
-          let rosterInfoHtml = '';
-          if (flVal) rosterInfoHtml += `<span onclick="window.openAdminEditFurnaceModal('${escapeHTML(uName)}', '${uGid}', '${flVal}')" style="cursor:pointer; display:inline-flex; align-items:center;" title="Click to Edit Furnace Level">${window.getFurnaceIconHtml(flVal, 32)}</span>`;
-          if (isEnrolled) rosterInfoHtml += `<span style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">✅ Enrolled</span>`;
+          const unclaimMemStatus = window.normalizeMembershipStatus(p.membershipStatus || p.status);
+          const unclaimMemPill = formatStatusBadgeHtml(unclaimMemStatus);
+          const unclaimTokenStatus = unclaimMemStatus === 'active' ? 'unverified' : 'exempt';
+          const unclaimTokenPill = unclaimMemStatus === 'active'
+            ? `<span class="udb-tag" style="color:var(--text-muted);">Unverified</span>`
+            : `<span class="udb-tag" style="color:var(--text-muted);">Exempt</span>`;
+
+          const unclaimedRowKey = `unclaimed:${uGid || uName.toLowerCase()}`;
+          const safeUnclaimedKeyJs = escapeHTML(unclaimedRowKey.replace(/'/g, "\\'"));
+          const safeUNameJs = escapeHTML(uName.replace(/'/g, "\\'"));
+
+          window._adminUsersDirectoryIndex.set(unclaimedRowKey, {
+            rowKey: unclaimedRowKey,
+            uid: '',
+            ownerUid: '',
+            ownerName: '',
+            isAlt: false,
+            isClaimed: false,
+            name: uName,
+            gameId: uGid,
+            email: 'unclaimed',
+            furnace: flVal || '',
+            membershipStatus: unclaimMemStatus,
+            role: 'Member',
+            hasAvatar: false,
+            syncStatus: unclaimTokenStatus,
+            syncDays: 0,
+            createdMs: 0,
+            alts: []
+          });
+
+          const unclaimSleepBtnHtml = unclaimMemStatus === 'sleeping'
+            ? `<button type="button" onclick="window.updateMemberStatus('${safeUNameJs}', '${escapeHTML(uGid)}', null, 'active', 'Woken up by admin', false)" class="udb-btn udb-btn-sm" style="color:#10b981; border-color:rgba(16,185,129,0.4);" title="Wake Up (Set to Active)">⏰ Wake</button>`
+            : (unclaimMemStatus === 'active'
+              ? `<button type="button" onclick="window.updateMemberStatus('${safeUNameJs}', '${escapeHTML(uGid)}', null, 'sleeping', 'Put on break / sleeping by admin', false)" class="udb-btn udb-btn-sm" style="color:#a5b4fc;" title="Put to Sleep (Hiatus)">😴 Sleep</button>`
+              : `<button type="button" onclick="window.updateMemberStatus('${safeUNameJs}', '${escapeHTML(uGid)}', null, 'active', 'Restored to active by admin', false)" class="udb-btn udb-btn-sm" style="color:#10b981;" title="Wake Up (Set to Active)">⏰ Wake</button>`);
 
           html += `
-            <tr class="admin-user-row" 
-                data-name="${escapeHTML(uName.toLowerCase())}" 
+            <tr class="admin-user-row"
+                data-row-key="${escapeHTML(unclaimedRowKey)}"
+                data-role="Member"
+                data-name="${escapeHTML(uName.toLowerCase())}"
                 data-name-raw="${escapeHTML(uName)}"
-                data-gid="${escapeHTML(uGid.toString().toLowerCase())}" 
-                data-email="unclaimed" 
-                data-is-new="false" 
-                data-is-admin="false" 
-                data-has-alts="false" 
-                data-is-enrolled="${isEnrolled ? 'true' : 'false'}" 
-                data-token-status="${unclaimMemStatus === 'active' ? 'unverified' : 'exempt'}"
+                data-gid="${escapeHTML(uGid.toString().toLowerCase())}"
+                data-email="unclaimed"
+                data-alt-names=""
+                data-is-new="false"
+                data-is-admin="false"
+                data-has-alts="false"
+                data-is-enrolled="${isEnrolled ? 'true' : 'false'}"
+                data-token-status="${unclaimTokenStatus}"
                 data-membership-status="${unclaimMemStatus}"
                 data-is-claimed="false"
                 data-is-alt="false"
                 data-furnace-score="${furnaceScore}"
                 data-created-ms="0"
-                style="border-bottom:1px solid var(--border); background:rgba(239,68,68,0.02); ${unclaimMemStatus === 'left' ? 'opacity:0.75;' : (unclaimMemStatus === 'banned' ? 'opacity:0.65;' : '')}">
-              
-              <td style="padding:12px 6px; text-align:center;">
-                <input type="checkbox" class="admin-user-select-checkbox" data-name="${escapeHTML(uName)}" data-gid="${escapeHTML(uGid.toString())}" data-uid="" data-is-alt="false" onchange="window.toggleSelectAdminUser(this)">
+                style="${unclaimMemStatus === 'left' ? 'opacity:0.78;' : (unclaimMemStatus === 'banned' ? 'opacity:0.7;' : '')}">
+
+              <td style="text-align:center;">
+                <input type="checkbox" class="admin-user-select-checkbox" data-name="${escapeHTML(uName)}" data-gid="${escapeHTML(uGid.toString())}" data-uid="" data-is-alt="false" onchange="window.toggleSelectAdminUser(this)" style="width:15px; height:15px; accent-color:var(--accent); cursor:pointer;" />
               </td>
 
-              <td style="padding:12px 10px;">
-                <div style="display:flex; align-items:center; gap:12px;">
-                  <div style="width:40px; height:40px; border-radius:50%; overflow:hidden; background:rgba(239,68,68,0.15); flex-shrink:0; border:2px solid rgba(239,68,68,0.3); display:flex; align-items:center; justify-content:center;">
-                    <img src="${avatarSrc}" style="width:100%; height:100%; object-fit:cover;" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(uName)}&background=ef4444&color=fff&bold=true&size=128';">
+              <td>
+                <div class="udb-player-cell">
+                  <span class="udb-chevron-spacer"></span>
+                  <div class="udb-avatar" style="border-color:rgba(239,68,68,0.45);">
+                    <img src="${avatarSrc}" alt="${escapeHTML(uName)}" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(uName)}&background=ef4444&color=fff&bold=true&size=128';" />
                   </div>
-                  <div style="display:flex; flex-direction:column; gap:2px;">
-                    <div style="font-weight:bold; font-size:14px; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                      <span>${escapeHTML(uName)}</span>
-                      ${unclaimMemStatus !== 'active' ? unclaimMemPill : ''}
-                      <span style="background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.4); padding:2px 8px; border-radius:12px; font-size:10px; font-weight:bold; letter-spacing:0.5px;">⚠️ UNCLAIMED ROSTER</span>
+                  <div style="min-width:0;">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <span style="font-weight:700; font-size:13.5px; color:var(--text-main);">${escapeHTML(uName)}</span>
+                      <span class="udb-tag udb-tag--unclaimed">Unclaimed</span>
                     </div>
-                    <div style="font-family:monospace; font-size:12px; color:var(--text-muted); font-weight:bold;">
-                      ID: ${escapeHTML(uGid || 'N/A')}
-                    </div>
-                  </div>
-                </div>
-              </td>
-
-              <td style="padding:12px 10px;">
-                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
-                  ${rosterInfoHtml}
-                </div>
-              </td>
-
-              <td style="padding:12px 10px;">
-                <div style="display:flex; flex-direction:column; gap:2px;">
-                  <div style="color:#ef4444; font-size:12px; font-weight:bold;">⚠️ Not Registered Yet</div>
-                  <div style="color:var(--text-muted); font-size:11px; opacity:0.8;">On Alliance Roster</div>
-                </div>
-              </td>
-
-              <td style="padding:12px 10px; text-align:right;">
-                <div class="user-actions-container" style="position:relative; display:inline-block; text-align:left;">
-                  <button onclick="window.toggleUserActionsMenu('actions-menu-unclaimed-${(uGid || uName).replace(/[^a-zA-Z0-9_-]/g, '_')}', event)" 
-                          style="background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.25); color:#ef4444; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s ease;" 
-                          onmouseover="this.style.background='rgba(239,68,68,0.18)'; this.style.borderColor='rgba(239,68,68,0.5)';" 
-                          onmouseout="this.style.background='rgba(239,68,68,0.08)'; this.style.borderColor='rgba(239,68,68,0.25)';"
-                          title="Open Unclaimed Member Options">
-                    ⚡ Actions <span style="font-size:9px; opacity:0.7;">▼</span>
-                  </button>
-                  <div id="actions-menu-unclaimed-${(uGid || uName).replace(/[^a-zA-Z0-9_-]/g, '_')}" class="actions-dropdown-content" style="display:none; position:absolute; right:0; top:calc(100% + 4px); background:#0f172a; border:1px solid rgba(255,255,255,0.15); border-radius:10px; box-shadow:0 10px 25px -5px rgba(0,0,0,0.7), 0 0 15px rgba(239,68,68,0.1); min-width:205px; padding:6px; z-index:9999; backdrop-filter:blur(12px);">
-                    <div style="padding:4px 8px 2px 8px; font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Profile & Edits</div>
-                    <div onclick="window.closeAllUserActionMenus(); window.openAdminEditChiefNameModal('${escapeHTML(uName.replace(/'/g, "\\'"))}', '${escapeHTML(uGid)}', null, false);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#38bdf8; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(56,189,248,0.15)';" onmouseout="this.style.background='transparent';">
-                      <span style="font-size:14px;">✏️</span> Edit Chief Name
-                    </div>
-                    <div onclick="window.closeAllUserActionMenus(); views.roster(); setTimeout(() => { const i=document.getElementById('playerLookupSelect'); if(i){ i.value='${escapeHTML(uName.replace(/'/g, "\\'"))}'; i.dispatchEvent(new Event('input')); const f=document.querySelector('.custom-dropdown-item'); if(f) f.click(); } }, 150);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--text-main); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(56,189,248,0.15)'; this.style.color='#38bdf8';" onmouseout="this.style.background='transparent'; this.style.color='var(--text-main)';">
-                      <span style="font-size:14px;">👁️</span> View Profile
-                    </div>
-                    <div onclick="window.closeAllUserActionMenus(); window.openAdminEditFurnaceModal('${escapeHTML(uName)}', '${uGid}', '${flVal || ''}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--text-main); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(249,115,22,0.15)'; this.style.color='#f97316';" onmouseout="this.style.background='transparent'; this.style.color='var(--text-main)';">
-                      <span style="font-size:14px;">🔥</span> Edit Furnace Level
-                    </div>
-                    <div onclick="window.closeAllUserActionMenus(); window.openEditRosterMemberModal('${escapeHTML(uName.replace(/'/g, "\\'"))}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:var(--text-main); cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(59,130,246,0.15)'; this.style.color='#3b82f6';" onmouseout="this.style.background='transparent'; this.style.color='var(--text-main)';">
-                      <span style="font-size:14px;">📝</span> Edit Sheet Details
-                    </div>
-
-                    <div style="height:1px; background:rgba(255,255,255,0.08); margin:4px 0;"></div>
-                    <div style="padding:4px 8px 2px 8px; font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Claim & Status</div>
-                    <div onclick="window.closeAllUserActionMenus(); window.copyPlayerClaimLink('${escapeHTML(uGid)}', '${escapeHTML(uName.replace(/'/g, "\\'"))}');" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#10b981; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(16,185,129,0.15)';" onmouseout="this.style.background='transparent';">
-                      <span style="font-size:14px;">📋</span> Copy Claim Link
-                    </div>
-                    ${unclaimMemStatus === 'sleeping' ? `
-                    <div onclick="window.closeAllUserActionMenus(); window.updateMemberStatus('${escapeHTML(uName.replace(/'/g, "\\'"))}', '${uGid}', null, 'active', 'Woken up by admin', false);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#10b981; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(16,185,129,0.15)';" onmouseout="this.style.background='transparent';">
-                      <span style="font-size:14px;">⏰</span> Wake Up (Set to Active)
-                    </div>` : (unclaimMemStatus === 'active' ? `
-                    <div onclick="window.closeAllUserActionMenus(); window.updateMemberStatus('${escapeHTML(uName.replace(/'/g, "\\'"))}', '${uGid}', null, 'sleeping', 'Put on break / sleeping by admin', false);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#a5b4fc; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(99,102,241,0.15)';" onmouseout="this.style.background='transparent';">
-                      <span style="font-size:14px;">😴</span> Put to Sleep (Hiatus)
-                    </div>` : '')}
-                    <div onclick="window.closeAllUserActionMenus(); window.openChangeMembershipStatusModal('${escapeHTML(uName.replace(/'/g, "\\'"))}', '${uGid}', null, '${unclaimMemStatus}', false);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#38bdf8; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(56,189,248,0.15)';" onmouseout="this.style.background='transparent';">
-                      <span style="font-size:14px;">🛡️</span> Membership Status
-                    </div>
-
-                    <div style="height:1px; background:rgba(255,255,255,0.08); margin:4px 0;"></div>
-                    <div style="padding:4px 8px 2px 8px; font-size:10px; font-weight:800; color:#ef4444; text-transform:uppercase; letter-spacing:0.5px;">Danger Zone</div>
-                    <div onclick="window.closeAllUserActionMenus(); window.adminDeletePlayer('${escapeHTML(uName.replace(/'/g, "\\'"))}', '${uGid}', null);" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; font-size:12px; font-weight:600; color:#ef4444; cursor:pointer; text-align:left;" onmouseover="this.style.background='rgba(239,68,68,0.18)';" onmouseout="this.style.background='transparent';">
-                      <span style="font-size:14px;">🗑️</span> Delete Player Permanently
+                    <div style="font-family:monospace; font-size:11.5px; color:var(--text-muted); margin-top:2px;">
+                      ID ${escapeHTML(uGid || 'N/A')}
                     </div>
                   </div>
                 </div>
               </td>
 
+              <td style="white-space:nowrap;">${formatFurnacePillHtml(flVal, `window.openAdminPlayerEditorDrawer('${safeUnclaimedKeyJs}')`)}</td>
+              <td style="white-space:nowrap;">${unclaimMemPill}</td>
+              <td style="white-space:nowrap;">${unclaimTokenPill}</td>
+
+              <td style="text-align:right; white-space:nowrap;">
+                <div class="udb-row-actions">
+                  <button type="button" onclick="window.openAdminPlayerEditorDrawer('${safeUnclaimedKeyJs}')" class="udb-btn udb-btn-sm">✏️ Edit</button>
+                  ${unclaimSleepBtnHtml}
+                  <button type="button" onclick="window.openAdminRowMoreMenu('${safeUnclaimedKeyJs}', this, event)" class="udb-more-btn" aria-label="More actions for ${escapeHTML(uName)}" title="More actions">⋯</button>
+                </div>
+              </td>
             </tr>
           `;
         }
       }
-      
-      html += `</tbody></table></div>
-            
+
+      html += `</tbody></table></div></div>
+
             <!-- Client-Side Smartphone & Desktop Pagination Controls -->
             <div id="adminUserPaginationContainer"></div>
-            
-            <!-- Floating Bulk Action Toolbar -->
-            <div id="adminBulkFloatingToolbar" style="display:none; position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.95); backdrop-filter:blur(14px); border:1.5px solid var(--accent); border-radius:14px; padding:12px 20px; box-shadow:0 10px 35px rgba(0,0,0,0.8), 0 0 20px rgba(6,182,212,0.25); z-index:9990; align-items:center; gap:12px; flex-wrap:wrap; animation:slideUp 0.25s ease;">
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="font-size:18px;">🛡️</span>
-                <span id="adminBulkSelectedCount" style="font-weight:800; font-size:13px; color:#fff;">0 Members Selected</span>
-              </div>
-              <div style="height:20px; width:1px; background:rgba(255,255,255,0.2);"></div>
-              <button onclick="window.executeTableBulkStatusChange('active')" style="background:rgba(16,185,129,0.2); color:#10b981; border:1px solid rgba(16,185,129,0.4); padding:7px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;" onmouseover="this.style.background='rgba(16,185,129,0.35)'" onmouseout="this.style.background='rgba(16,185,129,0.2)'">
+
+            <!-- Shared Top-Layer Contextual Row More Menu -->
+            <div id="adminRowMorePopover" popover="auto" class="udb-popover"></div>
+
+            <!-- Floating Bulk Action Bar -->
+            <div id="adminBulkFloatingToolbar" class="udb-bulk-bar">
+              <span id="adminBulkSelectedCount" style="padding:4px 10px; border-radius:999px; font-size:12px; font-weight:800; background:var(--accent); color:#ffffff; font-variant-numeric:tabular-nums; white-space:nowrap;">0 selected</span>
+              <button type="button" onclick="window.executeTableBulkStatusChange('active')" class="udb-btn udb-btn-sm" style="color:#10b981; border-color:rgba(16,185,129,0.4);">
                 🟢 Set Active
               </button>
-              <button onclick="window.executeTableBulkStatusChange('sleeping')" style="background:rgba(99,102,241,0.2); color:#a5b4fc; border:1px solid rgba(99,102,241,0.4); padding:7px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;" onmouseover="this.style.background='rgba(99,102,241,0.35)'" onmouseout="this.style.background='rgba(99,102,241,0.2)'">
+              <button type="button" onclick="window.executeTableBulkStatusChange('sleeping')" class="udb-btn udb-btn-sm" style="color:#a5b4fc; border-color:rgba(99,102,241,0.4);">
                 😴 Set Sleeping
               </button>
-              <button onclick="window.executeTableBulkStatusChange('left')" style="background:rgba(245,158,11,0.2); color:#f59e0b; border:1px solid rgba(245,158,11,0.4); padding:7px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;" onmouseover="this.style.background='rgba(245,158,11,0.35)'" onmouseout="this.style.background='rgba(245,158,11,0.2)'">
-                🚪 Set Left Alliance
+              <button type="button" onclick="window.executeTableBulkStatusChange('left')" class="udb-btn udb-btn-sm" style="color:#f59e0b; border-color:rgba(245,158,11,0.4);">
+                🚪 Set Left
               </button>
-              <button onclick="window.executeTableBulkStatusChange('banned')" style="background:rgba(239,68,68,0.2); color:#ef4444; border:1px solid rgba(239,68,68,0.4); padding:7px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;" onmouseover="this.style.background='rgba(239,68,68,0.35)'" onmouseout="this.style.background='rgba(239,68,68,0.2)'">
-                🚫 Ban
+              <button type="button" onclick="window.executeTableBulkAssignAlt()" class="udb-btn udb-btn-sm">
+                🔗 Assign Alt
               </button>
-              <button onclick="window.openBulkStatusWithReasonModal()" style="background:rgba(6,182,212,0.2); color:#06b6d4; border:1px solid rgba(6,182,212,0.4); padding:7px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.35)'" onmouseout="this.style.background='rgba(6,182,212,0.2)'">
-                🛡️ Status & Reason...
+              <button type="button" onclick="window.executeTableBulkCopySyncReminder()" class="udb-btn udb-btn-sm">
+                📋 Copy Sync Reminder
               </button>
-              <button onclick="window.clearAdminUserSelection()" style="background:transparent; color:var(--text-muted); border:1px solid var(--border); padding:7px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer;" title="Clear all selections">
+              <button type="button" onclick="window.executeTableBulkDelete()" class="udb-btn udb-btn-sm udb-btn-danger">
+                🗑️ Delete
+              </button>
+              <button type="button" onclick="window.clearAdminUserSelection()" class="udb-btn udb-btn-sm" style="color:var(--text-muted);" title="Clear all selections">
                 ✕ Clear
               </button>
             </div>
-            
-            </div></div>
+
+            </div>
           </div>
           `;
       
@@ -38806,8 +39904,13 @@ const views = {
           if (el) el.textContent = `${res.displayCount}`;
         });
       }
-      if (typeof window.filterAdminUsersList === 'function') {
+      if (typeof window.setAdminUserPopulationTab === 'function') {
+        window.setAdminUserPopulationTab(window.currentAdminUserPopulationTab || 'mains');
+      } else if (typeof window.filterAdminUsersList === 'function') {
         window.filterAdminUsersList();
+      }
+      if (typeof window.syncPublicFilterUiState === 'function') {
+        window.syncPublicFilterUiState(globalRosterRegisteredOnly);
       }
       
       // Bind Admin Tabs & Enable Horizontal Mouse Wheel / Drag Scrolling

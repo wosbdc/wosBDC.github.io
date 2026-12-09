@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.4.13] - 2026-12-08
+- 👥 **Unified Directory**: Merged members and staff cleanly.
+- ✏️ **Player Drawer**: Edit stats, status, roles, and alts.
+- ⚡ **Bulk Bar**: Batch update status, alts, reminders, deletes.
+- ⚙️ **Header Menus**: Grouped global filter and utilities cleanly.
+
 ## [3.4.12] - 2026-12-08
 - ⚔️ **Clean Showdown**: Removed alt owner labels from Showdown.
 
