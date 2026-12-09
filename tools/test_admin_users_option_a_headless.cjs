@@ -151,9 +151,10 @@ async function runHeadlessVerification() {
   const httpErrors = [];
   const failedRequests = [];
 
+  let page = null;
   try {
     await browser.defaultBrowserContext().overridePermissions(`http://localhost:${PORT}`, ['clipboard-read', 'clipboard-write']);
-    const page = await browser.newPage();
+    page = await browser.newPage();
 
     await page.setRequestInterception(true);
     page.on('request', req => {
@@ -428,7 +429,57 @@ async function runHeadlessVerification() {
       window.adminDeletePlayer = async (name, gid, uid) => {
         if (uid && window.__testMockDb.users[uid]) delete window.__testMockDb.users[uid];
         if (name && window.__testMockDb.roster[name]) delete window.__testMockDb.roster[name];
-        await window.views.admin('tab-users');
+        window.fetchAdminAssignAltData = async () => ({
+        users: clone(window.__testMockDb.users),
+        usersAlts: {
+          '736671945': { name: 'LilangryGerman', gameId: '736671945', furnace: 'FC2', membershipStatus: 'active' }
+        }
+      });
+
+      window.persistAdminAssignAltPatch = async ({ targetMainUid, mainGid, altGid, altName, altFurnace, restoreActive, preservedShowInEvents, otherOwnerUids }) => {
+        for (const uid of otherOwnerUids) {
+          const u = window.__testMockDb.users[uid];
+          if (!u) continue;
+          u.linkedGameIds = window.normalizeLinkedGameIds(u.linkedGameIds).filter(id => id !== altGid);
+          if (u.altTokens) delete u.altTokens[altGid];
+          if (u.linkedAltsData) delete u.linkedAltsData[altGid];
+          if (u.departedAlts) delete u.departedAlts[altGid];
+        }
+        const m = window.__testMockDb.users[targetMainUid];
+        if (m) {
+          const curLinks = window.normalizeLinkedGameIds(m.linkedGameIds);
+          if (!curLinks.includes(altGid)) curLinks.push(altGid);
+          m.linkedGameIds = curLinks;
+          if (m.departedAlts) delete m.departedAlts[altGid];
+          m.linkedAltsData = m.linkedAltsData || {};
+          m.linkedAltsData[altGid] = {
+            ...(m.linkedAltsData[altGid] || {}),
+            name: altName,
+            gameId: altGid,
+            furnace: altFurnace || '30',
+            membershipStatus: restoreActive ? 'active' : (m.linkedAltsData[altGid]?.membershipStatus || 'active'),
+            showInEvents: Boolean(preservedShowInEvents)
+          };
+          m.altTokens = m.altTokens || {};
+          m.altTokens[altGid] = {
+            ...(m.altTokens[altGid] || {}),
+            nickname: altName,
+            game_id: altGid,
+            showInEvents: Boolean(preservedShowInEvents)
+          };
+        }
+      };
+
+      window.executeAdminUnlinkAltDb = async ({ ownerUid, altGid }) => {
+        const u = window.__testMockDb.users[ownerUid];
+        if (!u) return;
+        u.linkedGameIds = window.normalizeLinkedGameIds(u.linkedGameIds).filter(id => id !== altGid);
+        if (u.altTokens) delete u.altTokens[altGid];
+        if (u.linkedAltsData) delete u.linkedAltsData[altGid];
+        if (u.departedAlts) delete u.departedAlts[altGid];
+      };
+
+      await window.views.admin('tab-users');
       };
 
       window.openMemberProfile = (gid, name) => {
@@ -446,6 +497,56 @@ async function runHeadlessVerification() {
           return origClipWrite(txt);
         };
       }
+
+      window.fetchAdminAssignAltData = async () => ({
+        users: clone(window.__testMockDb.users),
+        usersAlts: {
+          '736671945': { name: 'LilangryGerman', gameId: '736671945', furnace: 'FC2', membershipStatus: 'active' }
+        }
+      });
+
+      window.persistAdminAssignAltPatch = async ({ targetMainUid, mainGid, altGid, altName, altFurnace, restoreActive, preservedShowInEvents, otherOwnerUids }) => {
+        for (const uid of otherOwnerUids) {
+          const u = window.__testMockDb.users[uid];
+          if (!u) continue;
+          u.linkedGameIds = window.normalizeLinkedGameIds(u.linkedGameIds).filter(id => id !== altGid);
+          if (u.altTokens) delete u.altTokens[altGid];
+          if (u.linkedAltsData) delete u.linkedAltsData[altGid];
+          if (u.departedAlts) delete u.departedAlts[altGid];
+        }
+        const m = window.__testMockDb.users[targetMainUid];
+        if (m) {
+          const curLinks = window.normalizeLinkedGameIds(m.linkedGameIds);
+          if (!curLinks.includes(altGid)) curLinks.push(altGid);
+          m.linkedGameIds = curLinks;
+          if (m.departedAlts) delete m.departedAlts[altGid];
+          m.linkedAltsData = m.linkedAltsData || {};
+          m.linkedAltsData[altGid] = {
+            ...(m.linkedAltsData[altGid] || {}),
+            name: altName,
+            gameId: altGid,
+            furnace: altFurnace || '30',
+            membershipStatus: restoreActive ? 'active' : (m.linkedAltsData[altGid]?.membershipStatus || 'active'),
+            showInEvents: Boolean(preservedShowInEvents)
+          };
+          m.altTokens = m.altTokens || {};
+          m.altTokens[altGid] = {
+            ...(m.altTokens[altGid] || {}),
+            nickname: altName,
+            game_id: altGid,
+            showInEvents: Boolean(preservedShowInEvents)
+          };
+        }
+      };
+
+      window.executeAdminUnlinkAltDb = async ({ ownerUid, altGid }) => {
+        const u = window.__testMockDb.users[ownerUid];
+        if (!u) return;
+        u.linkedGameIds = window.normalizeLinkedGameIds(u.linkedGameIds).filter(id => id !== altGid);
+        if (u.altTokens) delete u.altTokens[altGid];
+        if (u.linkedAltsData) delete u.linkedAltsData[altGid];
+        if (u.departedAlts) delete u.departedAlts[altGid];
+      };
 
       await window.views.admin('tab-users');
     });
@@ -742,11 +843,89 @@ async function runHeadlessVerification() {
     await page.evaluate(() => document.getElementById('addPlayerModal')?.remove());
     console.log('  ✅ + Add Player modal launch verified');
 
+    // ── 9. Verify Duplicate Alt Detection, Assign Alt Dedupe, Keep Here Only, & 1-Click Unlink ──
+    await page.evaluate(async () => {
+      const r5 = window.__testMockDb.users['uid-r5'];
+      const dd = window.__testMockDb.users['uid-dwarfdaddy'];
+      // Simulate Firebase sparse Object linkedGameIds + departedAlts + duplicate alt 736671945 across two mains
+      r5.linkedGameIds = { '0': '736671945', '1': '318843189' }; // includes self-link guard check + alt
+      r5.linkedAltsData = { '736671945': { name: 'LilangryGerman', gameId: '736671945', furnace: 'FC2', membershipStatus: 'active', showInEvents: true } };
+      dd.linkedGameIds = { '0': '900001001', '1': '736671945' };
+      dd.departedAlts = { '736671945': { name: 'LilangryGerman', membershipStatus: 'active' } };
+      window.idToNameMap['736671945'] = 'LilangryGerman';
+      window._adminAltsCollapseSeeded = false;
+      await window.views.admin('tab-users');
+    });
+
+    const dupRenderCheck = await page.evaluate(() => {
+      const dupBadges = document.querySelectorAll('.udb-duplicate-alt-badge');
+      const keepBtns = document.querySelectorAll('.udb-keep-here-btn');
+      const r5SelfAlt = document.querySelector('tr.alt-of-uid-r5[data-gid="318843189"]');
+      return {
+        dupBadgeCount: dupBadges.length,
+        keepBtnCount: keepBtns.length,
+        badgeText: dupBadges[0]?.textContent.trim() || '',
+        hasSelfAltBug: Boolean(r5SelfAlt)
+      };
+    });
+    assert.strictEqual(dupRenderCheck.hasSelfAltBug, false, 'Self-linked main gameId must never render as its own alt row');
+    assert.strictEqual(dupRenderCheck.dupBadgeCount, 2, 'Both owners holding duplicate alt 736671945 must show Duplicate badge');
+    assert.strictEqual(dupRenderCheck.keepBtnCount, 2, 'Both duplicate alt rows must show Keep Here Only button');
+    assert(dupRenderCheck.badgeText.includes('Duplicate (2 mains)'), `Unexpected duplicate badge text: ${dupRenderCheck.badgeText}`);
+
+    // Test openAdminAssignAltModal prefilled with ThaDwarf + 736671945 enables submit for dedupe
+    await page.evaluate(async () => { await window.openAdminAssignAltModal('318843189', '736671945'); });
+    await page.waitForSelector('#submitAdminAssignAltBtn', { visible: true, timeout: 4000 });
+    const assignModalCheck = await page.evaluate(() => {
+      const btn = document.getElementById('submitAdminAssignAltBtn');
+      const banner = document.getElementById('adminAssignStatusBanner');
+      return {
+        disabled: btn?.disabled,
+        btnText: btn?.textContent.trim(),
+        bannerText: banner?.textContent.trim()
+      };
+    });
+    assert.strictEqual(assignModalCheck.disabled, false, 'Assign Alt modal must enable submit when duplicate owners exist');
+    assert(assignModalCheck.btnText.includes('Remove Duplicates'), `Expected dedupe button text, got: ${assignModalCheck.btnText}`);
+    assert(assignModalCheck.bannerText.includes('Duplicate link detected'), `Expected duplicate warning banner, got: ${assignModalCheck.bannerText}`);
+    await page.click('#closeAdminAssignAltModalBtn');
+
+    // Expand ThaDwarf alts and click 🧹 Keep Here Only on 736671945
+    await page.click('#alt-toggle-btn-uid-r5');
+    await page.click('tr.alt-of-uid-r5[data-gid="736671945"] .udb-keep-here-btn');
+    await page.waitForFunction(() => document.querySelectorAll('.udb-duplicate-alt-badge').length === 0, { timeout: 5000 });
+
+    const afterDedupe = await page.evaluate(() => ({
+      ddHasDup: window.userHasAltGid(window.__testMockDb.users['uid-dwarfdaddy'], '736671945'),
+      r5HasAlt: window.userHasAltGid(window.__testMockDb.users['uid-r5'], '736671945'),
+      r5ShowInEvents: window.__testMockDb.users['uid-r5'].linkedAltsData?.['736671945']?.showInEvents,
+      remainingAltRowsForDup: document.querySelectorAll('tr.alt-character-row[data-gid="736671945"]').length
+    }));
+    assert.strictEqual(afterDedupe.ddHasDup, false, 'Keep Here Only must remove duplicate from Dwarfdaddy (incl. departedAlts & object linkedGameIds)');
+    assert.strictEqual(afterDedupe.r5HasAlt, true, 'Keep Here Only must preserve alt on ThaDwarf');
+    assert.strictEqual(afterDedupe.r5ShowInEvents, true, 'Keep Here Only must preserve showInEvents flag');
+    assert.strictEqual(afterDedupe.remainingAltRowsForDup, 1, 'Only 1 alt row for 736671945 must remain');
+
+    // Expand ThaDwarf alts if collapsed & test ⋯ More -> 🔓 Unlink from ThaDwarf
+    const r5NeedsExpand = await page.$eval('#alt-toggle-btn-uid-r5', b => b.getAttribute('aria-expanded') === 'false').catch(() => false);
+    if (r5NeedsExpand) await page.click('#alt-toggle-btn-uid-r5');
+    await page.click('tr.alt-of-uid-r5[data-gid="736671945"] .udb-more-btn');
+    await page.waitForSelector('#udbMoreUnlinkAltBtn', { visible: true, timeout: 3000 });
+    await page.click('#udbMoreUnlinkAltBtn');
+    await page.waitForFunction(() => !document.querySelector('tr.alt-of-uid-r5[data-gid="736671945"]'), { timeout: 5000 });
+    const afterUnlinkR5 = await page.evaluate(() => window.userHasAltGid(window.__testMockDb.users['uid-r5'], '736671945'));
+    assert.strictEqual(afterUnlinkR5, false, 'More -> Unlink must detach alt 736671945 from ThaDwarf');
+    console.log('  ✅ Duplicate alt detection, Assign Alt dedupe, Keep Here Only, and 1-click Unlink verified');
+
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);
     assert.strictEqual(httpErrors.length, 0, `HTTP errors detected: ${httpErrors.join(' | ')}`);
     assert.strictEqual(failedRequests.length, 0, `Failed requests detected: ${failedRequests.join(' | ')}`);
     console.log('  ✅ Zero console errors, zero page errors, zero failed local requests, and zero horizontal overflow across 375px/768px/1280px!');
+  } catch (err) {
+    const appText = await page.evaluate(() => document.getElementById('app')?.innerText.slice(0, 400)).catch(() => '');
+    console.error('Captured browser state:', { consoleErrors, pageErrors, appText });
+    throw err;
   } finally {
     await browser.close();
     server.close();

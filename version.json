@@ -1,14 +1,15 @@
 {
-  "version": "3.4.13",
+  "version": "3.4.14",
   "releaseDate": "2026-12-08",
   "forceReload": true,
-  "title": "What's New in v3.4.13",
+  "title": "What's New in v3.4.14",
   "notes": [
-    "Unified Admin Users directory with slide-over player editor and bulk bar."
+    "Fixed duplicate alt ownership cleanup, Assign Alt dedupe, and 1-click alt unlink."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.13",
+    "version": "3.4.14",
     "latestChanges": [
+      "v3.4.14: Fixed duplicate alt ownership detection, Assign Alt dedupe, and 1-click alt unlink",
       "v3.4.13: Unified Admin Users directory with slide-over player editor and floating bulk bar",
       "v3.4.12: Removed alt-account and owner attribution labels from Alliance Showdown",
       "v3.4.11: Fixed Mercenary Prestige Reset button click inside Tools dropdown",

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.14] - 2026-12-08
+- 🧹 **Alt Dedupe**: Fixed Assign Alt removing duplicate alt owners.
+- ⚠️ **Duplicate Badges**: Flagged cross-account duplicate alts with 1-click fix.
+- 🔓 **1-Click Unlink**: Added quick alt unlink to row menu.
+
 ## [3.4.13] - 2026-12-08
 - 👥 **Unified Directory**: Merged members and staff cleanly.
 - ✏️ **Player Drawer**: Edit stats, status, roles, and alts.

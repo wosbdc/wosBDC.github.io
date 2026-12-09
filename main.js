@@ -11137,6 +11137,103 @@ window.adminUnlinkAltAccountPrompt = async (chiefName, altId) => {
     }
 };
 
+window.normalizeLinkedGameIds = (raw) => {
+  if (!raw) return [];
+  const arr = Array.isArray(raw) ? raw : (typeof raw === 'object' ? Object.values(raw) : [raw]);
+  const seen = new Set();
+  const out = [];
+  for (const val of arr) {
+    if (val === null || val === undefined) continue;
+    const clean = String(val).trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out;
+};
+
+window.userHasAltGid = (u, altGid) => {
+  const cleanGid = String(altGid || '').trim();
+  if (!u || !cleanGid) return false;
+  if (window.normalizeLinkedGameIds(u.linkedGameIds).includes(cleanGid)) return true;
+  if (u.altTokens && typeof u.altTokens === 'object' && Object.prototype.hasOwnProperty.call(u.altTokens, cleanGid)) return true;
+  if (u.linkedAltsData && typeof u.linkedAltsData === 'object' && Object.prototype.hasOwnProperty.call(u.linkedAltsData, cleanGid)) return true;
+  if (u.departedAlts && typeof u.departedAlts === 'object' && Object.prototype.hasOwnProperty.call(u.departedAlts, cleanGid)) return true;
+  return false;
+};
+
+window.adminUnlinkAltFromOwner = async (ownerUid, altGid, altName = '', ownerName = '') => {
+  const cleanUid = String(ownerUid || '').trim();
+  const cleanGid = String(altGid || '').trim();
+  if (!cleanUid || !cleanGid) return false;
+
+  const activeActor = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+  const isManager = Boolean(activeActor && (window.isAdminUser(activeActor) || window.getAdminLevel(activeActor) === 'R5' || window.getAdminLevel(activeActor) === 'R4'));
+  if (!isManager) {
+    if (window.showToast) window.showToast("Only R4/R5 managers can unlink alt accounts.", "error");
+    return false;
+  }
+
+  const label = altName ? `${altName} (ID: ${cleanGid})` : `Alt ${cleanGid}`;
+  const ownerLabel = ownerName || cleanUid;
+  const ok = await window.customConfirm(`🔓 Unlink ${label} from ${ownerLabel}?\n\nThis detaches the alt from ${ownerLabel}'s account without deleting roster history.`);
+  if (!ok) return false;
+
+  try {
+    if (typeof window.executeAdminUnlinkAltDb === 'function') {
+      await window.executeAdminUnlinkAltDb({ ownerUid: cleanUid, altGid: cleanGid });
+    } else {
+      const uSnap = await get(ref(db, `users/${cleanUid}`)).catch(() => null);
+      const uObj = (uSnap && uSnap.exists()) ? (uSnap.val() || {}) : {};
+      const nextLinks = window.normalizeLinkedGameIds(uObj.linkedGameIds).filter(id => id !== cleanGid);
+      await set(ref(db, `users/${cleanUid}/linkedGameIds`), nextLinks).catch(() => null);
+      await remove(ref(db, `users/${cleanUid}/altTokens/${cleanGid}`)).catch(() => null);
+      await remove(ref(db, `users/${cleanUid}/linkedAltsData/${cleanGid}`)).catch(() => null);
+      await remove(ref(db, `users/${cleanUid}/departedAlts/${cleanGid}`)).catch(() => null);
+
+      const altSnap = await get(ref(db, `users_alts/${cleanGid}`)).catch(() => null);
+      if (altSnap && altSnap.exists() && String((altSnap.val() || {}).ownerUid || '').trim() === cleanUid) {
+        await update(ref(db, `users_alts/${cleanGid}`), { ownerUid: null, mainGid: null, mainChiefName: null }).catch(() => null);
+      }
+    }
+
+    if (typeof window.invalidateMemberCaches === 'function') {
+      window.invalidateMemberCaches({ roster: true, users: true, trackers: true, refreshView: false });
+    }
+    if (window.logAdminAction) {
+      window.logAdminAction("Alt Unlinked", `Detached alt ${label} from ${ownerLabel}`, altName || cleanGid);
+    }
+    if (window.showToast) window.showToast(`🔓 Unlinked ${altName || cleanGid} from ${ownerLabel}!`, "success");
+    if (typeof views !== 'undefined' && views && views.admin) {
+      await views.admin('tab-users');
+    }
+    return true;
+  } catch (err) {
+    console.error("adminUnlinkAltFromOwner error:", err);
+    if (window.showToast) window.showToast("Failed to unlink alt: " + err.message, "error");
+    return false;
+  }
+};
+
+window.keepAltOnMainOnly = async (mainGid, altGid, altName = '', mainChiefName = '') => {
+  const cleanMain = String(mainGid || '').trim();
+  const cleanAlt = String(altGid || '').trim();
+  if (!cleanMain || !cleanAlt) return false;
+  const altLabel = altName ? `${altName} (${cleanAlt})` : `Alt ${cleanAlt}`;
+  const mainLabel = mainChiefName || cleanMain;
+  const ok = await window.customConfirm(`🧹 Keep ${altLabel} assigned ONLY to ${mainLabel}?\n\nThis removes duplicate links to ${altLabel} from all other user accounts.`);
+  if (!ok) return false;
+  try {
+    await window.executeAdminAssignAlt(cleanMain, cleanAlt, { restoreActive: false, syncCenturyToken: false });
+    if (window.showToast) window.showToast(`🧹 Cleaned duplicate links — ${altName || cleanAlt} now belongs only to ${mainLabel}!`, "success");
+    return true;
+  } catch (err) {
+    console.error("keepAltOnMainOnly error:", err);
+    if (window.showToast) window.showToast(err.message || "Failed to deduplicate alt link.", "error");
+    return false;
+  }
+};
+
 window.executeAdminAssignAlt = async (mainGid, altGid, options = {}) => {
   const restoreActive = options.restoreActive !== false;
   const syncCenturyToken = options.syncCenturyToken !== false;
@@ -11152,13 +11249,20 @@ window.executeAdminAssignAlt = async (mainGid, altGid, options = {}) => {
   }
 
   // 1. Fetch live users and users_alts
-  const [usersSnap, altsSnap] = await Promise.all([
-    get(ref(db, 'users')),
-    get(ref(db, 'users_alts'))
-  ]);
-
-  const users = usersSnap.val() || {};
-  const usersAlts = altsSnap.val() || {};
+  let users = {};
+  let usersAlts = {};
+  if (typeof window.fetchAdminAssignAltData === 'function') {
+    const mockData = (await window.fetchAdminAssignAltData()) || {};
+    users = mockData.users || {};
+    usersAlts = mockData.usersAlts || {};
+  } else {
+    const [usersSnap, altsSnap] = await Promise.all([
+      get(ref(db, 'users')),
+      get(ref(db, 'users_alts'))
+    ]);
+    users = usersSnap.val() || {};
+    usersAlts = altsSnap.val() || {};
+  }
 
   // 2. Resolve Main UID
   let targetMainUid = null;
@@ -11189,95 +11293,143 @@ window.executeAdminAssignAlt = async (mainGid, altGid, options = {}) => {
     }
   }
 
-  try {
-    const cgSnap = await get(ref(db, `century_tokens/${altGid}`));
-    if (cgSnap.exists()) {
-      const cgd = cgSnap.val();
-      if (cgd.nickname) altName = cgd.nickname;
-      if (cgd.stove_lv) altFurnace = String(cgd.stove_lv).replace(/[^0-9]/g, '');
-    }
-  } catch(e) {}
+  let preservedShowInEvents = Boolean(
+    mainUser?.linkedAltsData?.[altGid]?.showInEvents === true
+    || mainUser?.altTokens?.[altGid]?.showInEvents === true
+    || mainUser?.departedAlts?.[altGid]?.showInEvents === true
+    || usersAlts?.[altGid]?.showInEvents === true
+  );
 
-  // 4. Detach alt from any other user accounts
+  const otherOwnerUids = [];
   for (const [uid, u] of Object.entries(users)) {
     if (uid === targetMainUid) continue;
-    let oldLinks = Array.isArray(u.linkedGameIds) ? u.linkedGameIds.map(String) : [];
-    const hasToken = u.altTokens && u.altTokens[altGid];
-    const hasData = u.linkedAltsData && u.linkedAltsData[altGid];
-    if (oldLinks.includes(altGid) || hasToken || hasData) {
-      const newLinks = oldLinks.filter(id => id !== altGid);
-      await set(ref(db, `users/${uid}/linkedGameIds`), newLinks);
-      if (hasToken) await remove(ref(db, `users/${uid}/altTokens/${altGid}`)).catch(() => null);
-      if (hasData) await remove(ref(db, `users/${uid}/linkedAltsData/${altGid}`)).catch(() => null);
+    if (window.userHasAltGid(u, altGid)) {
+      otherOwnerUids.push(uid);
+      if (u?.linkedAltsData?.[altGid]?.showInEvents === true || u?.altTokens?.[altGid]?.showInEvents === true || u?.departedAlts?.[altGid]?.showInEvents === true) {
+        preservedShowInEvents = true;
+      }
     }
   }
 
-  // 5. Update main user
-  let currentMainLinks = Array.isArray(mainUser.linkedGameIds) ? mainUser.linkedGameIds.map(String) : [];
-  if (!currentMainLinks.includes(altGid)) {
-    currentMainLinks.push(altGid);
-  }
-  await set(ref(db, `users/${targetMainUid}/linkedGameIds`), currentMainLinks);
-
-  const altDataPayload = {
-    name: altName,
-    gameId: Number(altGid) || altGid,
-    furnace: altFurnace || '30',
-    membershipStatus: 'active',
-    status: 'active',
-    linkedAt: new Date().toISOString()
-  };
-  await set(ref(db, `users/${targetMainUid}/linkedAltsData/${altGid}`), altDataPayload);
-
-  if (syncCenturyToken) {
-    const altTokenPayload = {
-      centuryGamesVerified: true,
-      furnaceLevel: `Lv ${altFurnace || '30'}`,
-      stove_lv: `Lv ${altFurnace || '30'}`,
-      nickname: altName,
-      section: '2089',
-      game_id: String(altGid)
-    };
-    await set(ref(db, `users/${targetMainUid}/altTokens/${altGid}`), altTokenPayload);
-  }
-
-  // 6. Update users_alts
-  const userAltPayload = {
-    gameId: Number(altGid) || altGid,
-    name: altName,
-    ownerUid: targetMainUid,
-    mainGid: Number(mainGid) || mainGid,
-    mainChiefName: mainChiefName,
-    membershipStatus: restoreActive ? 'active' : (usersAlts[altGid]?.membershipStatus || 'active'),
-    status: restoreActive ? 'active' : (usersAlts[altGid]?.status || 'active'),
-    furnace: altFurnace || '30',
-    updatedAt: new Date().toISOString()
-  };
-  await update(ref(db, `users_alts/${altGid}`), userAltPayload);
-
-  // 7. Update roster_live
-  if (restoreActive) {
+  if (typeof window.persistAdminAssignAltPatch === 'function') {
+    await window.persistAdminAssignAltPatch({
+      targetMainUid,
+      mainGid,
+      mainChiefName,
+      altGid,
+      altName,
+      altFurnace,
+      restoreActive,
+      syncCenturyToken,
+      preservedShowInEvents,
+      otherOwnerUids
+    });
+  } else {
     try {
-      await update(ref(db, `roster_live/${altName}`), {
-        gameId: Number(altGid) || altGid,
+      const cgSnap = await get(ref(db, `century_tokens/${altGid}`));
+      if (cgSnap.exists()) {
+        const cgd = cgSnap.val();
+        if (cgd.nickname) altName = cgd.nickname;
+        if (cgd.stove_lv) altFurnace = String(cgd.stove_lv).replace(/[^0-9]/g, '');
+      }
+    } catch(e) {}
+
+    // 4. Detach alt cleanly from all other user accounts (including sparse Object linkedGameIds & departedAlts)
+    for (const uid of otherOwnerUids) {
+      const u = users[uid] || {};
+      const oldLinks = window.normalizeLinkedGameIds(u.linkedGameIds);
+      const newLinks = oldLinks.filter(id => id !== altGid);
+      if (oldLinks.length !== newLinks.length || (u.linkedGameIds && !Array.isArray(u.linkedGameIds))) {
+        await set(ref(db, `users/${uid}/linkedGameIds`), newLinks);
+      }
+      if (u.altTokens && Object.prototype.hasOwnProperty.call(u.altTokens, altGid)) {
+        await remove(ref(db, `users/${uid}/altTokens/${altGid}`)).catch(() => null);
+      }
+      if (u.linkedAltsData && Object.prototype.hasOwnProperty.call(u.linkedAltsData, altGid)) {
+        await remove(ref(db, `users/${uid}/linkedAltsData/${altGid}`)).catch(() => null);
+      }
+      if (u.departedAlts && Object.prototype.hasOwnProperty.call(u.departedAlts, altGid)) {
+        await remove(ref(db, `users/${uid}/departedAlts/${altGid}`)).catch(() => null);
+      }
+    }
+
+    // 5. Update target main user & clear departedAlts entry if previously departed
+    const currentMainLinks = window.normalizeLinkedGameIds(mainUser.linkedGameIds);
+    if (!currentMainLinks.includes(altGid)) {
+      currentMainLinks.push(altGid);
+    }
+    await set(ref(db, `users/${targetMainUid}/linkedGameIds`), currentMainLinks);
+    if (mainUser.departedAlts && Object.prototype.hasOwnProperty.call(mainUser.departedAlts, altGid)) {
+      await remove(ref(db, `users/${targetMainUid}/departedAlts/${altGid}`)).catch(() => null);
+    }
+
+    const existingAltData = (mainUser.linkedAltsData && mainUser.linkedAltsData[altGid]) || {};
+    const existingStatus = existingAltData.membershipStatus || existingAltData.status || usersAlts[altGid]?.membershipStatus || 'active';
+    const altDataPayload = {
+      ...existingAltData,
+      name: altName,
+      gameId: Number(altGid) || altGid,
+      furnace: altFurnace || existingAltData.furnace || '30',
+      membershipStatus: restoreActive ? 'active' : existingStatus,
+      status: restoreActive ? 'active' : existingStatus,
+      showInEvents: preservedShowInEvents,
+      linkedAt: existingAltData.linkedAt || new Date().toISOString()
+    };
+    await set(ref(db, `users/${targetMainUid}/linkedAltsData/${altGid}`), altDataPayload);
+
+    if (syncCenturyToken) {
+      const existingTok = (mainUser.altTokens && mainUser.altTokens[altGid]) || {};
+      const altTokenPayload = {
+        ...existingTok,
+        centuryGamesVerified: true,
+        furnaceLevel: `Lv ${altFurnace || '30'}`,
+        stove_lv: `Lv ${altFurnace || '30'}`,
+        nickname: altName,
+        section: '2089',
+        game_id: String(altGid),
+        showInEvents: preservedShowInEvents
+      };
+      await set(ref(db, `users/${targetMainUid}/altTokens/${altGid}`), altTokenPayload);
+    }
+
+    // 6. Update users_alts
+    const userAltPayload = {
+      gameId: Number(altGid) || altGid,
+      name: altName,
+      ownerUid: targetMainUid,
+      mainGid: Number(mainGid) || mainGid,
+      mainChiefName: mainChiefName,
+      membershipStatus: restoreActive ? 'active' : (usersAlts[altGid]?.membershipStatus || 'active'),
+      status: restoreActive ? 'active' : (usersAlts[altGid]?.status || 'active'),
+      furnace: altFurnace || '30',
+      updatedAt: new Date().toISOString()
+    };
+    await update(ref(db, `users_alts/${altGid}`), userAltPayload);
+
+    // 7. Update roster_live
+    if (restoreActive) {
+      try {
+        await update(ref(db, `roster_live/${altName}`), {
+          gameId: Number(altGid) || altGid,
+          name: altName,
+          furnace: altFurnace || '30',
+          membershipStatus: 'active',
+          status: 'active',
+          statusUpdatedBy: currentUser?.displayName || currentUser?.email || 'Admin',
+          statusUpdatedAt: new Date().toISOString()
+        });
+      } catch(e) {}
+    }
+
+    // 8. Update giftcode_bot
+    try {
+      await update(ref(db, `giftcode_bot/${altGid}`), {
+        ownerUid: targetMainUid,
         name: altName,
-        furnace: altFurnace || '30',
-        membershipStatus: 'active',
-        status: 'active',
-        statusUpdatedBy: currentUser?.displayName || currentUser?.email || 'Admin',
-        statusUpdatedAt: new Date().toISOString()
+        gameId: Number(altGid) || altGid
       });
     } catch(e) {}
   }
-
-  // 8. Update giftcode_bot
-  try {
-    await update(ref(db, `giftcode_bot/${altGid}`), {
-      ownerUid: targetMainUid,
-      name: altName,
-      gameId: Number(altGid) || altGid
-    });
-  } catch(e) {}
 
   // 9. Invalidate caches
   if (typeof window.invalidateMemberCaches === 'function') {
@@ -11388,12 +11540,18 @@ window.openAdminAssignAltModal = async (prefillChiefOrGid = null, prefillAltGid 
   let users = {};
   let usersAlts = {};
   try {
-    const [uSnap, aSnap] = await Promise.all([
-      get(ref(db, 'users')),
-      get(ref(db, 'users_alts'))
-    ]);
-    users = uSnap.val() || {};
-    usersAlts = aSnap.val() || {};
+    if (typeof window.fetchAdminAssignAltData === 'function') {
+      const mockData = (await window.fetchAdminAssignAltData()) || {};
+      users = mockData.users || {};
+      usersAlts = mockData.usersAlts || {};
+    } else {
+      const [uSnap, aSnap] = await Promise.all([
+        get(ref(db, 'users')),
+        get(ref(db, 'users_alts'))
+      ]);
+      users = uSnap.val() || {};
+      usersAlts = aSnap.val() || {};
+    }
   } catch(e) {
     console.error("Error loading user databases for alt assignment modal:", e);
   }
@@ -11479,35 +11637,35 @@ window.openAdminAssignAltModal = async (prefillChiefOrGid = null, prefillAltGid 
     altSearchInput.value = `${selectedAltName} (${selectedAltGid})`;
     altSuggestions.style.display = 'none';
 
-    // Check existing link status in users
-    let currentOwnerChief = null;
-    let currentOwnerGid = null;
-    let currentOwnerUid = null;
-
+    // Collect ALL current owners in users so duplicates are surfaced accurately
+    const allOwners = [];
     for (const [uid, u] of Object.entries(users)) {
-      const links = Array.isArray(u.linkedGameIds) ? u.linkedGameIds.map(String) : [];
-      if (links.includes(selectedAltGid) || (u.altTokens && u.altTokens[selectedAltGid])) {
-        currentOwnerUid = uid;
-        currentOwnerGid = String(u.gameId || u.game_id || '');
-        currentOwnerChief = (window.idToNameMap && window.idToNameMap[currentOwnerGid]) || u.name || u.chiefName || `Chief ${currentOwnerGid}`;
-        break;
+      if (window.userHasAltGid(u, selectedAltGid)) {
+        const oGid = String(u.gameId || u.game_id || '').trim();
+        const oChief = (window.idToNameMap && window.idToNameMap[oGid]) || u.name || u.chiefName || `Chief ${oGid}`;
+        allOwners.push({ uid, gid: oGid, chief: oChief });
       }
     }
 
-    if (!currentOwnerUid && usersAlts[selectedAltGid]?.ownerUid) {
+    if (allOwners.length === 0 && usersAlts[selectedAltGid]?.ownerUid) {
       const oUid = usersAlts[selectedAltGid].ownerUid;
       if (users[oUid]) {
-        currentOwnerUid = oUid;
-        currentOwnerGid = String(users[oUid].gameId || users[oUid].game_id || '');
-        currentOwnerChief = (window.idToNameMap && window.idToNameMap[currentOwnerGid]) || users[oUid].name || users[oUid].chiefName || `Chief ${currentOwnerGid}`;
+        const oGid = String(users[oUid].gameId || users[oUid].game_id || '').trim();
+        const oChief = (window.idToNameMap && window.idToNameMap[oGid]) || users[oUid].name || users[oUid].chiefName || `Chief ${oGid}`;
+        allOwners.push({ uid: oUid, gid: oGid, chief: oChief });
       }
     }
 
+    const isOnSelectedMain = Boolean(selectedMainGid && allOwners.some(o => o.gid === selectedMainGid));
+    const otherOwners = selectedMainGid ? allOwners.filter(o => o.gid !== selectedMainGid) : allOwners;
+
     let ownershipNoticeHtml = '';
-    if (currentOwnerUid && currentOwnerGid === selectedMainGid) {
-      ownershipNoticeHtml = `<div style="margin-top:6px; font-size:11px; color:#38bdf8; font-weight:600;">ℹ️ Already linked to this Main Chief (${window.escapeHTML(selectedMainChief || currentOwnerChief)}).</div>`;
-    } else if (currentOwnerUid) {
-      ownershipNoticeHtml = `<div style="margin-top:6px; font-size:11px; color:#f59e0b; font-weight:600;">⚠️ Currently linked to <strong>${window.escapeHTML(currentOwnerChief)}</strong> (${currentOwnerGid}). Reassigning will cleanly transfer it.</div>`;
+    if (allOwners.length > 1) {
+      ownershipNoticeHtml = `<div style="margin-top:6px; font-size:11px; color:#f59e0b; font-weight:600;">⚠️ Duplicate link on ${allOwners.length} accounts (${allOwners.map(o => window.escapeHTML(o.chief)).join(', ')}). Reassigning will clean up duplicates.</div>`;
+    } else if (isOnSelectedMain && otherOwners.length === 0) {
+      ownershipNoticeHtml = `<div style="margin-top:6px; font-size:11px; color:#38bdf8; font-weight:600;">ℹ️ Already linked ONLY to this Main Chief (${window.escapeHTML(selectedMainChief || allOwners[0]?.chief || '')}).</div>`;
+    } else if (otherOwners.length > 0) {
+      ownershipNoticeHtml = `<div style="margin-top:6px; font-size:11px; color:#f59e0b; font-weight:600;">⚠️ Currently linked to <strong>${window.escapeHTML(otherOwners[0].chief)}</strong> (${otherOwners[0].gid}). Reassigning will cleanly transfer it.</div>`;
     } else {
       ownershipNoticeHtml = `<div style="margin-top:6px; font-size:11px; color:#10b981; font-weight:600;">🟢 Unlinked Alt Account (Available to link).</div>`;
     }
@@ -11562,22 +11720,38 @@ window.openAdminAssignAltModal = async (prefillChiefOrGid = null, prefillAltGid 
       return;
     }
 
-    // Check if already linked to selectedMain
-    let isAlreadyLinked = false;
+    // Scan ALL owners of selectedAltGid to allow deduplication even if already present on selectedMain
+    const allOwners = [];
     for (const [uid, u] of Object.entries(users)) {
-      if (String(u.gameId).trim() === selectedMainGid || String(u.game_id).trim() === selectedMainGid) {
-        const links = Array.isArray(u.linkedGameIds) ? u.linkedGameIds.map(String) : [];
-        if (links.includes(selectedAltGid)) isAlreadyLinked = true;
-        break;
+      if (window.userHasAltGid(u, selectedAltGid)) {
+        const oGid = String(u.gameId || u.game_id || '').trim();
+        const oChief = (window.idToNameMap && window.idToNameMap[oGid]) || u.name || u.chiefName || `Chief ${oGid}`;
+        allOwners.push({ uid, gid: oGid, chief: oChief });
       }
     }
+    const isOnSelectedMain = allOwners.some(o => o.gid === selectedMainGid);
+    const otherOwners = allOwners.filter(o => o.gid !== selectedMainGid);
 
-    if (isAlreadyLinked) {
+    if (isOnSelectedMain && otherOwners.length > 0) {
+      statusBanner.style.display = 'block';
+      statusBanner.style.background = 'rgba(245,158,11,0.15)';
+      statusBanner.style.border = '1px solid #f59e0b';
+      statusBanner.style.color = '#fbbf24';
+      statusBanner.innerHTML = `⚠️ Duplicate link detected: also attached to <strong>${otherOwners.map(o => window.escapeHTML(o.chief)).join(', ')}</strong>. Reassigning will keep it ONLY on <strong>${window.escapeHTML(selectedMainChief)}</strong> and remove duplicates.`;
+      submitBtn.innerHTML = `<span>🧹 Keep on Main &amp; Remove Duplicates</span>`;
+      submitBtn.disabled = false;
+      submitBtn.style.opacity = '1';
+      submitBtn.style.cursor = 'pointer';
+      return;
+    }
+
+    if (isOnSelectedMain && otherOwners.length === 0) {
       statusBanner.style.display = 'block';
       statusBanner.style.background = 'rgba(56,189,248,0.15)';
       statusBanner.style.border = '1px solid #38bdf8';
       statusBanner.style.color = '#38bdf8';
-      statusBanner.innerHTML = `ℹ️ ${window.escapeHTML(selectedAltName)} (${selectedAltGid}) is already assigned to ${window.escapeHTML(selectedMainChief)}.`;
+      statusBanner.innerHTML = `ℹ️ ${window.escapeHTML(selectedAltName)} (${selectedAltGid}) is already assigned ONLY to ${window.escapeHTML(selectedMainChief)}.`;
+      submitBtn.innerHTML = `<span>🔗 Assign Alt Account</span>`;
       submitBtn.disabled = true;
       submitBtn.style.opacity = '0.5';
       submitBtn.style.cursor = 'not-allowed';
@@ -11589,6 +11763,7 @@ window.openAdminAssignAltModal = async (prefillChiefOrGid = null, prefillAltGid 
     statusBanner.style.border = '1px solid #10b981';
     statusBanner.style.color = '#10b981';
     statusBanner.innerHTML = `Ready: Assign <strong>${window.escapeHTML(selectedAltName)}</strong> to <strong>${window.escapeHTML(selectedMainChief)}</strong>.`;
+    submitBtn.innerHTML = `<span>🔗 Assign Alt Account</span>`;
 
     submitBtn.disabled = false;
     submitBtn.style.opacity = '1';
@@ -34775,6 +34950,9 @@ const views = {
               <button type="button" class="udb-popover-item" id="udbMoreToggleAltEventsBtn">
                 <span>${rec.showInEvents ? '🚫' : '📅'}</span> <span>${rec.showInEvents ? 'Hide Alt from Events' : 'Include Alt in Events'}</span>
               </button>
+              <button type="button" class="udb-popover-item is-danger" id="udbMoreUnlinkAltBtn">
+                <span>🔓</span> <span>Unlink from ${escapeHTML(rec.ownerName || 'Main')}</span>
+              </button>
             `;
         } else if (!rec.isAlt && rec.uid) {
             itemsHtml += `
@@ -34838,6 +35016,7 @@ const views = {
                 rec.showInEvents = !rec.showInEvents;
             }
         });
+        wire('udbMoreUnlinkAltBtn', () => window.adminUnlinkAltFromOwner(rec.ownerUid, rec.gameId, rec.name, rec.ownerName));
         wire('udbMoreRepairIdBtn', () => {
             if (typeof window.openAdminRepairUserModal === 'function') window.openAdminRepairUserModal(safeUid);
         });
@@ -35450,7 +35629,7 @@ const views = {
                     if (st.removedAltGids.length > 0 || st.draftAlts.some(a => a.isNewLink)) {
                         const uSnap = await get(ref(db, `users/${st.uid}`)).catch(() => null);
                         const uObj = (uSnap && uSnap.exists()) ? (uSnap.val() || {}) : {};
-                        let nextLinks = Array.isArray(uObj.linkedGameIds) ? uObj.linkedGameIds.map(String) : [];
+                        let nextLinks = window.normalizeLinkedGameIds(uObj.linkedGameIds);
 
                         for (const rmGid of st.removedAltGids) {
                             const cleanRm = String(rmGid).trim();
@@ -38737,10 +38916,11 @@ const views = {
               if (!window._adminAltsCollapseSeeded) {
                 Object.entries(users).forEach(([uId, uObj]) => {
                   if (!uObj) return;
-                  const hasAnyAlt = (uObj.altTokens && Object.keys(uObj.altTokens).length > 0)
-                    || (uObj.linkedAltsData && Object.keys(uObj.linkedAltsData).length > 0)
-                    || (Array.isArray(uObj.linkedGameIds) && uObj.linkedGameIds.length > 0)
-                    || (uObj.departedAlts && Object.keys(uObj.departedAlts).length > 0);
+                  const selfGid = String(uObj.gameId || '').trim();
+                  const hasAnyAlt = (uObj.altTokens && Object.keys(uObj.altTokens).some(id => String(id).trim() && String(id).trim() !== selfGid))
+                    || (uObj.linkedAltsData && Object.keys(uObj.linkedAltsData).some(id => String(id).trim() && String(id).trim() !== selfGid))
+                    || window.normalizeLinkedGameIds(uObj.linkedGameIds).some(id => id !== selfGid)
+                    || (uObj.departedAlts && Object.keys(uObj.departedAlts).some(id => String(id).trim() && String(id).trim() !== selfGid));
                   if (hasAnyAlt) window._collapsedAltOwnerUids.add(uId);
                 });
                 window._adminAltsCollapseSeeded = true;
@@ -38750,6 +38930,8 @@ const views = {
               const registeredGids = new Set();
               const allAltsList = [];
               const altOwnerMap = {};
+              const altOwnersByGid = new Map();
+              window._adminAltOwnersByGid = altOwnersByGid;
 
               Object.entries(users).forEach(([uid, u]) => {
                 const uGid = String(u.gameId || '').trim();
@@ -38766,17 +38948,17 @@ const views = {
                 if (u.linkedAltsData && typeof u.linkedAltsData === 'object') {
                   Object.keys(u.linkedAltsData).forEach(aid => userAltGids.add(String(aid).trim()));
                 }
-                if (u.linkedGameIds && Array.isArray(u.linkedGameIds)) {
-                  u.linkedGameIds.forEach(aid => userAltGids.add(String(aid).trim()));
-                }
+                window.normalizeLinkedGameIds(u.linkedGameIds).forEach(aid => userAltGids.add(aid));
                 if (u.departedAlts && typeof u.departedAlts === 'object') {
                   Object.keys(u.departedAlts).forEach(aid => userAltGids.add(String(aid).trim()));
                 }
 
                 userAltGids.forEach(altGid => {
-                  if (!altGid) return;
+                  if (!altGid || (uGid && altGid === uGid)) return;
                   registeredGids.add(altGid.toLowerCase());
                   altOwnerMap[altGid] = { ownerUid: uid, ownerName, ownerUser: u };
+                  if (!altOwnersByGid.has(altGid)) altOwnersByGid.set(altGid, []);
+                  altOwnersByGid.get(altGid).push({ uid, gid: uGid, name: ownerName });
 
                   const aTok = (u.altTokens && u.altTokens[altGid]) || (u.linkedAltsData && u.linkedAltsData[altGid]) || (u.departedAlts && u.departedAlts[altGid]) || {};
                   let altName = window.resolveChiefName(aTok.nickname || aTok.name || aTok.chiefName, altGid, '', (idToNameMap && idToNameMap[altGid]));
@@ -38851,17 +39033,16 @@ const views = {
               const totalUsersCount = Object.keys(users).length;
               const userAltGidsSet = new Set();
               Object.values(users).forEach(u => {
+                const selfGid = String(u.gameId || '').trim();
                 if (u.altTokens && typeof u.altTokens === 'object') {
-                  Object.keys(u.altTokens).forEach(aid => userAltGidsSet.add(String(aid).trim()));
+                  Object.keys(u.altTokens).forEach(aid => { const c = String(aid).trim(); if (c && c !== selfGid) userAltGidsSet.add(c); });
                 }
                 if (u.linkedAltsData && typeof u.linkedAltsData === 'object') {
-                  Object.keys(u.linkedAltsData).forEach(aid => userAltGidsSet.add(String(aid).trim()));
+                  Object.keys(u.linkedAltsData).forEach(aid => { const c = String(aid).trim(); if (c && c !== selfGid) userAltGidsSet.add(c); });
                 }
-                if (u.linkedGameIds && Array.isArray(u.linkedGameIds)) {
-                  u.linkedGameIds.forEach(aid => userAltGidsSet.add(String(aid).trim()));
-                }
+                window.normalizeLinkedGameIds(u.linkedGameIds).forEach(aid => { if (aid !== selfGid) userAltGidsSet.add(aid); });
                 if (u.departedAlts && typeof u.departedAlts === 'object') {
-                  Object.keys(u.departedAlts).forEach(aid => userAltGidsSet.add(String(aid).trim()));
+                  Object.keys(u.departedAlts).forEach(aid => { const c = String(aid).trim(); if (c && c !== selfGid) userAltGidsSet.add(c); });
                 }
               });
 
@@ -38904,9 +39085,10 @@ const views = {
                 }
 
                 const processedAltGids = new Set();
+                const uSelfGid = String(u.gameId || '').trim();
                 const checkAltTok = (aid, aTok) => {
                   const cleanAid = String(aid).trim();
-                  if (!cleanAid || processedAltGids.has(cleanAid)) return;
+                  if (!cleanAid || (uSelfGid && cleanAid === uSelfGid) || processedAltGids.has(cleanAid)) return;
                   processedAltGids.add(cleanAid);
                   const aTokData = (u.altTokens && u.altTokens[cleanAid]) || (u.linkedAltsData && u.linkedAltsData[cleanAid]) || (u.departedAlts && u.departedAlts[cleanAid]) || aTok || {};
                   const rEntry = rosterRawData && (rosterRawData[cleanAid] || (aTokData.nickname && rosterRawData[aTokData.nickname]) || (aTokData.name && rosterRawData[aTokData.name]));
@@ -38931,9 +39113,7 @@ const views = {
                 if (u.linkedAltsData && typeof u.linkedAltsData === 'object') {
                   Object.entries(u.linkedAltsData).forEach(([aid, at]) => checkAltTok(aid, at));
                 }
-                if (u.linkedGameIds && Array.isArray(u.linkedGameIds)) {
-                  u.linkedGameIds.forEach(aid => checkAltTok(aid, {}));
-                }
+                window.normalizeLinkedGameIds(u.linkedGameIds).forEach(aid => checkAltTok(aid, {}));
                 if (u.departedAlts && typeof u.departedAlts === 'object') {
                   Object.entries(u.departedAlts).forEach(([aid, at]) => checkAltTok(aid, at));
                 }
@@ -39227,16 +39407,14 @@ const views = {
 
         const altGidsSet = new Set();
         if (u.altTokens && typeof u.altTokens === 'object') {
-          Object.keys(u.altTokens).forEach(aid => altGidsSet.add(String(aid).trim()));
+          Object.keys(u.altTokens).forEach(aid => { const c = String(aid).trim(); if (c && c !== uGidStr) altGidsSet.add(c); });
         }
         if (u.linkedAltsData && typeof u.linkedAltsData === 'object') {
-          Object.keys(u.linkedAltsData).forEach(aid => altGidsSet.add(String(aid).trim()));
+          Object.keys(u.linkedAltsData).forEach(aid => { const c = String(aid).trim(); if (c && c !== uGidStr) altGidsSet.add(c); });
         }
-        if (u.linkedGameIds && Array.isArray(u.linkedGameIds)) {
-          u.linkedGameIds.forEach(aid => altGidsSet.add(String(aid).trim()));
-        }
+        window.normalizeLinkedGameIds(u.linkedGameIds).forEach(aid => { if (aid !== uGidStr) altGidsSet.add(aid); });
         if (u.departedAlts && typeof u.departedAlts === 'object') {
-          Object.keys(u.departedAlts).forEach(aid => altGidsSet.add(String(aid).trim()));
+          Object.keys(u.departedAlts).forEach(aid => { const c = String(aid).trim(); if (c && c !== uGidStr) altGidsSet.add(c); });
         }
         const userAltGids = Array.from(altGidsSet);
         const totalAlts = userAltGids.length;
@@ -39442,6 +39620,7 @@ const views = {
             const altRowKey = `alt:${uid}:${altGidStr}`;
             const safeAltRowKeyJs = escapeHTML(altRowKey.replace(/'/g, "\\'"));
             const safeAltNameJs = escapeHTML(altName.replace(/'/g, "\\'"));
+            const safeOwnerNameJs = escapeHTML(cName.replace(/'/g, "\\'"));
             const altHasAvatar = Boolean(typeof avatarMap !== 'undefined' && avatarMap && avatarMap[altGidStr]);
 
             window._adminUsersDirectoryIndex.set(altRowKey, {
@@ -39465,11 +39644,16 @@ const views = {
               showInEvents: altShowInEvents
             });
 
+            const altDupOwners = (window._adminAltOwnersByGid && window._adminAltOwnersByGid.get(altGidStr)) || [];
+            const isDuplicateAlt = altDupOwners.length > 1;
             const altSleepBtnHtml = altMemStatus === 'sleeping'
               ? `<button type="button" onclick="window.updateMemberStatus('${safeAltNameJs}', '${escapeHTML(altGidStr)}', '${escapeHTML(uid)}', 'active', 'Woken up by admin', true)" class="udb-btn udb-btn-sm" style="color:#10b981; border-color:rgba(16,185,129,0.4);" title="Wake Up (Set to Active)">⏰ Wake</button>`
               : (altMemStatus === 'active'
                 ? `<button type="button" onclick="window.updateMemberStatus('${safeAltNameJs}', '${escapeHTML(altGidStr)}', '${escapeHTML(uid)}', 'sleeping', 'Put on break / sleeping by admin', true)" class="udb-btn udb-btn-sm" style="color:#a5b4fc;" title="Put to Sleep (Hiatus)">😴 Sleep</button>`
                 : `<button type="button" onclick="window.updateMemberStatus('${safeAltNameJs}', '${escapeHTML(altGidStr)}', '${escapeHTML(uid)}', 'active', 'Restored to active by admin', true)" class="udb-btn udb-btn-sm" style="color:#10b981;" title="Wake Up (Set to Active)">⏰ Wake</button>`);
+            const keepHereBtnHtml = (isDuplicateAlt && uGidStr)
+              ? `<button type="button" class="udb-btn udb-btn-sm udb-keep-here-btn" onclick="event.stopPropagation(); window.keepAltOnMainOnly('${escapeHTML(uGidStr)}', '${escapeHTML(altGidStr)}', '${safeAltNameJs}', '${safeOwnerNameJs}')" style="color:#f59e0b; border-color:rgba(245,158,11,0.45);" title="Keep this alt ONLY on ${escapeHTML(cName)} and remove from ${altDupOwners.length - 1} other account(s)">🧹 Keep Here Only</button>`
+              : '';
 
             html += `
               <tr class="admin-user-row alt-character-row alt-of-${escapeHTML(uid)}"
@@ -39507,6 +39691,7 @@ const views = {
                     <div style="min-width:0;">
                       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                         <span class="udb-tag udb-tag--alt">ALT</span>
+                        ${isDuplicateAlt ? `<span class="udb-tag udb-duplicate-alt-badge" style="color:#f59e0b; border-color:rgba(245,158,11,0.45); background:rgba(245,158,11,0.14);" title="Also linked to: ${escapeHTML(altDupOwners.map(o => o.name).join(', '))}">⚠️ Duplicate (${altDupOwners.length} mains)</span>` : ''}
                         <span style="font-weight:700; font-size:13px; color:var(--text-main);">${escapeHTML(altName)}</span>
                         <button type="button"
                                 data-alt-events-pill="${escapeHTML(altGidStr)}"
@@ -39531,6 +39716,7 @@ const views = {
 
                 <td style="text-align:right; white-space:nowrap;">
                   <div class="udb-row-actions">
+                    ${keepHereBtnHtml}
                     <button type="button" onclick="window.openAdminPlayerEditorDrawer('${safeAltRowKeyJs}')" class="udb-btn udb-btn-sm">✏️ Edit</button>
                     ${altSleepBtnHtml}
                     <button type="button" onclick="window.openAdminRowMoreMenu('${safeAltRowKeyJs}', this, event)" class="udb-more-btn" aria-label="More actions for ${escapeHTML(altName)}" title="More actions">⋯</button>
