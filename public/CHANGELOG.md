@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.12] - 2026-12-08
+- ⚔️ **Clean Showdown**: Removed alt owner labels from Showdown.
+
 ## [3.4.11] - 2026-12-08
 - 🔄 **MP Reset Fix**: Fixed Reset button click inside Tools menu.
 

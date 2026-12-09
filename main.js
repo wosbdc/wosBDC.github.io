@@ -39653,17 +39653,14 @@ const views = {
              if (window.shouldIncludeMemberInEvents({ ...c, isAlt: isActuallyAlt }, altSets, hasSdScore)) {
                 allPlayers.push({
                    name: c.name,
-                   gameId: c.gameId,
-                   isAlt: isActuallyAlt,
-                   parentChiefName: c.parentChiefName,
-                   label: isActuallyAlt ? `${c.name} (Alt of ${c.parentChiefName || 'Member'})` : c.name
+                   gameId: c.gameId
                 });
              }
           });
        } else {
           Object.keys(sdLiveData).forEach(k => {
              if (window.isPlayerActiveMember(k)) {
-                allPlayers.push({ name: k, gameId: '', isAlt: false, parentChiefName: '', label: k });
+                allPlayers.push({ name: k, gameId: '' });
              }
           });
        }
@@ -39721,13 +39718,13 @@ const views = {
             </div>
             <div style="background:rgba(255,255,255,0.02); padding:15px; border-radius:8px; border:1px solid var(--border); margin-bottom:10px;">
               <label style="display:block; margin-bottom:5px; font-weight:bold; color:var(--text-main);">Select Player</label>
-              <input type="text" id="sdQuickSearchInput" placeholder="🔍 Quick-find player or hidden alt..." oninput="window.onSdQuickSearch(this.value)" style="width:100%; box-sizing:border-box; padding:9px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:14px; margin-bottom:8px;">
+              <input type="text" id="sdQuickSearchInput" placeholder="🔍 Quick-find player..." oninput="window.onSdQuickSearch(this.value)" style="width:100%; box-sizing:border-box; padding:9px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:14px; margin-bottom:8px;">
               <div id="sdHiddenMemberPrompt" style="display:none; margin-bottom:10px;"></div>
               <select id="sdPlayerSelect" style="width:100%; padding:12px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:16px; margin-bottom:15px;" onchange="window.onSdPlayerSelect()">
                 <option value="">-- Choose a Player (${allPlayers.length} Chiefs) --</option>`;
                 
         allPlayers.forEach(p => {
-           html += `<option value="${escapeHTML(p.name)}">${escapeHTML(p.label)}</option>`;
+           html += `<option value="${escapeHTML(p.name)}">${escapeHTML(p.name)}</option>`;
         });
                 
         html += `</select>
@@ -47001,7 +46998,8 @@ window.resetBearTrapEvent = async () => {
 
 
   showdown: async () => {
-    if (!currentUser) return window.renderMembersOnlyGuard("Showdown Leaderboards");
+    const activeUser = currentUser || window.currentUser;
+    if (!activeUser) return window.renderMembersOnlyGuard("Showdown Leaderboards");
     if (window.clearShowdownCaches) window.clearShowdownCaches();
     if (window.ensureShowdownDataSeeded) await window.ensureShowdownDataSeeded();
     // ensureJuly20BlockInHistory checked on init only
