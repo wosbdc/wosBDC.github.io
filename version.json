@@ -1,14 +1,15 @@
 {
-  "version": "3.4.11",
+  "version": "3.4.12",
   "releaseDate": "2026-12-08",
   "forceReload": true,
-  "title": "What's New in v3.4.11",
+  "title": "What's New in v3.4.12",
   "notes": [
-    "Fixed Mercenary Prestige Reset button click inside the Tools dropdown menu."
+    "Removed alt-account and owner attribution labels from Alliance Showdown."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.11",
+    "version": "3.4.12",
     "latestChanges": [
+      "v3.4.12: Removed alt-account and owner attribution labels from Alliance Showdown",
       "v3.4.11: Fixed Mercenary Prestige Reset button click inside Tools dropdown",
       "v3.4.10: Increased staggered multi-post GateKeeper chat delay to 10 seconds",
       "v3.4.9: Listed all chiefs in MP Chief Callout across staggered <= 195-char chat bubbles",

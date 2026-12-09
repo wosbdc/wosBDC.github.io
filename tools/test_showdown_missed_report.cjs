@@ -211,6 +211,16 @@ if (mainCode.includes("currentEventDate = mv.eventDate || (mv.enemyAlliance && m
     process.exit(1);
 }
 
+// 4b. Showdown Alt/Owner Attribution Removal Assertions
+console.log("\nTest 4b: Showdown Alt/Owner Attribution Removal Assertions");
+const sdAdminStart = mainCode.indexOf('showdownAdmin: async () => {');
+const sdAdminEnd = mainCode.indexOf('championshipAdmin: async (activeTab = null) => {', sdAdminStart);
+assert(sdAdminStart !== -1 && sdAdminEnd !== -1, 'Could not locate views.showdownAdmin block in main.js');
+const sdAdminBlock = mainCode.slice(sdAdminStart, sdAdminEnd);
+assert(!sdAdminBlock.includes('(Alt of'), 'views.showdownAdmin must NOT display (Alt of ...) ownership labels');
+assert(!sdAdminBlock.includes('parentChiefName'), 'views.showdownAdmin must NOT reference parentChiefName owner attributions');
+console.log("  ✅ PASS: views.showdownAdmin contains zero alt-account/owner attribution strings");
+
 // 5. Showdown Reset Pipeline Live Linkage & Reset Sync Assertions
 console.log("\nTest 5: Showdown Reset Pipeline Live Linkage & Reset Sync Assertions");
 
@@ -341,15 +351,41 @@ async function runHeadlessVerification() {
   try {
     await page.goto(`http://localhost:${PORT}/index.html`, { waitUntil: 'networkidle0', timeout: 30000 });
 
-    // Mock authenticated R5 admin user
+    // Mock authenticated R5 admin user and deterministic Showdown/Roster data
     await page.evaluate(async () => {
       window.currentUser = { uid: 'test_admin_r5', email: 'admin@bdc.test', displayName: 'Staff Leader' };
       window.isAdminUser = () => true;
       window.getAdminLevel = () => 'R5';
       window.isGoogleAuthVerified = async () => true;
-      // Inject test score so Day 1 is treated as active for missed report calculations
-      window._currentSdLiveData = window._currentSdLiveData || {};
-      window._currentSdLiveData['TestChiefActive'] = { name: 'TestChiefActive', d1: 250000 };
+      window.fetchMergedShowdown = async () => ({
+        sdLiveData: {
+          'TestChiefActive': { name: 'TestChiefActive', d1: 250000, d2: 100000 },
+          'lord319285336': { name: 'lord319285336', d1: 0, d2: 50000 },
+          'aku tasya': { name: 'aku tasya', d1: 0, d2: 0 }
+        }
+      });
+      window.rosterCache = {
+        '100001': { name: 'TestChiefActive', chiefName: 'TestChiefActive', gameId: '100001', status: 'active' },
+        '319285336': { name: 'lord319285336', chiefName: 'lord319285336', gameId: '319285336', status: 'active' },
+        '861818874': { name: 'GateKeeper', chiefName: 'GateKeeper', gameId: '861818874', status: 'active' },
+        '264551456': { name: 'wosrewards', chiefName: 'wosrewards', gameId: '264551456', status: 'active' },
+        '999111': { name: 'Babyboi', chiefName: 'Babyboi', gameId: '999111', status: 'active' },
+        '999222': { name: 'Cr3amp13', chiefName: 'Cr3amp13', gameId: '999222', status: 'active' }
+      };
+      window.fetchRoster = async () => window.rosterCache;
+      window.getRegisteredAltSets = async () => ({
+        altNamesSet: new Set(['babyboi', 'cr3amp13']),
+        altGidsSet: new Set(['999111', '999222']),
+        primaryNamesSet: new Set(['testchiefactive', 'lord319285336']),
+        primaryGidsSet: new Set(['100001', '319285336']),
+        optedInAltNamesSet: new Set(),
+        optedInAltGidsSet: new Set(),
+        altShowInEventsMap: {}
+      });
+      window._currentSdLiveData = {
+        'TestChiefActive': { name: 'TestChiefActive', d1: 250000, d2: 100000 },
+        'lord319285336': { name: 'lord319285336', d1: 0, d2: 50000 }
+      };
       if (typeof window.views?.showdownAdmin === 'function') {
         await window.views.showdownAdmin();
       }
@@ -359,8 +395,6 @@ async function runHeadlessVerification() {
 
     // Trigger Missed Days Report Modal
     await page.evaluate(async () => {
-      window._currentSdLiveData = window._currentSdLiveData || {};
-      window._currentSdLiveData['TestChiefActive'] = { name: 'TestChiefActive', d1: 250000 };
       await window.showMissedDaysReportModal();
     });
 
@@ -466,6 +500,60 @@ async function runHeadlessVerification() {
     const isClosed = await page.evaluate(() => !document.getElementById('showdownMissedReportModal'));
     assert(isClosed, "Modal should close cleanly");
     console.log("  ✅ PASS: Missed report modal closes cleanly");
+
+    // Verify Showdown Admin dropdown omits alt/owner attribution even when alts have parentChiefName
+    await page.evaluate(async () => {
+      window.fetchMergedShowdown = async () => ({
+        sdLiveData: {
+          'TestChiefActive': { name: 'TestChiefActive', d1: 250000 },
+          'BabyDiva': { name: 'BabyDiva', d1: 125000 }
+        }
+      });
+      window.getUnifiedMasterChiefList = async () => ([
+        { name: 'TestChiefActive', gameId: '100001', isMain: true, isAlt: false, parentChiefName: '' },
+        { name: 'BabyDiva', gameId: '345120987', isMain: false, isAlt: true, parentChiefName: 'WrongOwner' }
+      ]);
+      window.getRegisteredAltSets = async () => ({
+        altNamesSet: new Set(['babydiva']),
+        altGidsSet: new Set(['345120987']),
+        primaryNamesSet: new Set(['testchiefactive']),
+        primaryGidsSet: new Set(['100001']),
+        optedInAltNamesSet: new Set(['babydiva']),
+        optedInAltGidsSet: new Set(['345120987']),
+        altShowInEventsMap: { '345120987': true }
+      });
+      await window.views.showdownAdmin();
+    });
+    await page.waitForSelector('#sdPlayerSelect', { timeout: 5000 });
+    const sdDropdownCheck = await page.evaluate(() => {
+      const sel = document.getElementById('sdPlayerSelect');
+      const optionTexts = sel ? Array.from(sel.options).map(o => o.textContent) : [];
+      const optionValues = sel ? Array.from(sel.options).map(o => o.value) : [];
+      const placeholder = document.getElementById('sdQuickSearchInput')?.getAttribute('placeholder') || '';
+      return { optionTexts, optionValues, placeholder, bodyText: document.getElementById('app')?.innerText || '' };
+    });
+    assert(sdDropdownCheck.optionTexts.includes('BabyDiva'), 'Opted-in chief BabyDiva must appear cleanly by name in Showdown player selector');
+    assert(!sdDropdownCheck.bodyText.includes('Alt of') && !sdDropdownCheck.bodyText.includes('WrongOwner'), 'Showdown Admin UI must NOT display (Alt of ...) or owner attributions');
+    assert(!sdDropdownCheck.optionTexts.some(t => t.includes('Alt of') || t.includes('WrongOwner')), 'Showdown #sdPlayerSelect options must NOT contain alt/owner attribution');
+    assert(!sdDropdownCheck.placeholder.toLowerCase().includes('alt'), 'Showdown quick-find placeholder must not advertise alt attribution');
+    await page.select('#sdPlayerSelect', 'BabyDiva');
+    await page.waitForFunction(() => {
+      const fields = document.getElementById('sdEntryFields');
+      const d1 = document.getElementById('sd_d1');
+      return fields && fields.style.display === 'flex' && d1 && d1.value === '125000';
+    }, { timeout: 4000 });
+    console.log("  ✅ PASS: Showdown Admin dropdown displays clean chief names with zero alt/owner attributions and loads scores cleanly");
+
+    // Also verify public views.showdown renders cleanly with zero alt/owner attributions
+    await page.evaluate(async () => {
+      if (typeof window.views?.showdown === 'function') {
+        await window.views.showdown();
+      }
+    });
+    await page.waitForSelector('.card-table-scroll table', { timeout: 5000 });
+    const sdPublicText = await page.evaluate(() => document.getElementById('app')?.innerText || '');
+    assert(!sdPublicText.includes('Alt of') && !sdPublicText.includes('WrongOwner'), 'Public views.showdown must NOT display alt/owner attributions');
+    console.log("  ✅ PASS: Public views.showdown renders cleanly with zero alt/owner attributions");
 
     assert.strictEqual(consoleErrors.length, 0, `Expected 0 console errors, but got:\n${consoleErrors.join('\n')}`);
     console.log("  ✅ PASS: Zero console errors observed");
