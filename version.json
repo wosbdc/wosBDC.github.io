@@ -1,14 +1,15 @@
 {
-  "version": "3.4.15",
-  "releaseDate": "2026-12-09",
+  "version": "3.4.16",
+  "releaseDate": "2026-12-10",
   "forceReload": true,
-  "title": "What's New in v3.4.15",
+  "title": "What's New in v3.4.16",
   "notes": [
-    "Prioritized active running bots over background single-bot cooldown holds on Bot Radar."
+    "Added live comma formatting to Enemy Alliance Score inputs in Showdown Data Entry."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.15",
+    "version": "3.4.16",
     "latestChanges": [
+      "v3.4.16: Added live comma formatting to Showdown Enemy Alliance Score inputs",
       "v3.4.15: Prioritized active running bots over background single-bot cooldown holds",
       "v3.4.14: Fixed duplicate alt ownership detection, Assign Alt dedupe, and 1-click alt unlink",
       "v3.4.13: Unified Admin Users directory with slide-over player editor and floating bulk bar",

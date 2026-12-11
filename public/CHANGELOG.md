@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.16] - 2026-12-10
+- 🔢 **Enemy Score Commas**: Added comma formatting to enemy scores.
+
 ## [3.4.15] - 2026-12-09
 - 🟢 **Active Priority**: Running bots prevent false server cooldowns.
 - ⏳ **Bot Holds**: Held bots show on fleet cards only.

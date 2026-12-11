@@ -41094,6 +41094,7 @@ const views = {
                 
         for (let i = 1; i <= 6; i++) {
           let es = (meta.enemyAlliance && meta.enemyAlliance.scores) ? (meta.enemyAlliance.scores['d'+i] || 0) : 0;
+          let esFormatted = (Number(es) || 0).toLocaleString('en-US');
           let h = staticHorns['d'+i];
           let wName = winners['d'+i].name || '-';
           let at = allianceTotals['d'+i];
@@ -41101,7 +41102,7 @@ const views = {
           html += `<tr>
             <td style="padding:8px 5px; font-weight:bold; color:var(--text-main);">Day ${i}</td>
             <td id="sdSummaryAt_${i}" style="padding:8px 5px; color:var(--accent); font-weight:bold;">${at > 0 ? at.toLocaleString() : '-'}</td>
-            <td style="padding:8px 5px;"><input type="number" id="meta_es_${i}" value="${es}" oninput="window.debouncedAutoSaveSdMeta()" onblur="window.flushAutoSaveSdMeta()" style="width:100px; padding:5px; border-radius:4px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main);"></td>
+            <td style="padding:8px 5px;"><input type="text" inputmode="numeric" id="meta_es_${i}" value="${esFormatted}" oninput="window.formatSdEnemyScoreInput(this); window.debouncedAutoSaveSdMeta()" onblur="window.formatSdEnemyScoreInput(this, true); window.flushAutoSaveSdMeta()" style="width:120px; padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-variant-numeric:tabular-nums;"></td>
             <td id="sdSummaryWin_${i}" style="padding:8px 5px; color:var(--success);">${escapeHTML(wName)}</td>
             <td style="padding:8px 5px; color:var(--text-muted);">${h}</td>
           </tr>`;
@@ -41315,6 +41316,34 @@ const views = {
            }
        };
 
+       window.formatSdEnemyScoreInput = (inputEl, defaultZeroOnEmpty = false) => {
+           if (!inputEl) return;
+           const rawVal = String(inputEl.value || '');
+           const selStart = typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : rawVal.length;
+           const digitsBeforeCaret = rawVal.slice(0, selStart).replace(/[^0-9]/g, '').length;
+           const digits = rawVal.replace(/[^0-9]/g, '');
+           if (!digits) {
+               inputEl.value = defaultZeroOnEmpty ? '0' : '';
+               return;
+           }
+           const formatted = (parseInt(digits, 10) || 0).toLocaleString('en-US');
+           if (inputEl.value !== formatted) {
+               inputEl.value = formatted;
+               if (document.activeElement === inputEl && typeof inputEl.setSelectionRange === 'function') {
+                   let seenDigits = 0;
+                   let nextPos = formatted.length;
+                   for (let j = 0; j < formatted.length; j++) {
+                       if (/[0-9]/.test(formatted[j])) seenDigits++;
+                       if (seenDigits >= digitsBeforeCaret) {
+                           nextPos = digitsBeforeCaret === 0 ? 0 : j + 1;
+                           break;
+                       }
+                   }
+                   try { inputEl.setSelectionRange(nextPos, nextPos); } catch (e) {}
+               }
+           }
+       };
+
        window.saveShowdownMeta = async (isAutoSave = false) => {
           const btn = document.getElementById('btnManualSaveMeta');
           const oldText = btn ? btn.innerHTML : '💾 Save Enemy Scores Now';
@@ -41331,7 +41360,8 @@ const views = {
           let scores = {};
           for (let i = 1; i <= 6; i++) {
              const esInput = document.getElementById('meta_es_'+i);
-             scores['d'+i] = esInput ? (Number(esInput.value) || 0) : 0;
+             const rawEs = esInput ? String(esInput.value || '').replace(/[^0-9]/g, '') : '';
+             scores['d'+i] = rawEs ? (parseInt(rawEs, 10) || 0) : 0;
           }
           
           try {
@@ -55383,7 +55413,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.15";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.16";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
