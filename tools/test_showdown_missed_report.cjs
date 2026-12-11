@@ -478,6 +478,25 @@ async function runHeadlessVerification() {
     }, { timeout: 4000 });
     console.log("  ✅ PASS: Event Summary copy button labeled and triggers visual confirmation state");
 
+    // Test Showdown Enemy Score comma formatting & integer parsing
+    const enemyCommaTest = await page.evaluate(() => {
+      const es1 = document.getElementById('meta_es_1');
+      if (!es1) return { hasInput: false };
+      const origType = es1.type;
+      const origInputMode = es1.getAttribute('inputmode');
+      es1.value = '24106998';
+      es1.dispatchEvent(new Event('input', { bubbles: true }));
+      const formattedVal = es1.value;
+      const parsedDigits = parseInt(String(es1.value || '').replace(/[^0-9]/g, ''), 10) || 0;
+      return { hasInput: true, origType, origInputMode, formattedVal, parsedDigits };
+    });
+    assert(enemyCommaTest.hasInput, '#meta_es_1 must be rendered in Showdown Data Entry');
+    assert.strictEqual(enemyCommaTest.origType, 'text', '#meta_es_1 must be type="text" to allow comma formatting');
+    assert.strictEqual(enemyCommaTest.origInputMode, 'numeric', '#meta_es_1 must have inputmode="numeric"');
+    assert.strictEqual(enemyCommaTest.formattedVal, '24,106,998', '#meta_es_1 must format 24106998 as 24,106,998');
+    assert.strictEqual(enemyCommaTest.parsedDigits, 24106998, 'Parsed integer for Firebase must remain 24106998');
+    console.log("  ✅ PASS: Showdown Enemy Score comma formatting (24,106,998) verified");
+
     // Test responsive viewport checks
     const viewports = [
       { name: 'Mobile', width: 375, height: 667 },
