@@ -1,14 +1,15 @@
 {
-  "version": "3.4.17",
+  "version": "3.4.18",
   "releaseDate": "2026-12-13",
   "forceReload": true,
-  "title": "What's New in v3.4.17",
+  "title": "What's New in v3.4.18",
   "notes": [
-    "Added Include Bots toggle, strict Mains filter, and 1-click Member Summary sync to Showdown Missed Days Report."
+    "Fixed ReferenceError when saving Game ID and player profile changes in Admin Users."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.17",
+    "version": "3.4.18",
     "latestChanges": [
+      "v3.4.18: Fixed isAlt ReferenceError when saving Game ID and player profile changes",
       "v3.4.17: Added Include Bots toggle, Mains-only filter, and Member Summary sync to Showdown Missed Days Report",
       "v3.4.16: Added live comma formatting to Showdown Enemy Alliance Score inputs",
       "v3.4.15: Prioritized active running bots over background single-bot cooldown holds",

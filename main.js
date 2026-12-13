@@ -1434,6 +1434,8 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
     const cleanGid = rawGid || window.nameToIdMap?.[cleanName.toLowerCase()] || window.nameToIdMap?.[cleanName] || '';
     const normStatus = membershipStatus ? window.normalizeMembershipStatus(membershipStatus) : null;
     const cleanFurnace = furnaceLevel ? String(furnaceLevel).trim() : null;
+    let isAlt = Boolean(explicitIsAlt);
+    let ownerUid = explicitOwnerUid || null;
     const timestamp = Date.now();
     const adminName = (currentUser && (currentUser.displayName || currentUser.name)) || 'Admin';
 
@@ -1556,6 +1558,8 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
                 (uData.departedAlts && uData.departedAlts[cleanGid])));
 
             if (isTargetAlt && cleanGid) {
+                isAlt = true;
+                if (!ownerUid) ownerUid = uid;
                 const altFieldUpdates = {};
                 if (cleanFurnace) {
                     altFieldUpdates[`linkedAltsData/${cleanGid}/stove_lv`] = cleanFurnace;
@@ -55556,7 +55560,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.17";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.18";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

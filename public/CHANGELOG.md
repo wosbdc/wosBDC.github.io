@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.18] - 2026-12-13
+- 🐛 **Save Fix**: Fixed Game ID save crash.
+
 ## [3.4.17] - 2026-12-13
 - 🤖 **Bots Toggle**: Toggle bots in Showdown Missed Days.
 - 🔄 **Summary Sync**: Sync missed days to Member Summary.

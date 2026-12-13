@@ -119,6 +119,14 @@ runTest('Dual-key fallback resolution resolves furnace level across disparate no
   assert.strictEqual(resolveFurnace('UnknownAlt', '999888111'), 'FC5', 'Must resolve stove_lv from mockUsers when missing in roster');
 });
 
+runTest('executeUnifiedMemberUpdate declares isAlt and ownerUid before users_alts guard (no ReferenceError)', () => {
+  const src = fs.readFileSync(mainJsPath, 'utf8');
+  const fnBlock = src.split('window.executeUnifiedMemberUpdate')[1].split('window.resolveMemberData')[0];
+  assert(fnBlock.includes('let isAlt = Boolean(explicitIsAlt)'), 'executeUnifiedMemberUpdate must declare isAlt');
+  assert(fnBlock.includes('let ownerUid = explicitOwnerUid || null'), 'executeUnifiedMemberUpdate must declare ownerUid');
+  assert(fnBlock.includes('if (cleanGid && isAlt)'), 'executeUnifiedMemberUpdate must preserve users_alts isAlt guard');
+});
+
 // =========================================================================
 // TEST SUITE 3: Real Headless Chrome Browser Execution & User Journey
 // =========================================================================
