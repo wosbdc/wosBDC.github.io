@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.17] - 2026-12-13
+- 🤖 **Bots Toggle**: Toggle bots in Showdown Missed Days.
+- 🔄 **Summary Sync**: Sync missed days to Member Summary.
+
 ## [3.4.16] - 2026-12-10
 - 🔢 **Enemy Score Commas**: Added comma formatting to enemy scores.
 

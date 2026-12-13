@@ -478,6 +478,51 @@ async function runHeadlessVerification() {
     }, { timeout: 4000 });
     console.log("  ✅ PASS: Event Summary copy button labeled and triggers visual confirmation state");
 
+    // Test Include Bots toggle & Sync to Summary button in live DOM
+    const botsToggleInit = await page.evaluate(() => {
+      const cb = document.getElementById('toggleIncludeBotsSdReport');
+      const syncBtn = document.getElementById('syncMissedToSummaryBtn');
+      const mainsTab = document.getElementById('tabAllMains')?.innerText || '';
+      return { hasCb: !!cb, checked: !!(cb && cb.checked), hasSyncBtn: !!syncBtn, mainsTab };
+    });
+    assert(botsToggleInit.hasCb && !botsToggleInit.checked, '#toggleIncludeBotsSdReport must be present and unchecked by default');
+    assert(botsToggleInit.hasSyncBtn, '#syncMissedToSummaryBtn must be rendered in modal footer');
+    assert(botsToggleInit.mainsTab.includes('All Alliance Mains'), 'All Mains tab must show All Alliance Mains when Include Bots is OFF');
+
+    await page.evaluate(() => {
+      document.getElementById('toggleIncludeBotsSdReport')?.click();
+    });
+    await page.waitForFunction(() => {
+      const cb = document.getElementById('toggleIncludeBotsSdReport');
+      const tab = document.getElementById('tabAllMains');
+      return cb && cb.checked && tab && tab.innerText.includes('All Members + Bots');
+    }, { timeout: 4000 });
+    const botsOnTable = await page.evaluate(() => document.getElementById('showdownMissedReportModal')?.querySelector('table')?.innerText || '');
+    assert(botsOnTable.includes('GateKeeper') || botsOnTable.includes('Babyboi') || botsOnTable.includes('Cr3amp13'), 'Turning Include Bots ON must include bot/alt accounts in table');
+
+    await page.evaluate(() => {
+      document.getElementById('toggleIncludeBotsSdReport')?.click();
+    });
+    await page.waitForFunction(() => {
+      const cb = document.getElementById('toggleIncludeBotsSdReport');
+      const tab = document.getElementById('tabAllMains');
+      return cb && !cb.checked && tab && tab.innerText.includes('All Alliance Mains');
+    }, { timeout: 4000 });
+    const botsOffTable = await page.evaluate(() => document.getElementById('showdownMissedReportModal')?.querySelector('table')?.innerText || '');
+    assert(!botsOffTable.includes('GateKeeper') && !botsOffTable.includes('Babyboi') && !botsOffTable.includes('Cr3amp13'), 'Turning Include Bots OFF must exclude bot/alt accounts again');
+
+    await page.evaluate(() => {
+      window._mockSyncShowdownSummary = async (u) => { window._lastSyncedSummaryUpdates = u; };
+      document.getElementById('syncMissedToSummaryBtn')?.click();
+    });
+    await page.waitForFunction(() => {
+      const b = document.getElementById('syncMissedToSummaryBtn');
+      return b && b.innerText.includes('Synced');
+    }, { timeout: 4000 });
+    const syncedPayload = await page.evaluate(() => window._lastSyncedSummaryUpdates || {});
+    assert.strictEqual(syncedPayload['activity_live/319285336/showdownMissedDays'], 1, 'Sync to Summary must write exact missed day count for lord319285336');
+    console.log("  ✅ PASS: Include Bots toggle & Sync to Summary button verified in live headless DOM");
+
     // Test Showdown Enemy Score comma formatting & integer parsing
     const enemyCommaTest = await page.evaluate(() => {
       const es1 = document.getElementById('meta_es_1');

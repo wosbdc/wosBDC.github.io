@@ -13700,7 +13700,9 @@ window.getLivePlayerEventRow = async (chiefName, pRow, headers) => {
 
         for (let col = 1; col < safeHeaders.length; col++) {
             const h = (safeHeaders[col] || '').toLowerCase();
-            if (h.includes('championship')) {
+            if (h.includes('showdown') && actData.showdownMissedDays !== undefined) {
+                row[col] = Number(actData.showdownMissedDays) || 0;
+            } else if (h.includes('championship')) {
                 row[col] = liveChamp;
             } else if (h.includes('mercenary')) {
                 row[col] = liveMerc;
@@ -22498,16 +22500,31 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
             return sdLiveDataLowerMap[clean] || sdLiveDataLowerMap[raw] || (gid ? sdLiveDataLowerMap[gid] : null) || null;
         };
 
-        // Helper to check if a player is departed (left), banned, inactive, or bot
-        const isExcludedMember = (playerOrName) => {
+        let includeBotsInReport = false;
+
+        const isBotOrAltAccount = (playerOrName) => {
+            if (!playerOrName) return false;
+            const nameStr = typeof playerOrName === 'string' ? playerOrName : (playerOrName.name || playerOrName.chiefName || '');
+            const clean = (typeof window.cleanChiefName === 'function' ? window.cleanChiefName(nameStr) : nameStr).toLowerCase().trim();
+            const raw = nameStr.toLowerCase().trim();
+            const gid = typeof playerOrName === 'object' ? String(playerOrName.gameId || playerOrName.id || '').trim() : '';
+            if (isBotAccount(nameStr, gid)) return true;
+            if (typeof window.isAltMember === 'function' && window.isAltMember(playerOrName, altSets)) return true;
+            if (typeof playerOrName === 'object' && playerOrName.isAlt) return true;
+            if (altNamesSet.has(clean) || altNamesSet.has(raw) || (gid && altGidsSet.has(gid))) return true;
+            return false;
+        };
+
+        // Helper to check if a player is departed (left), banned, inactive, or bot/alt
+        const isExcludedMember = (playerOrName, allowBots = includeBotsInReport) => {
             if (!playerOrName) return true;
             const nameStr = typeof playerOrName === 'string' ? playerOrName : (playerOrName.name || playerOrName.chiefName || '');
             const clean = (typeof window.cleanChiefName === 'function' ? window.cleanChiefName(nameStr) : nameStr).toLowerCase().trim();
             const raw = nameStr.toLowerCase().trim();
             const gid = typeof playerOrName === 'object' ? String(playerOrName.gameId || playerOrName.id || '').trim() : '';
 
-            // Strictly exclude bot accounts
-            if (isBotAccount(nameStr, gid)) return true;
+            // Exclude bot accounts unless Include Bots toggle is ON
+            if (!allowBots && isBotAccount(nameStr, gid)) return true;
 
             // Strictly exclude departed, banned, deleted
             if (typeof playerOrName === 'object') {
@@ -22533,7 +22550,7 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                 }
             }
 
-            // Exclude non-participating secondary alts unless toggled ON via Show in Events
+            // Exclude secondary alts unless opted-in via Show in Events OR Include Bots is ON
             const isAlt = typeof window.isAltMember === 'function'
                 ? window.isAltMember(playerOrName, altSets)
                 : Boolean(
@@ -22542,7 +22559,7 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                     altNamesSet.has(raw) ||
                     (gid && altGidsSet.has(gid))
                 );
-            if (isAlt) {
+            if (isAlt && !allowBots) {
                 const isOptedIn = typeof window.isAltOptedInForEvents === 'function' && window.isAltOptedInForEvents(playerOrName, altSets);
                 const sc = getScoresForPlayer(playerOrName);
                 const hasParticipation = sc && [1,2,3,4,5,6].some(d => Number(sc['d'+d] || 0) > 0);
@@ -22572,31 +22589,37 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
         }
         // When event is reset or no scores are entered yet, maxActiveDay remains 0 (Pending)
 
-        // Build Candidate Lists for Dual Views
-        // 1. Active Showdown Participants: chiefs who actively have entered Showdown scores
-        const activeSdParticipantNames = new Set();
-        Object.entries(sdLiveData).forEach(([k, scores]) => {
-            if (isExcludedMember(k)) return;
-            const hasScore = scores && [1,2,3,4,5,6].some(d => Number(scores['d'+d] || 0) > 0);
-            if (hasScore) {
-                const cName = window.cleanChiefName(scores.name || k);
-                if (cName) activeSdParticipantNames.add(cName);
-            }
-        });
-
-        // 2. All Mains + Participating Alts
-        const allMainNames = new Set();
-        if (rosterRawData && Object.keys(rosterRawData).length > 0) {
-            Object.values(rosterRawData).forEach(p => {
-                if (p && typeof p === 'object' && p.name && typeof p.name === 'string') {
-                    if (isExcludedMember(p)) return;
-                    const cleanName = window.cleanChiefName(p.name);
-                    if (cleanName) allMainNames.add(cleanName);
+        // Build Candidate Lists dynamically based on includeBotsInReport
+        const getCandidateLists = () => {
+            const activeSdParticipantNames = new Set();
+            Object.entries(sdLiveData).forEach(([k, scores]) => {
+                if (isExcludedMember(k, includeBotsInReport)) return;
+                const hasScore = scores && [1,2,3,4,5,6].some(d => Number(scores['d'+d] || 0) > 0);
+                if (hasScore) {
+                    const cName = window.cleanChiefName(scores.name || k);
+                    if (cName) activeSdParticipantNames.add(cName);
                 }
             });
-        }
-        // Also ensure all active showdown participants are included
-        activeSdParticipantNames.forEach(name => allMainNames.add(name));
+
+            const allMainNames = new Set();
+            if (rosterRawData && Object.keys(rosterRawData).length > 0) {
+                Object.values(rosterRawData).forEach(p => {
+                    if (p && typeof p === 'object' && p.name && typeof p.name === 'string') {
+                        if (isExcludedMember(p, includeBotsInReport)) return;
+                        const cleanName = window.cleanChiefName(p.name);
+                        if (cleanName) allMainNames.add(cleanName);
+                    }
+                });
+            }
+            activeSdParticipantNames.forEach(name => {
+                if (includeBotsInReport || !isBotAccount(name, '')) allMainNames.add(name);
+            });
+
+            return {
+                activeListSorted: Array.from(activeSdParticipantNames).sort((a,b) => a.localeCompare(b)),
+                allListSorted: Array.from(allMainNames).sort((a,b) => a.localeCompare(b))
+            };
+        };
 
         const computeMissedData = (playerList) => {
             const playerMissedMap = {};
@@ -22626,17 +22649,18 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
             return { playerMissedMap, dayMissedMap, playersWithMisses };
         };
 
-        const activeListSorted = Array.from(activeSdParticipantNames).sort((a,b) => a.localeCompare(b));
-        const allListSorted = Array.from(allMainNames).sort((a,b) => a.localeCompare(b));
+        const initLists = getCandidateLists();
 
         // Default to active Showdown roster if available, otherwise all eligible mains
-        let currentFilter = activeListSorted.length > 0 ? 'active_roster' : 'all_mains';
+        let currentFilter = initLists.activeListSorted.length > 0 ? 'active_roster' : 'all_mains';
 
         // Helper to generate clipboard text
         const generateCopyText = (filterMode) => {
+            const { activeListSorted, allListSorted } = getCandidateLists();
             const listToUse = filterMode === 'active_roster' ? activeListSorted : allListSorted;
             const { playerMissedMap, playersWithMisses } = computeMissedData(listToUse);
-            const modeLabel = filterMode === 'active_roster' ? 'Active Showdown Participants' : 'All Alliance Members';
+            const botsSuffix = includeBotsInReport ? ' (Incl. Bots)' : '';
+            const modeLabel = (filterMode === 'active_roster' ? 'Active Showdown Participants' : 'All Alliance Mains') + botsSuffix;
             if (maxActiveDay === 0) {
                 let copyText = `📅 ALLIANCE SHOWDOWN MISSED DAYS REPORT (${modeLabel})\n`;
                 copyText += `----------------------------------------\n`;
@@ -22660,10 +22684,12 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
 
         // Helper to generate day-specific clipboard text
         const generateDayCopyText = (dayNum, filterMode) => {
+            const { activeListSorted, allListSorted } = getCandidateLists();
             const listToUse = filterMode === 'active_roster' ? activeListSorted : allListSorted;
             const { dayMissedMap } = computeMissedData(listToUse);
             const missedList = Array.from(new Set(dayMissedMap[dayNum] || [])).sort((a,b) => a.localeCompare(b));
-            const modeLabel = filterMode === 'active_roster' ? 'Active Showdown Participants' : 'All Alliance Members';
+            const botsSuffix = includeBotsInReport ? ' (Incl. Bots)' : '';
+            const modeLabel = (filterMode === 'active_roster' ? 'Active Showdown Participants' : 'All Alliance Mains') + botsSuffix;
             let copyText = `📅 ALLIANCE SHOWDOWN - DAY ${dayNum} MISSED REPORT (${modeLabel})\n`;
             copyText += `----------------------------------------\n`;
             if (maxActiveDay === 0 || dayNum > maxActiveDay) {
@@ -22690,6 +22716,7 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
         modal.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); backdrop-filter:blur(6px); z-index:10002; display:flex; justify-content:center; align-items:center; animation:fadeIn 0.2s ease; padding:15px; box-sizing:border-box;';
 
         const renderModalBody = () => {
+            const { activeListSorted, allListSorted } = getCandidateLists();
             const listToUse = currentFilter === 'active_roster' ? activeListSorted : allListSorted;
             const { playerMissedMap, dayMissedMap, playersWithMisses } = computeMissedData(listToUse);
 
@@ -22729,7 +22756,7 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                                 <button class="copy-day-missed-btn" data-day="${d}" id="copyDayBtn_${d}" style="width:100%; background:rgba(255,255,255,0.06); border:1px solid var(--border); color:var(--text-main); border-radius:6px; padding:6px 8px; font-size:11.5px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; transition:0.2s;" title="Copy Day ${d} missed list to clipboard">
                                     📋 Copy Day ${d} Missed
                                 </button>
-                                <button type="button" onclick="if(window.openShowdownDiscordPostModal) window.openShowdownDiscordPostModal(${d})" style="width:100%; background:rgba(88,101,242,0.14); border:1px solid rgba(88,101,242,0.4); color:#818cf8; border-radius:6px; padding:6px 8px; font-size:11.5px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; transition:0.2s;" title="Open Discord Post Hub for Day ${d}">
+                                <button type="button" onclick="if(window.openShowdownDiscordPostModal) window.openShowdownDiscordPostModal(${d}, ${includeBotsInReport ? 'true' : 'false'})" style="width:100%; background:rgba(88,101,242,0.14); border:1px solid rgba(88,101,242,0.4); color:#818cf8; border-radius:6px; padding:6px 8px; font-size:11.5px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; transition:0.2s;" title="Open Discord Post Hub for Day ${d}">
                                     💬 Discord Post Hub
                                 </button>
                             </div>
@@ -22775,14 +22802,20 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                         </div>
                     </div>
 
-                    <!-- View Filter Tabs -->
-                    <div style="padding:10px 20px 0; display:flex; gap:8px; border-bottom:1px solid var(--border); background:rgba(0,0,0,0.15);">
-                        <button id="tabActiveSdRoster" style="padding:8px 14px; border:none; border-bottom:2px solid ${currentFilter === 'active_roster' ? 'var(--accent)' : 'transparent'}; background:none; color:${currentFilter === 'active_roster' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:12.5px; cursor:pointer; display:flex; align-items:center; gap:6px;">
-                            ⚔️ Active Showdown Roster (${activeListSorted.length})
-                        </button>
-                        <button id="tabAllMains" style="padding:8px 14px; border:none; border-bottom:2px solid ${currentFilter === 'all_mains' ? 'var(--accent)' : 'transparent'}; background:none; color:${currentFilter === 'all_mains' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:12.5px; cursor:pointer; display:flex; align-items:center; gap:6px;">
-                            👥 All Alliance Mains (${allListSorted.length})
-                        </button>
+                    <!-- View Filter Tabs + Include Bots Toggle -->
+                    <div style="padding:10px 20px 0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--border); background:rgba(0,0,0,0.15);">
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button id="tabActiveSdRoster" style="padding:8px 14px; border:none; border-bottom:2px solid ${currentFilter === 'active_roster' ? 'var(--accent)' : 'transparent'}; background:none; color:${currentFilter === 'active_roster' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:12.5px; cursor:pointer; display:flex; align-items:center; gap:6px;">
+                                ⚔️ Active Showdown Roster (${activeListSorted.length})
+                            </button>
+                            <button id="tabAllMains" style="padding:8px 14px; border:none; border-bottom:2px solid ${currentFilter === 'all_mains' ? 'var(--accent)' : 'transparent'}; background:none; color:${currentFilter === 'all_mains' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:12.5px; cursor:pointer; display:flex; align-items:center; gap:6px;">
+                                👥 ${includeBotsInReport ? 'All Members + Bots' : 'All Alliance Mains'} (${allListSorted.length})
+                            </button>
+                        </div>
+                        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; font-weight:700; color:${includeBotsInReport ? '#38bdf8' : 'var(--text-muted)'}; background:${includeBotsInReport ? 'rgba(56,189,248,0.12)' : 'rgba(255,255,255,0.04)'}; padding:5px 10px; border-radius:8px; border:1px solid ${includeBotsInReport ? 'rgba(56,189,248,0.4)' : 'var(--border)'}; margin-bottom:6px; user-select:none;">
+                            <input type="checkbox" id="toggleIncludeBotsSdReport" ${includeBotsInReport ? 'checked' : ''} style="width:14px; height:14px; accent-color:#38bdf8; cursor:pointer;">
+                            <span>🤖 Include Bots</span>
+                        </label>
                     </div>
 
                     <div style="padding:20px; overflow-y:auto; display:flex; flex-direction:column; gap:20px;">
@@ -22794,9 +22827,9 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                         </div>
 
                         <div>
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
                                 <div style="font-size:12.5px; font-weight:bold; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px;">👤 Players with Missed Days (${playersWithMisses.length})</div>
-                                <span style="font-size:11px; color:var(--text-muted); font-style:italic;">Bots &amp; non-participating alts automatically excluded</span>
+                                <span style="font-size:11px; color:var(--text-muted); font-style:italic;">${includeBotsInReport ? 'Including bots &amp; farm alts' : 'Bots &amp; alts excluded (Mains only)'}</span>
                             </div>
                             <div style="max-height:260px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; background:var(--bg-main);">
                                 <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px;">
@@ -22819,6 +22852,9 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                             <button id="copyMissedListBtn" style="background:var(--accent); color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(14,165,233,0.3); transition:background 0.2s;" title="Copy overall Showdown event summary to clipboard">
                                 📋 Event Summary
+                            </button>
+                            <button id="syncMissedToSummaryBtn" type="button" style="background:rgba(139,92,246,0.18); color:#c4b5fd; border:1px solid rgba(139,92,246,0.45); padding:10px 16px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:6px; transition:all 0.2s;" title="Update ShowDown Missed Days counts in the Member Summary tracker">
+                                🔄 Sync to Summary
                             </button>
                             <button id="sendShowdownSummaryChatBtn" type="button" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(16,185,129,0.3); transition:opacity 0.2s;" title="Queue Showdown event summary for GateKeeper Pro to post in WOS Alliance Chat">
                                 📢 Send to Chat
@@ -22855,6 +22891,85 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                 currentFilter = 'all_mains';
                 modal.innerHTML = renderModalBody();
                 attachModalEvents();
+            });
+
+            modal.querySelector('#toggleIncludeBotsSdReport')?.addEventListener('change', (e) => {
+                includeBotsInReport = Boolean(e.target && e.target.checked);
+                modal.innerHTML = renderModalBody();
+                attachModalEvents();
+            });
+
+            modal.querySelector('#syncMissedToSummaryBtn')?.addEventListener('click', async () => {
+                const syncBtn = modal.querySelector('#syncMissedToSummaryBtn');
+                const origBtnHtml = syncBtn ? syncBtn.innerHTML : '🔄 Sync to Summary';
+                if (syncBtn) {
+                    syncBtn.disabled = true;
+                    syncBtn.innerHTML = '⏳ Syncing...';
+                }
+                try {
+                    const { activeListSorted, allListSorted } = getCandidateLists();
+                    const listToUse = currentFilter === 'active_roster' ? activeListSorted : allListSorted;
+                    const { playerMissedMap } = computeMissedData(listToUse);
+
+                    const nameToGid = {};
+                    const allRosterObjs = [
+                        ...(rosterRawData ? Object.values(rosterRawData) : []),
+                        ...(window.rosterCache ? Object.values(window.rosterCache) : [])
+                    ];
+                    allRosterObjs.forEach(r => {
+                        if (!r || !r.name) return;
+                        const gid = String(r.gameId || r.id || '').trim();
+                        if (!gid) return;
+                        const clean = (typeof window.cleanChiefName === 'function' ? window.cleanChiefName(r.name) : r.name).toLowerCase().trim();
+                        nameToGid[clean] = gid;
+                        nameToGid[String(r.name).toLowerCase().trim()] = gid;
+                    });
+
+                    const updates = {};
+                    let syncedCount = 0;
+                    const nowIso = new Date().toISOString();
+                    listToUse.forEach(pName => {
+                        const clean = (typeof window.cleanChiefName === 'function' ? window.cleanChiefName(pName) : pName).toLowerCase().trim();
+                        const sc = getScoresForPlayer(pName);
+                        const gid = nameToGid[clean] || nameToGid[pName.toLowerCase().trim()] || (sc && String(sc.gameId || sc.id || '').trim()) || '';
+                        if (!gid) return;
+                        const missedList = playerMissedMap[pName] || [];
+                        updates[`activity_live/${gid}/showdownMissedDays`] = missedList.length;
+                        updates[`activity_live/${gid}/showdownMissedDaysList`] = missedList;
+                        updates[`activity_live/${gid}/showdownMissedUpdatedAt`] = nowIso;
+                        updates[`activity_live/${gid}/name`] = pName;
+                        syncedCount++;
+                    });
+
+                    if (syncedCount > 0 && typeof window._mockSyncShowdownSummary === 'function') {
+                        await window._mockSyncShowdownSummary(updates);
+                    } else if (syncedCount > 0 && typeof update === 'function' && typeof ref === 'function' && db) {
+                        await update(ref(db), updates);
+                    }
+                    if (syncBtn) {
+                        syncBtn.style.background = 'rgba(16,185,129,0.2)';
+                        syncBtn.style.borderColor = '#10b981';
+                        syncBtn.style.color = '#10b981';
+                        syncBtn.innerHTML = `✅ Synced ${syncedCount} Chiefs!`;
+                        setTimeout(() => {
+                            if (syncBtn) {
+                                syncBtn.disabled = false;
+                                syncBtn.style.background = 'rgba(139,92,246,0.18)';
+                                syncBtn.style.borderColor = 'rgba(139,92,246,0.45)';
+                                syncBtn.style.color = '#c4b5fd';
+                                syncBtn.innerHTML = origBtnHtml;
+                            }
+                        }, 2500);
+                    }
+                    if (window.showToast) window.showToast(`✅ Synced Showdown Missed Days for ${syncedCount} chief(s) to Member Summary!`, 'success');
+                } catch (syncErr) {
+                    console.error('Failed to sync missed days to summary:', syncErr);
+                    if (syncBtn) {
+                        syncBtn.disabled = false;
+                        syncBtn.innerHTML = origBtnHtml;
+                    }
+                    if (window.showToast) window.showToast('Failed to sync to Member Summary: ' + syncErr.message, 'error');
+                }
             });
 
             const fallbackCopy = (str, msg) => {
@@ -22963,7 +23078,7 @@ window.SHOWDOWN_DAY_TITLES = {
 };
 
 // ⚔️ Alliance Showdown Daily Discord Post Hub
-window.openShowdownDiscordPostModal = async (initialDay = null) => {
+window.openShowdownDiscordPostModal = async (initialDay = null, initialIncludeBots = false) => {
     if (typeof window.isAdminUser === 'function' && !window.isAdminUser()) {
         if (window.showToast) window.showToast("Access Restricted: Discord Post Hub is only available in the Admin Menu.", "error");
         return;
@@ -23077,25 +23192,42 @@ window.openShowdownDiscordPostModal = async (initialDay = null) => {
     playerList.sort((a, b) => (b.horns !== a.horns) ? b.horns - a.horns : b.total - a.total);
     const top4 = playerList.slice(0, 4);
 
-    // Active members for 0-score calculation (excluding bots, departed, and hidden secondary alts)
-    const eligibleChiefs = new Set();
-    const activeSdNamesLower = new Set(playerList.filter(p => Number(p.total || 0) > 0).map(p => (p.name || '').toLowerCase()));
-    if (rosterRawData && typeof rosterRawData === 'object') {
-        Object.values(rosterRawData).forEach(p => {
-            if (!p || !p.name) return;
-            const cName = window.cleanChiefName(p.name);
-            const hasSdScore = Boolean(cName && activeSdNamesLower.has(cName.toLowerCase()));
-            const isIncluded = typeof window.shouldIncludeMemberInEvents === 'function'
-                ? window.shouldIncludeMemberInEvents({ ...p, name: cName || p.name }, altSets, hasSdScore)
-                : (!window.isBotAccount?.(p.name, p.gameId) && (typeof window.isPlayerActiveMember !== 'function' || window.isPlayerActiveMember(p)));
-            if (isIncluded && cName) eligibleChiefs.add(cName);
+    let includeBotsInDiscord = Boolean(initialIncludeBots);
+
+    const getSortedEligibleChiefs = () => {
+        const eligibleChiefs = new Set();
+        const activeSdNamesLower = new Set(playerList.filter(p => Number(p.total || 0) > 0).map(p => (p.name || '').toLowerCase()));
+        if (rosterRawData && typeof rosterRawData === 'object') {
+            Object.values(rosterRawData).forEach(p => {
+                if (!p || !p.name) return;
+                const cName = window.cleanChiefName(p.name);
+                const hasSdScore = Boolean(cName && activeSdNamesLower.has(cName.toLowerCase()));
+                const isBot = Boolean(window.isBotAccount?.(p.name, p.gameId));
+                const isAlt = Boolean(window.isAltMember?.(p, altSets) || p.isAlt);
+                const isActiveMem = (typeof window.isPlayerActiveMember !== 'function' || window.isPlayerActiveMember(p));
+                if (!isActiveMem) return;
+                if (includeBotsInDiscord) {
+                    if (cName && (isBot || isAlt || typeof window.shouldIncludeMemberInEvents !== 'function' || window.shouldIncludeMemberInEvents({ ...p, name: cName || p.name }, altSets, hasSdScore))) {
+                        eligibleChiefs.add(cName);
+                    }
+                } else {
+                    if (isBot || isAlt) return;
+                    const isIncluded = typeof window.shouldIncludeMemberInEvents === 'function'
+                        ? window.shouldIncludeMemberInEvents({ ...p, name: cName || p.name }, altSets, hasSdScore)
+                        : true;
+                    if (isIncluded && cName) eligibleChiefs.add(cName);
+                }
+            });
+        }
+        playerList.forEach(p => {
+            const isBot = Boolean(window.isBotAccount?.(p.name));
+            const isAlt = Boolean(window.isAltMember?.(p, altSets) || p.isAlt);
+            if (includeBotsInDiscord || (!isBot && !isAlt)) {
+                eligibleChiefs.add(p.name);
+            }
         });
-    }
-    // Also add all current showdown players
-    playerList.forEach(p => {
-        if (!window.isBotAccount?.(p.name)) eligibleChiefs.add(p.name);
-    });
-    const sortedEligibleChiefs = Array.from(eligibleChiefs).sort((a, b) => a.localeCompare(b));
+        return Array.from(eligibleChiefs).sort((a, b) => a.localeCompare(b));
+    };
 
     // Fallback clipboard helper
     const copyToClipboard = (text, btnId, successMsg) => {
@@ -23185,6 +23317,7 @@ window.openShowdownDiscordPostModal = async (initialDay = null) => {
         const daysLeft = 6 - d;
 
         // Zero-score chiefs on Day d
+        const sortedEligibleChiefs = getSortedEligibleChiefs();
         const zeroScoreChiefs = [];
         sortedEligibleChiefs.forEach(cName => {
             const p = playerList.find(pl => pl.name.toLowerCase() === cName.toLowerCase());
@@ -23329,6 +23462,10 @@ https://tiny.cc/wosBDC`;
                                 <span style="font-size:14px;">😴</span>
                                 <strong style="font-size:13px; color:var(--text-main);">Post 2: Inactive Chiefs</strong>
                                 <span style="font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:10px; background:rgba(16,185,129,0.12); color:${post2Text.length <= 210 ? '#10b981' : '#f59e0b'}; border:1px solid ${post2Text.length <= 210 ? 'rgba(16,185,129,0.3)' : 'rgba(245,158,11,0.3)'};">${post2Text.length} chars ${post2Text.length <= 210 ? '(1 WOS msg)' : '(auto-splits)'}</span>
+                                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:11px; font-weight:700; color:${includeBotsInDiscord ? '#38bdf8' : 'var(--text-muted)'}; background:rgba(255,255,255,0.04); padding:2px 7px; border-radius:6px; border:1px solid ${includeBotsInDiscord ? 'rgba(56,189,248,0.4)' : 'var(--border)'};">
+                                    <input type="checkbox" id="sdDiscordIncludeBotsToggle" ${includeBotsInDiscord ? 'checked' : ''} style="width:13px; height:13px; accent-color:#38bdf8; cursor:pointer;">
+                                    <span>🤖 Include Bots</span>
+                                </label>
                             </div>
                             <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:11.5px; font-weight:700; color:${isPost2Checked ? '#10b981' : 'var(--text-muted)'}; background:rgba(255,255,255,0.04); padding:3px 8px; border-radius:6px; border:1px solid ${isPost2Checked ? 'rgba(16,185,129,0.35)' : 'var(--border)'};">
                                 <input type="checkbox" id="chkPost2" ${isPost2Checked ? 'checked' : ''} style="width:15px; height:15px; accent-color:#10b981; cursor:pointer;">
@@ -23444,6 +23581,12 @@ https://tiny.cc/wosBDC`;
         });
 
         // Copy Post 2
+        modal.querySelector('#sdDiscordIncludeBotsToggle')?.addEventListener('change', (e) => {
+            includeBotsInDiscord = Boolean(e.target && e.target.checked);
+            modal.innerHTML = renderModalContent();
+            attachEvents();
+        });
+
         modal.querySelector('#btnCopyPost2')?.addEventListener('click', () => {
             copyToClipboard(post2Text, 'btnCopyPost2', `📋 Day ${d} Post 2 (Inactive Chiefs) copied & marked posted!`);
             setPostedState(`day${d}_post2`, true);
@@ -55413,7 +55556,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.16";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.17";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
