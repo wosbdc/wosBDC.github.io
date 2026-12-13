@@ -361,12 +361,14 @@ async function runHeadlessVerification() {
         sdLiveData: {
           'TestChiefActive': { name: 'TestChiefActive', d1: 250000, d2: 100000 },
           'lord319285336': { name: 'lord319285336', d1: 0, d2: 50000 },
+          'Licker': { name: 'Licker', d1: 0, d2: 50000 },
           'aku tasya': { name: 'aku tasya', d1: 0, d2: 0 }
         }
       });
       window.rosterCache = {
         '100001': { name: 'TestChiefActive', chiefName: 'TestChiefActive', gameId: '100001', status: 'active' },
         '319285336': { name: 'lord319285336', chiefName: 'lord319285336', gameId: '319285336', status: 'active' },
+        '860426107': { name: 'Licker', chiefName: 'Licker', gameId: '860426107', status: 'active' },
         '861818874': { name: 'GateKeeper', chiefName: 'GateKeeper', gameId: '861818874', status: 'active' },
         '264551456': { name: 'wosrewards', chiefName: 'wosrewards', gameId: '264551456', status: 'active' },
         '999111': { name: 'Babyboi', chiefName: 'Babyboi', gameId: '999111', status: 'active' },
@@ -374,13 +376,13 @@ async function runHeadlessVerification() {
       };
       window.fetchRoster = async () => window.rosterCache;
       window.getRegisteredAltSets = async () => ({
-        altNamesSet: new Set(['babyboi', 'cr3amp13']),
-        altGidsSet: new Set(['999111', '999222']),
+        altNamesSet: new Set(['babyboi', 'cr3amp13', 'licker']),
+        altGidsSet: new Set(['999111', '999222', '860426107']),
         primaryNamesSet: new Set(['testchiefactive', 'lord319285336']),
         primaryGidsSet: new Set(['100001', '319285336']),
-        optedInAltNamesSet: new Set(),
-        optedInAltGidsSet: new Set(),
-        altShowInEventsMap: {}
+        optedInAltNamesSet: new Set(['licker']),
+        optedInAltGidsSet: new Set(['860426107']),
+        altShowInEventsMap: { '860426107': true }
       });
       window._currentSdLiveData = {
         'TestChiefActive': { name: 'TestChiefActive', d1: 250000, d2: 100000 },
@@ -427,6 +429,7 @@ async function runHeadlessVerification() {
     // Strictly assert bot and non-participating alts are NOT rendered in table
     assert(!modalData.tableText.includes('GateKeeper'), 'GateKeeper bot must NOT be in missed list');
     assert(!modalData.tableText.includes('wosrewards'), 'wosrewards bot must NOT be in missed list');
+    assert(!modalData.tableText.includes('Licker'), 'BDC farm bot Licker must NOT be in missed list when Include Bots is OFF');
     assert(!modalData.tableText.includes('Babyboi'), 'Non-participating alt Babyboi must NOT be in missed list');
     assert(!modalData.tableText.includes('Cr3amp13'), 'Non-participating alt Cr3amp13 must NOT be in missed list');
     assert(!modalData.tableText.includes('aku tasya'), 'Ghost record aku tasya must NOT be in missed list');
@@ -498,7 +501,7 @@ async function runHeadlessVerification() {
       return cb && cb.checked && tab && tab.innerText.includes('All Members + Bots');
     }, { timeout: 4000 });
     const botsOnTable = await page.evaluate(() => document.getElementById('showdownMissedReportModal')?.querySelector('table')?.innerText || '');
-    assert(botsOnTable.includes('GateKeeper') || botsOnTable.includes('Babyboi') || botsOnTable.includes('Cr3amp13'), 'Turning Include Bots ON must include bot/alt accounts in table');
+    assert(botsOnTable.includes('Licker') && (botsOnTable.includes('GateKeeper') || botsOnTable.includes('Babyboi') || botsOnTable.includes('Cr3amp13')), 'Turning Include Bots ON must include BDC farm bot Licker & bot/alt accounts in table');
 
     await page.evaluate(() => {
       document.getElementById('toggleIncludeBotsSdReport')?.click();
@@ -509,7 +512,7 @@ async function runHeadlessVerification() {
       return cb && !cb.checked && tab && tab.innerText.includes('All Alliance Mains');
     }, { timeout: 4000 });
     const botsOffTable = await page.evaluate(() => document.getElementById('showdownMissedReportModal')?.querySelector('table')?.innerText || '');
-    assert(!botsOffTable.includes('GateKeeper') && !botsOffTable.includes('Babyboi') && !botsOffTable.includes('Cr3amp13'), 'Turning Include Bots OFF must exclude bot/alt accounts again');
+    assert(!botsOffTable.includes('Licker') && !botsOffTable.includes('GateKeeper') && !botsOffTable.includes('Babyboi') && !botsOffTable.includes('Cr3amp13'), 'Turning Include Bots OFF must exclude BDC farm bots & bot/alt accounts again');
 
     await page.evaluate(() => {
       window._mockSyncShowdownSummary = async (u) => { window._lastSyncedSummaryUpdates = u; };

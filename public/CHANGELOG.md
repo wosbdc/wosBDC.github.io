@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.19] - 2026-12-13
+- 🤖 **Farm Bots**: Excluded BDC bots by default.
+
 ## [3.4.18] - 2026-12-13
 - 🐛 **Save Fix**: Fixed Game ID save crash.
 

@@ -105,6 +105,41 @@ window.isBotAccount = (name, gid) => {
 };
 
 /**
+ * 🤖 BDC Farm Bot Detector (17+ automated farm bot accounts)
+ * Identifies BDC Farm Bots from ALLIANCE_BOT_ROSTER, live bot_status.fleet, and known farm bot names,
+ * while never flagging primary main chiefs (e.g. BrianDCox, Guardian) or altSets.primaryNamesSet.
+ */
+window.isBdcFarmBotAccount = (playerOrName, altSets = null) => {
+    if (!playerOrName) return false;
+    const rawName = typeof playerOrName === 'string' ? playerOrName : (playerOrName.name || playerOrName.chiefName || '');
+    const clean = (typeof window.cleanChiefName === 'function' ? window.cleanChiefName(rawName) : String(rawName || '')).toLowerCase().trim();
+    if (!clean) return false;
+    if (clean === 'briandcox' || clean === 'guardian') return false;
+    if (altSets && altSets.primaryNamesSet && altSets.primaryNamesSet.has(clean)) return false;
+
+    const farmBotNames = new Set([
+        'sentinel frost', 'licker', 'daddydiva', 'fatnugget', 'creampuff', 'cr3amp13',
+        'juicypeach', 'babyboi', 'babygirl', 'bisquick', 'gingivitis', 'bdcfdaddy',
+        'shrimpleprechaun', 'angrygermanpapi', 'babyangrygerman', 'shrimpdwarf',
+        'dwarfdaddy', 'angrygermandaddy', 'lilangrygerman', 'dwarf 2'
+    ]);
+    if (Array.isArray(window.ALLIANCE_BOT_ROSTER)) {
+        window.ALLIANCE_BOT_ROSTER.forEach(b => {
+            const bn = (typeof window.cleanChiefName === 'function' ? window.cleanChiefName(b?.name || '') : String(b?.name || '')).toLowerCase().trim();
+            if (bn && bn !== 'briandcox' && bn !== 'guardian') farmBotNames.add(bn);
+        });
+    }
+    const liveFleet = window.lastBotStatusData && window.lastBotStatusData.fleet;
+    if (liveFleet && typeof liveFleet === 'object') {
+        Object.values(liveFleet).forEach(b => {
+            const bn = (typeof window.cleanChiefName === 'function' ? window.cleanChiefName(b?.name || '') : String(b?.name || '')).toLowerCase().trim();
+            if (bn && bn !== 'briandcox' && bn !== 'guardian') farmBotNames.add(bn);
+        });
+    }
+    return farmBotNames.has(clean);
+};
+
+/**
  * 🎭 Universal Alt Account Registry Resolver
  * Ingests users and users_alts to return sets of alt names and game IDs.
  */
@@ -22527,8 +22562,8 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
             const raw = nameStr.toLowerCase().trim();
             const gid = typeof playerOrName === 'object' ? String(playerOrName.gameId || playerOrName.id || '').trim() : '';
 
-            // Exclude bot accounts unless Include Bots toggle is ON
-            if (!allowBots && isBotAccount(nameStr, gid)) return true;
+            // Exclude service bots & BDC farm bots unless Include Bots toggle is ON
+            if (!allowBots && (isBotAccount(nameStr, gid) || (typeof window.isBdcFarmBotAccount === 'function' && window.isBdcFarmBotAccount(playerOrName, altSets)))) return true;
 
             // Strictly exclude departed, banned, deleted
             if (typeof playerOrName === 'object') {
@@ -23206,7 +23241,7 @@ window.openShowdownDiscordPostModal = async (initialDay = null, initialIncludeBo
                 if (!p || !p.name) return;
                 const cName = window.cleanChiefName(p.name);
                 const hasSdScore = Boolean(cName && activeSdNamesLower.has(cName.toLowerCase()));
-                const isBot = Boolean(window.isBotAccount?.(p.name, p.gameId));
+                const isBot = Boolean(window.isBotAccount?.(p.name, p.gameId) || window.isBdcFarmBotAccount?.(p, altSets));
                 const isAlt = Boolean(window.isAltMember?.(p, altSets) || p.isAlt);
                 const isActiveMem = (typeof window.isPlayerActiveMember !== 'function' || window.isPlayerActiveMember(p));
                 if (!isActiveMem) return;
@@ -23224,7 +23259,7 @@ window.openShowdownDiscordPostModal = async (initialDay = null, initialIncludeBo
             });
         }
         playerList.forEach(p => {
-            const isBot = Boolean(window.isBotAccount?.(p.name));
+            const isBot = Boolean(window.isBotAccount?.(p.name) || window.isBdcFarmBotAccount?.(p, altSets));
             const isAlt = Boolean(window.isAltMember?.(p, altSets) || p.isAlt);
             if (includeBotsInDiscord || (!isBot && !isAlt)) {
                 eligibleChiefs.add(p.name);
@@ -55560,7 +55595,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.18";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.19";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
