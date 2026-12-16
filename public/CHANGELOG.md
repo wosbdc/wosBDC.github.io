@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.22] - 2026-12-16
+- 🎭 **Show Alts / Bots**: Split Polar Terrors toggles.
+- 🤖 **Labels**: Sugardaddy tagged bot, Dwarf 2 alt.
+
 ## [3.4.21] - 2026-12-16
 - 👥 **Polar Terrors**: Strict Mains-only view when OFF.
 

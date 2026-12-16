@@ -121,7 +121,7 @@ window.isBdcFarmBotAccount = (playerOrName, altSets = null) => {
         'sentinel frost', 'licker', 'daddydiva', 'fatnugget', 'creampuff', 'cr3amp13',
         'juicypeach', 'babyboi', 'babygirl', 'bisquick', 'gingivitis', 'bdcfdaddy',
         'shrimpleprechaun', 'angrygermanpapi', 'babyangrygerman', 'shrimpdwarf',
-        'dwarfdaddy', 'angrygermandaddy', 'lilangrygerman', 'dwarf 2'
+        'dwarfdaddy', 'angrygermandaddy', 'lilangrygerman', 'sugardaddy'
     ]);
     if (Array.isArray(window.ALLIANCE_BOT_ROSTER)) {
         window.ALLIANCE_BOT_ROSTER.forEach(b => {
@@ -43056,6 +43056,12 @@ const views = {
         };
 
         window.ptShowAlts = Boolean(window.ptShowAlts);
+        window.ptShowBots = Boolean(window.ptShowBots);
+        const isPtItemInScope = (isAlt, isBot, defaultVisible) => {
+            if (isBot) return window.ptShowBots;
+            if (isAlt) return window.ptShowAlts;
+            return Boolean(defaultVisible);
+        };
         let rosterList = [];
         const seenGids = new Set();
         const seenNames = new Set();
@@ -43089,7 +43095,7 @@ const views = {
 
         rosterList.sort((a,b) => (a.name || '').localeCompare(b.name || ''));
 
-        let inScopeList = rosterList.filter(p => window.ptShowAlts ? true : p._defaultVisible);
+        let inScopeList = rosterList.filter(p => isPtItemInScope(p._isAlt, p._isBot, p._defaultVisible));
         let totalCount = inScopeList.length;
         let yesCount = 0;
         let noCount = 0;
@@ -43156,6 +43162,10 @@ const views = {
                     <input type="checkbox" id="ptShowAltsToggle" ${window.ptShowAlts ? 'checked' : ''} onchange="window.togglePtShowAlts(this.checked)" style="width:14px; height:14px; accent-color:#38bdf8; cursor:pointer;">
                     <span>🎭 Show Alts</span>
                   </label>
+                  <label id="ptShowBotsLabel" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; font-weight:bold; color:${window.ptShowBots ? '#38bdf8' : 'var(--text-muted)'}; background:${window.ptShowBots ? 'rgba(56,189,248,0.14)' : 'transparent'}; padding:6px 12px; border-radius:20px; border:1px solid ${window.ptShowBots ? 'rgba(56,189,248,0.45)' : 'var(--border)'}; user-select:none; transition:0.2s;">
+                    <input type="checkbox" id="ptShowBotsToggle" ${window.ptShowBots ? 'checked' : ''} onchange="window.togglePtShowBots(this.checked)" style="width:14px; height:14px; accent-color:#38bdf8; cursor:pointer;">
+                    <span>🤖 Show Bots</span>
+                  </label>
                   <button onclick="window.copyPtMissingList()" style="padding:6px 14px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-size:13px; font-weight:bold;">📋 Copy Missing List</button>
                 </div>
               </div>
@@ -43177,7 +43187,7 @@ const views = {
                        let badgeColor = isDone ? '#10b981' : '#ef4444';
                        let badgeBorder = isDone ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)';
                        let badgeText = isDone ? '✅ Done' : '❌ Missing';
-                       let rowInScope = window.ptShowAlts ? true : Boolean(p._defaultVisible);
+                       let rowInScope = isPtItemInScope(p._isAlt, p._isBot, p._defaultVisible);
                        let typeBadge = p._isBot
                            ? `<span style="margin-left:6px; font-size:10.5px; font-weight:700; padding:2px 6px; border-radius:10px; background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.35);">🤖 BOT</span>`
                            : (p._isAlt ? `<span style="margin-left:6px; font-size:10.5px; font-weight:700; padding:2px 6px; border-radius:10px; background:rgba(168,85,247,0.14); color:#c084fc; border:1px solid rgba(168,85,247,0.35);">🎭 ALT</span>` : '');
@@ -43217,13 +43227,18 @@ const views = {
             window.filterPolarTerrorsTable();
         };
 
+        const isPtRowElInScope = (r) => {
+            if (r.getAttribute('data-is-bot') === '1') return Boolean(window.ptShowBots);
+            if (r.getAttribute('data-is-alt') === '1') return Boolean(window.ptShowAlts);
+            return r.getAttribute('data-default-visible') === '1';
+        };
+
         window.recalcPtCounters = () => {
             let newYes = 0;
             let newNo = 0;
             let totalInScope = 0;
             document.querySelectorAll('.pt-row').forEach(r => {
-                const inScope = window.ptShowAlts || r.getAttribute('data-default-visible') === '1';
-                if (!inScope) return;
+                if (!isPtRowElInScope(r)) return;
                 totalInScope++;
                 if (r.getAttribute('data-status') === 'done') newYes++;
                 else newNo++;
@@ -43250,12 +43265,24 @@ const views = {
             window.filterPolarTerrorsTable();
         };
 
+        window.togglePtShowBots = (checked) => {
+            window.ptShowBots = Boolean(checked);
+            const lbl = document.getElementById('ptShowBotsLabel');
+            if (lbl) {
+                lbl.style.color = window.ptShowBots ? '#38bdf8' : 'var(--text-muted)';
+                lbl.style.background = window.ptShowBots ? 'rgba(56,189,248,0.14)' : 'transparent';
+                lbl.style.borderColor = window.ptShowBots ? 'rgba(56,189,248,0.45)' : 'var(--border)';
+            }
+            window.recalcPtCounters();
+            window.filterPolarTerrorsTable();
+        };
+
         window.filterPolarTerrorsTable = () => {
             const q = (document.getElementById('ptSearch')?.value || '').toLowerCase().trim();
             const filter = window.currentPtFilter || 'all';
             const visibleGids = new Set();
             document.querySelectorAll('.pt-row').forEach(row => {
-                const inScope = window.ptShowAlts || row.getAttribute('data-default-visible') === '1';
+                const inScope = isPtRowElInScope(row);
                 const name = row.getAttribute('data-name');
                 const gid = row.getAttribute('data-gid');
                 if (inScope && gid) visibleGids.add(gid);
@@ -43277,8 +43304,7 @@ const views = {
         window.copyPtMissingList = () => {
             const missingList = [];
             document.querySelectorAll('.pt-row').forEach(row => {
-                const inScope = window.ptShowAlts || row.getAttribute('data-default-visible') === '1';
-                if (!inScope) return;
+                if (!isPtRowElInScope(row)) return;
                 if (row.getAttribute('data-status') === 'missing') {
                     const dispName = row.getAttribute('data-chief-display') || row.querySelector('td')?.textContent?.trim() || '';
                     if (dispName) missingList.push(dispName.trim());
@@ -55642,7 +55668,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.21";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.22";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

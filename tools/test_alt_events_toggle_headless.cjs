@@ -344,20 +344,32 @@ async function runHeadlessBrowserTests() {
     const ptAfterToggleText = await page.evaluate(() => document.getElementById('ptTableBody').innerText);
     assert(ptAfterToggleText.includes('FarmAlt02'), 'After toggling ON, FarmAlt02 must immediately appear in Polar Terrors');
 
-    // Test 3b: Polar Terrors single Show Alts toggle reveals hidden alts/bots & updates counters cleanly
+    // Test 3b: Polar Terrors independent Show Alts & Show Bots toggles + Sugardaddy (BOT) / Dwarf 2 (ALT) classification
     await page.evaluate(async () => {
       window.ptShowAlts = false;
+      window.ptShowBots = false;
       await window.toggleAltEventVisibility('398112450', 'owner_uid_1', 'FarmAlt02', false);
       await window.views.polarTerrorsAdmin();
     });
     await page.waitForSelector('#ptShowAltsToggle', { timeout: 5000 });
     const ptBefore = await page.evaluate(() => {
-      const cb = document.getElementById('ptShowAltsToggle');
+      const cbAlts = document.getElementById('ptShowAltsToggle');
+      const cbBots = document.getElementById('ptShowBotsToggle');
       const rows = Array.from(document.querySelectorAll('#ptTableBody .pt-row')).filter(r => r.style.display !== 'none');
-      return { checked: !!(cb && cb.checked), visibleText: rows.map(r => r.innerText).join('\n'), title: document.getElementById('ptRosterCountTitle')?.innerText || '' };
+      return {
+        altsChecked: !!(cbAlts && cbAlts.checked),
+        botsChecked: !!(cbBots && cbBots.checked),
+        hasBotsToggle: !!cbBots,
+        visibleText: rows.map(r => r.innerText).join('\n'),
+        title: document.getElementById('ptRosterCountTitle')?.innerText || '',
+        sugardaddyIsBot: window.isBdcFarmBotAccount('Sugardaddy'),
+        dwarf2IsBot: window.isBdcFarmBotAccount('Dwarf 2')
+      };
     });
-    assert(!ptBefore.checked, '#ptShowAltsToggle must default to unchecked');
-    assert(!ptBefore.visibleText.includes('FarmAlt02') && !ptBefore.visibleText.includes('BabyDiva'), 'All alts (even opted-in BabyDiva) must be hidden in Polar Terrors when Show Alts is OFF');
+    assert(ptBefore.hasBotsToggle, '#ptShowBotsToggle must be rendered');
+    assert(!ptBefore.altsChecked && !ptBefore.botsChecked, 'Both #ptShowAltsToggle and #ptShowBotsToggle must default to unchecked');
+    assert(ptBefore.sugardaddyIsBot === true && ptBefore.dwarf2IsBot === false, 'Sugardaddy must be Bot and Dwarf 2 must be Alt');
+    assert(!ptBefore.visibleText.includes('FarmAlt02') && !ptBefore.visibleText.includes('BabyDiva'), 'All alts must be hidden in Polar Terrors when Show Alts is OFF');
 
     await page.evaluate(() => {
       document.getElementById('ptShowAltsToggle')?.click();
