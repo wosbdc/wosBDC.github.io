@@ -338,6 +338,41 @@ async function runHeadlessBrowserTests() {
     const ptAfterToggleText = await page.evaluate(() => document.getElementById('ptTableBody').innerText);
     assert(ptAfterToggleText.includes('FarmAlt02'), 'After toggling ON, FarmAlt02 must immediately appear in Polar Terrors');
 
+    // Test 3b: Polar Terrors single Show Alts toggle reveals hidden alts/bots & updates counters cleanly
+    await page.evaluate(async () => {
+      await window.toggleAltEventVisibility('398112450', 'owner_uid_1', 'FarmAlt02', false);
+      await window.views.polarTerrorsAdmin();
+    });
+    await page.waitForSelector('#ptShowAltsToggle', { timeout: 5000 });
+    const ptBefore = await page.evaluate(() => {
+      const cb = document.getElementById('ptShowAltsToggle');
+      const rows = Array.from(document.querySelectorAll('#ptTableBody .pt-row')).filter(r => r.style.display !== 'none');
+      return { checked: !!(cb && cb.checked), visibleText: rows.map(r => r.innerText).join('\n'), title: document.getElementById('ptRosterCountTitle')?.innerText || '' };
+    });
+    assert(!ptBefore.checked, '#ptShowAltsToggle must default to unchecked');
+    assert(!ptBefore.visibleText.includes('FarmAlt02'), 'Hidden alt FarmAlt02 must be hidden in Polar Terrors when Show Alts is OFF');
+
+    await page.evaluate(() => {
+      document.getElementById('ptShowAltsToggle')?.click();
+    });
+    await page.waitForFunction(() => document.getElementById('ptShowAltsToggle')?.checked === true, { timeout: 3000 });
+    const ptAfter = await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('#ptTableBody .pt-row')).filter(r => r.style.display !== 'none');
+      return { visibleText: rows.map(r => r.innerText).join('\n'), title: document.getElementById('ptRosterCountTitle')?.innerText || '' };
+    });
+    assert(ptAfter.visibleText.includes('FarmAlt02'), 'Checking #ptShowAltsToggle ON must reveal hidden alts in Polar Terrors');
+    assert(ptAfter.title !== ptBefore.title, 'Checking #ptShowAltsToggle ON must update #ptRosterCountTitle');
+
+    await page.evaluate(() => {
+      document.getElementById('ptShowAltsToggle')?.click();
+    });
+    await page.waitForFunction(() => document.getElementById('ptShowAltsToggle')?.checked === false, { timeout: 3000 });
+    const ptReset = await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('#ptTableBody .pt-row')).filter(r => r.style.display !== 'none');
+      return rows.map(r => r.innerText).join('\n');
+    });
+    assert(!ptReset.includes('FarmAlt02'), 'Unchecking #ptShowAltsToggle OFF must hide alts again');
+
     // Test 4: Render Account Hub & verify compact header pill DOM + filter dropdown + responsive viewports
     await page.evaluate(async () => {
       await window.toggleAltEventVisibility('398112450', 'owner_uid_1', 'FarmAlt02', false);

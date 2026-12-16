@@ -1,14 +1,15 @@
 {
-  "version": "3.4.19",
-  "releaseDate": "2026-12-13",
+  "version": "3.4.20",
+  "releaseDate": "2026-12-16",
   "forceReload": true,
-  "title": "What's New in v3.4.19",
+  "title": "What's New in v3.4.20",
   "notes": [
-    "Excluded all BDC farm bot accounts from Showdown Missed Days Report by default (toggleable with Include Bots)."
+    "Added Show Alts toggle to Polar Terrors Tracker to reveal or hide alt and bot accounts in 1 click."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.19",
+    "version": "3.4.20",
     "latestChanges": [
+      "v3.4.20: Added Show Alts toggle to Polar Terrors Tracker",
       "v3.4.19: Excluded all BDC farm bot accounts from Showdown Missed Days Report by default",
       "v3.4.18: Fixed isAlt ReferenceError when saving Game ID and player profile changes",
       "v3.4.17: Added Include Bots toggle, Mains-only filter, and Member Summary sync to Showdown Missed Days Report",

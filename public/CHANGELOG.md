@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.20] - 2026-12-16
+- 🎭 **Polar Terrors**: Added Show Alts roster toggle.
+
 ## [3.4.19] - 2026-12-13
 - 🤖 **Farm Bots**: Excluded BDC bots by default.
 
