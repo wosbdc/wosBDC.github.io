@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.21] - 2026-12-16
+- 👥 **Polar Terrors**: Strict Mains-only view when OFF.
+
 ## [3.4.20] - 2026-12-16
 - 🎭 **Polar Terrors**: Added Show Alts roster toggle.
 

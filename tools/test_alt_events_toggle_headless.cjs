@@ -274,9 +274,13 @@ async function runHeadlessBrowserTests() {
       await window.views.polarTerrorsAdmin();
     });
     await page.waitForSelector('#ptTableBody', { timeout: 5000 });
-    const ptText = await page.evaluate(() => document.getElementById('ptTableBody').innerText);
-    assert(ptText.includes('BabyDiva'), 'Polar Terrors Admin must include opted-in alt BabyDiva');
-    assert(!ptText.includes('FarmAlt02'), 'Polar Terrors Admin must exclude hidden inactive alt FarmAlt02');
+    const ptVisibleOff = await page.evaluate(() => Array.from(document.querySelectorAll('#ptTableBody .pt-row')).filter(r => r.style.display !== 'none').map(r => r.innerText).join('\n'));
+    assert(!ptVisibleOff.includes('BabyDiva') && !ptVisibleOff.includes('FarmAlt02'), 'Polar Terrors Admin must hide all alts when Show Alts toggle is OFF');
+    await page.evaluate(() => { document.getElementById('ptShowAltsToggle')?.click(); });
+    await page.waitForFunction(() => document.getElementById('ptShowAltsToggle')?.checked === true, { timeout: 3000 });
+    const ptVisibleOn = await page.evaluate(() => Array.from(document.querySelectorAll('#ptTableBody .pt-row')).filter(r => r.style.display !== 'none').map(r => r.innerText).join('\n'));
+    assert(ptVisibleOn.includes('BabyDiva'), 'Polar Terrors Admin must include BabyDiva when Show Alts toggle is ON');
+    await page.evaluate(() => { document.getElementById('ptShowAltsToggle')?.click(); });
 
     await page.evaluate(async () => {
       window.fetchBearTrapData = async () => ({});
@@ -335,11 +339,14 @@ async function runHeadlessBrowserTests() {
       await window.views.polarTerrorsAdmin();
     });
     await page.waitForSelector('#ptTableBody', { timeout: 5000 });
+    await page.evaluate(() => { document.getElementById('ptShowAltsToggle')?.click(); });
+    await page.waitForFunction(() => document.getElementById('ptShowAltsToggle')?.checked === true, { timeout: 3000 });
     const ptAfterToggleText = await page.evaluate(() => document.getElementById('ptTableBody').innerText);
     assert(ptAfterToggleText.includes('FarmAlt02'), 'After toggling ON, FarmAlt02 must immediately appear in Polar Terrors');
 
     // Test 3b: Polar Terrors single Show Alts toggle reveals hidden alts/bots & updates counters cleanly
     await page.evaluate(async () => {
+      window.ptShowAlts = false;
       await window.toggleAltEventVisibility('398112450', 'owner_uid_1', 'FarmAlt02', false);
       await window.views.polarTerrorsAdmin();
     });
@@ -350,7 +357,7 @@ async function runHeadlessBrowserTests() {
       return { checked: !!(cb && cb.checked), visibleText: rows.map(r => r.innerText).join('\n'), title: document.getElementById('ptRosterCountTitle')?.innerText || '' };
     });
     assert(!ptBefore.checked, '#ptShowAltsToggle must default to unchecked');
-    assert(!ptBefore.visibleText.includes('FarmAlt02'), 'Hidden alt FarmAlt02 must be hidden in Polar Terrors when Show Alts is OFF');
+    assert(!ptBefore.visibleText.includes('FarmAlt02') && !ptBefore.visibleText.includes('BabyDiva'), 'All alts (even opted-in BabyDiva) must be hidden in Polar Terrors when Show Alts is OFF');
 
     await page.evaluate(() => {
       document.getElementById('ptShowAltsToggle')?.click();
@@ -360,7 +367,7 @@ async function runHeadlessBrowserTests() {
       const rows = Array.from(document.querySelectorAll('#ptTableBody .pt-row')).filter(r => r.style.display !== 'none');
       return { visibleText: rows.map(r => r.innerText).join('\n'), title: document.getElementById('ptRosterCountTitle')?.innerText || '' };
     });
-    assert(ptAfter.visibleText.includes('FarmAlt02'), 'Checking #ptShowAltsToggle ON must reveal hidden alts in Polar Terrors');
+    assert(ptAfter.visibleText.includes('FarmAlt02') && ptAfter.visibleText.includes('BabyDiva'), 'Checking #ptShowAltsToggle ON must reveal all active alts in Polar Terrors');
     assert(ptAfter.title !== ptBefore.title, 'Checking #ptShowAltsToggle ON must update #ptRosterCountTitle');
 
     await page.evaluate(() => {
@@ -371,7 +378,7 @@ async function runHeadlessBrowserTests() {
       const rows = Array.from(document.querySelectorAll('#ptTableBody .pt-row')).filter(r => r.style.display !== 'none');
       return rows.map(r => r.innerText).join('\n');
     });
-    assert(!ptReset.includes('FarmAlt02'), 'Unchecking #ptShowAltsToggle OFF must hide alts again');
+    assert(!ptReset.includes('FarmAlt02') && !ptReset.includes('BabyDiva'), 'Unchecking #ptShowAltsToggle OFF must hide all alts again');
 
     // Test 4: Render Account Hub & verify compact header pill DOM + filter dropdown + responsive viewports
     await page.evaluate(async () => {

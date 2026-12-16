@@ -43046,6 +43046,7 @@ const views = {
         window._ptLastAltSets = altSets;
         window._eventQuickEnableCallbacks = window._eventQuickEnableCallbacks || {};
         window._eventQuickEnableCallbacks.polarterrors = async ({ name }) => {
+            window.ptShowAlts = true;
             await views.polarTerrorsAdmin();
             const inp = document.getElementById('ptSearch');
             if (inp) {
@@ -43074,7 +43075,7 @@ const views = {
                 const hasPtActivity = Boolean(rec && rec.signedUp);
                 const isBot = Boolean(window.isBotAccount?.(cleanName, gid) || window.isBdcFarmBotAccount?.(candidate, altSets));
                 const isAlt = Boolean(window.isAltMember?.(candidate, altSets) || candidate.isAlt);
-                const defaultVisible = (!isBot) && window.shouldIncludeMemberInEvents(candidate, altSets, hasPtActivity);
+                const defaultVisible = (!isBot && !isAlt) && window.shouldIncludeMemberInEvents(candidate, altSets, hasPtActivity);
 
                 if (!p.gameId && gid && /^\d+$/.test(gid)) p.gameId = gid;
                 p._isBot = isBot;
@@ -55641,7 +55642,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.20";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.21";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

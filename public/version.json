@@ -1,14 +1,15 @@
 {
-  "version": "3.4.20",
+  "version": "3.4.21",
   "releaseDate": "2026-12-16",
   "forceReload": true,
-  "title": "What's New in v3.4.20",
+  "title": "What's New in v3.4.21",
   "notes": [
-    "Added Show Alts toggle to Polar Terrors Tracker to reveal or hide alt and bot accounts in 1 click."
+    "Polar Terrors Tracker now strictly hides all alts and bots (including opted-in alts like Sugardaddy) when Show Alts is OFF."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.20",
+    "version": "3.4.21",
     "latestChanges": [
+      "v3.4.21: Made Polar Terrors Show Alts OFF strictly Mains only",
       "v3.4.20: Added Show Alts toggle to Polar Terrors Tracker",
       "v3.4.19: Excluded all BDC farm bot accounts from Showdown Missed Days Report by default",
       "v3.4.18: Fixed isAlt ReferenceError when saving Game ID and player profile changes",
