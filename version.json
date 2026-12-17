@@ -1,14 +1,15 @@
 {
-  "version": "3.4.22",
-  "releaseDate": "2026-12-16",
+  "version": "3.4.23",
+  "releaseDate": "2026-12-17",
   "forceReload": true,
-  "title": "What's New in v3.4.22",
+  "title": "What's New in v3.4.23",
   "notes": [
-    "Added independent Show Alts and Show Bots pill toggles in Polar Terrors Tracker, tagged Sugardaddy as Bot, and kept Dwarf 2 as Alt."
+    "Disabled mousemove activity and wake in the Auto-Sleep Bandwidth Shield to prevent mouse jigglers from keeping tabs awake, and updated the paused banner prompt to tap or click."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.22",
+    "version": "3.4.23",
     "latestChanges": [
+      "v3.4.23: Disabled mousemove wake in Auto-Sleep Bandwidth Shield to block mouse jigglers and updated banner text to tap or click",
       "v3.4.22: Added separate Show Alts and Show Bots toggles in Polar Terrors, tagged Sugardaddy as Bot, and kept Dwarf 2 as Alt",
       "v3.4.21: Made Polar Terrors Show Alts OFF strictly Mains only",
       "v3.4.20: Added Show Alts toggle to Polar Terrors Tracker",

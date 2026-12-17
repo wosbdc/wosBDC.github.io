@@ -66,8 +66,9 @@ function runStaticVerification() {
   assert(mainJs.includes('window._fbVisibilityPauseDelayMs = 60000'), 'Hidden-tab grace period must default to 60000ms');
   assert(mainJs.includes('window._wosIdleSleepDelayMs = 900000'), 'Visible-tab idle sleep must default to 900000ms (15m)');
   assert(mainJs.includes('pagehide'), 'main.js must listen to pagehide');
-  assert(mainJs.includes('pointerdown') && mainJs.includes('keydown') && mainJs.includes('mousemove'), 'main.js must track throttled user activity');
-  assert(mainJs.includes('💤 Live updates paused to save bandwidth — tap or move mouse to resume'), 'main.js must render exact #autoSleepBanner text');
+  assert(mainJs.includes("['pointerdown', 'keydown', 'scroll', 'touchstart']"), 'main.js must track intentional user activity without mousemove');
+  assert(!mainJs.includes("'touchstart', 'mousemove'"), 'main.js must not wake on mousemove');
+  assert(mainJs.includes('💤 Live updates paused to save bandwidth — tap or click to resume'), 'main.js must render exact #autoSleepBanner text');
   assert(styleCss.includes('#autoSleepBanner'), 'style.css must style #autoSleepBanner');
   assert.strictEqual(pkg.version, ver.version, 'package.json and version.json versions must match');
   assert(swJs.includes(`v${pkg.version}`), `public/sw.js cache version must match v${pkg.version}`);
@@ -176,7 +177,7 @@ async function runHeadlessVerification() {
     assert.strictEqual(sleepingCheck.autoSleepFlag, true, 'window.__WOS_AUTO_SLEEP__ must be true');
     assert.strictEqual(
       sleepingCheck.bannerText,
-      '💤 Live updates paused to save bandwidth — tap or move mouse to resume',
+      '💤 Live updates paused to save bandwidth — tap or click to resume',
       'Banner text must match exact specification'
     );
     assert.strictEqual(sleepingCheck.paused, true, 'Bandwidth guard must report paused=true');
@@ -212,6 +213,22 @@ async function runHeadlessVerification() {
       assert(metrics.bannerLeft >= 0 && metrics.bannerRight <= metrics.winW + 1, `#autoSleepBanner clipped/overflowed at ${vp.width}px`);
     }
     await page.setViewport({ width: 1280, height: 900 });
+
+    // Verify mousemove / auto-mouse jiggler does NOT wake the page from Auto-Sleep
+    await page.mouse.move(400, 300);
+    await page.mouse.move(650, 450);
+    await page.evaluate(() => {
+      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 500, clientY: 350 }));
+    });
+    await new Promise(r => setTimeout(r, 300));
+    const mouseMoveCheck = await page.evaluate(() => ({
+      isSleeping: window.__WOS_SLEEP_SHIELD__.isSleeping(),
+      autoSleepFlag: window.__WOS_AUTO_SLEEP__,
+      bannerExists: Boolean(document.getElementById('autoSleepBanner'))
+    }));
+    assert.strictEqual(mouseMoveCheck.isSleeping, true, 'mousemove must NOT wake page from Auto-Sleep');
+    assert.strictEqual(mouseMoveCheck.autoSleepFlag, true, 'window.__WOS_AUTO_SLEEP__ must stay true on mousemove');
+    assert.strictEqual(mouseMoveCheck.bannerExists, true, '#autoSleepBanner must stay visible on mousemove');
 
     // Simulate user click to wake cleanly
     await page.click('#app');

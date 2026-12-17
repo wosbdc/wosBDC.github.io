@@ -8511,7 +8511,7 @@ window._fbVisibilityState = {
 
 (function initAutoSleepBandwidthShield() {
   const BANNER_ID = 'autoSleepBanner';
-  const BANNER_TEXT = '💤 Live updates paused to save bandwidth — tap or move mouse to resume';
+  const BANNER_TEXT = '💤 Live updates paused to save bandwidth — tap or click to resume';
   const WAKE_SYNC_COOLDOWN_MS = 10000; // 10s anti-thrash cooldown
   const ACTIVITY_THROTTLE_MS = 2000;   // >= 2s activity throttle
 
@@ -8745,7 +8745,7 @@ window._fbVisibilityState = {
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => window.handleFirebaseVisibilityChange());
-      ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach((evt) => {
+      ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach((evt) => {
         document.addEventListener(evt, handleUserActivity, { passive: true, capture: true });
       });
       document.addEventListener('click', () => {
@@ -55668,7 +55668,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.22";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.23";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

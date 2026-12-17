@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.23] - 2026-12-17
+- 💤 **Auto-Sleep**: Disabled mousemove wake against mouse jigglers.
+- 🖱️ **Paused Banner**: Updated resume prompt to tap/click.
+
 ## [3.4.22] - 2026-12-16
 - 🎭 **Show Alts / Bots**: Split Polar Terrors toggles.
 - 🤖 **Labels**: Sugardaddy tagged bot, Dwarf 2 alt.
