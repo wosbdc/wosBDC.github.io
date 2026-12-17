@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.24] - 2026-12-17
+- 💤 **Paused Banner**: Simplified live feed paused message.
+
 ## [3.4.23] - 2026-12-17
 - 💤 **Auto-Sleep**: Disabled mousemove wake against mouse jigglers.
 - 🖱️ **Paused Banner**: Updated resume prompt to tap/click.

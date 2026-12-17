@@ -68,7 +68,7 @@ function runStaticVerification() {
   assert(mainJs.includes('pagehide'), 'main.js must listen to pagehide');
   assert(mainJs.includes("['pointerdown', 'keydown', 'scroll', 'touchstart']"), 'main.js must track intentional user activity without mousemove');
   assert(!mainJs.includes("'touchstart', 'mousemove'"), 'main.js must not wake on mousemove');
-  assert(mainJs.includes('💤 Live updates paused to save bandwidth — tap or click to resume'), 'main.js must render exact #autoSleepBanner text');
+  assert(mainJs.includes('💤 Live feed has been paused to save bandwidth'), 'main.js must render exact #autoSleepBanner text');
   assert(styleCss.includes('#autoSleepBanner'), 'style.css must style #autoSleepBanner');
   assert.strictEqual(pkg.version, ver.version, 'package.json and version.json versions must match');
   assert(swJs.includes(`v${pkg.version}`), `public/sw.js cache version must match v${pkg.version}`);
@@ -177,7 +177,7 @@ async function runHeadlessVerification() {
     assert.strictEqual(sleepingCheck.autoSleepFlag, true, 'window.__WOS_AUTO_SLEEP__ must be true');
     assert.strictEqual(
       sleepingCheck.bannerText,
-      '💤 Live updates paused to save bandwidth — tap or click to resume',
+      '💤 Live feed has been paused to save bandwidth',
       'Banner text must match exact specification'
     );
     assert.strictEqual(sleepingCheck.paused, true, 'Bandwidth guard must report paused=true');

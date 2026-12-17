@@ -1,14 +1,15 @@
 {
-  "version": "3.4.23",
+  "version": "3.4.24",
   "releaseDate": "2026-12-17",
   "forceReload": true,
-  "title": "What's New in v3.4.23",
+  "title": "What's New in v3.4.24",
   "notes": [
-    "Disabled mousemove activity and wake in the Auto-Sleep Bandwidth Shield to prevent mouse jigglers from keeping tabs awake, and updated the paused banner prompt to tap or click."
+    "Simplified the Auto-Sleep paused banner message to 'Live feed has been paused to save bandwidth' without click/tap hints."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.23",
+    "version": "3.4.24",
     "latestChanges": [
+      "v3.4.24: Simplified Auto-Sleep paused banner to 'Live feed has been paused to save bandwidth'",
       "v3.4.23: Disabled mousemove wake in Auto-Sleep Bandwidth Shield to block mouse jigglers and updated banner text to tap or click",
       "v3.4.22: Added separate Show Alts and Show Bots toggles in Polar Terrors, tagged Sugardaddy as Bot, and kept Dwarf 2 as Alt",
       "v3.4.21: Made Polar Terrors Show Alts OFF strictly Mains only",

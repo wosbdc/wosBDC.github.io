@@ -8511,7 +8511,7 @@ window._fbVisibilityState = {
 
 (function initAutoSleepBandwidthShield() {
   const BANNER_ID = 'autoSleepBanner';
-  const BANNER_TEXT = '💤 Live updates paused to save bandwidth — tap or click to resume';
+  const BANNER_TEXT = '💤 Live feed has been paused to save bandwidth';
   const WAKE_SYNC_COOLDOWN_MS = 10000; // 10s anti-thrash cooldown
   const ACTIVITY_THROTTLE_MS = 2000;   // >= 2s activity throttle
 
@@ -55668,7 +55668,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.23";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.24";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
