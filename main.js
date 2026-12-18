@@ -17805,21 +17805,28 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
         }
 
         let tableRows = '';
+        let mobileAllTimeCards = '';
         allTimePlayers.forEach((p, idx) => {
+            const rankNum = idx + 1;
+            const rBadge = rankNum === 1 ? '🥇' : (rankNum === 2 ? '🥈' : (rankNum === 3 ? '🥉' : `#${rankNum}`));
             tableRows += `<tr>
-                <td style="font-weight:bold; color:var(--text-muted); text-align:center;">${idx + 1}</td>
+                <td style="font-weight:bold; color:var(--text-muted); text-align:center;">${rankNum}</td>
                 <td style="font-weight:bold;">${formatCell(p.name)}</td>
                 <td style="font-weight:bold; color:#FFD700;">${p.horns}</td>
                 <td>${p.wins}</td>
                 <td>${p.total > 0 ? p.total.toLocaleString() : '0'}</td>
             </tr>`;
+            mobileAllTimeCards += `<div class="lb-mobile-rank-row"><div class="lb-mobile-rank-left"><span class="lb-mobile-rank-pos">${rBadge}</span><div style="min-width:0;"><div class="lb-mobile-rank-name">${formatCell(p.name)}</div><div class="lb-mobile-rank-sub">📯 ${p.horns} Horns • 🏆 ${p.wins} Wins</div></div></div><div class="lb-mobile-rank-val">${p.total > 0 ? p.total.toLocaleString() : '0'}</div></div>`;
         });
 
         mainContent = `${allTimeMvpHtml}
-            <div class="card-table-scroll" style="max-height:55vh;">
-               <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
-                  <th style="text-align:center;">RANK</th><th>NAME</th><th>HORNS</th><th>WINS</th><th>TOTAL SCORE</th>
-               </tr></thead><tbody>${tableRows}</tbody></table>
+            <div class="lb-mobile-rank-list" id="sdVaultAllTimeMobile" style="max-height:55vh; overflow-y:auto;">${mobileAllTimeCards}</div>
+            <div class="lb-desktop-table-wrap">
+              <div class="card-table-scroll" style="max-height:55vh;">
+                 <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
+                    <th style="text-align:center;">RANK</th><th>NAME</th><th>HORNS</th><th>WINS</th><th>TOTAL SCORE</th>
+                 </tr></thead><tbody>${tableRows}</tbody></table>
+              </div>
             </div>`;
     } else {
         const entry = historyObj[activeKey];
@@ -17865,17 +17872,31 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
             let enemyShadow = !isVictory ? 'text-shadow: 0 0 15px rgba(16,185,129,0.5);' : '';
             
             let headToHeadHtml = `
-              <div style="display: flex; align-items: center; justify-content: center; gap: 20px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 15px 30px; margin-top: 15px; box-shadow: inset 0 2px 10px rgba(0,0,0,0.3); width: 100%;">
-                <div style="text-align: right; flex: 1;">
-                  <div style="color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px;">Our Alliance</div>
-                  <div style="color: ${ourColor}; font-size: 28px; font-weight: 900; ${ourShadow} font-family: var(--mono);">${ourTotal.toLocaleString()}</div>
+              <div class="lb-desktop-table-wrap" style="width:100%;">
+                <div style="display: flex; align-items: center; justify-content: center; gap: 20px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 15px 30px; margin-top: 15px; box-shadow: inset 0 2px 10px rgba(0,0,0,0.3); width: 100%;">
+                  <div style="text-align: right; flex: 1;">
+                    <div style="color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px;">Our Alliance</div>
+                    <div style="color: ${ourColor}; font-size: 28px; font-weight: 900; ${ourShadow} font-family: var(--mono);">${ourTotal.toLocaleString()}</div>
+                  </div>
+                  <div style="flex-shrink: 0; display: flex; flex-direction: column; align-items: center;">
+                    <div style="background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.15); border-radius: 50%; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; color: var(--accent); font-style: italic; box-shadow: 0 4px 15px rgba(0,0,0,0.4);">VS</div>
+                  </div>
+                  <div style="text-align: left; flex: 1;">
+                    <div style="color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;" title="${escapeHTML(enemy.name)}">${escapeHTML(enemy.name)}</div>
+                    <div style="color: ${enemyColor}; font-size: 28px; font-weight: 900; ${enemyShadow} font-family: var(--mono);">${enemyTotal.toLocaleString()}</div>
+                  </div>
                 </div>
-                <div style="flex-shrink: 0; display: flex; flex-direction: column; align-items: center;">
-                  <div style="background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.15); border-radius: 50%; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; color: var(--accent); font-style: italic; box-shadow: 0 4px 15px rgba(0,0,0,0.4);">VS</div>
-                </div>
-                <div style="text-align: left; flex: 1;">
-                  <div style="color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;" title="${escapeHTML(enemy.name)}">${escapeHTML(enemy.name)}</div>
-                  <div style="color: ${enemyColor}; font-size: 28px; font-weight: 900; ${enemyShadow} font-family: var(--mono);">${enemyTotal.toLocaleString()}</div>
+              </div>
+              <div class="lb-mobile-rank-list" id="sdVaultMobileTotals" style="margin-top:12px;">
+                <div class="sd-progress-totals" style="margin-bottom:0;">
+                  <div class="sd-progress-total-card${isVictory ? ' is-winning' : ''}">
+                    <div class="sd-ptotal-label">🛡️ Our Alliance</div>
+                    <div class="sd-ptotal-val">${ourTotal.toLocaleString()}</div>
+                  </div>
+                  <div class="sd-progress-total-card${(!isVictory && enemyTotal > ourTotal) ? ' is-winning' : ''}">
+                    <div class="sd-ptotal-label" title="${escapeHTML(enemy.name)}">⚔️ ${escapeHTML(enemy.name)}</div>
+                    <div class="sd-ptotal-val">${enemyTotal.toLocaleString()}</div>
+                  </div>
                 </div>
               </div>
             `;
@@ -17905,10 +17926,68 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
 
             let w = entry.winners || {};
             let hasWinners = w.d1 || w.d2 || w.d3 || w.d4 || w.d5 || w.d6;
-            
+
+            let ourDays = [1, 2, 3, 4, 5, 6].map(d => archivedPlayers.reduce((sum, p) => sum + (p['d' + d] || 0), 0));
+            let mobileDayCardsHtml = '';
+            for (let d = 1; d <= 6; d++) {
+                const usVal = ourDays[d - 1] || 0;
+                const enVal = eScores['d' + d] || 0;
+                const dayWin = usVal > 0 && usVal > enVal;
+                const dayLoss = enVal > 0 && enVal > usVal;
+                const dayStateCls = dayWin ? ' is-win' : (dayLoss ? ' is-loss' : '');
+                const winnerName = w['d' + d] || '';
+                mobileDayCardsHtml += `
+                  <div class="sd-progress-day-card${dayStateCls}">
+                    <div class="sd-pday-head"><span>Day ${d}</span>${dayWin ? '<span class="sd-pday-horns">WIN</span>' : (dayLoss ? '<span style="color:#f87171;font-size:10.5px;">LOSS</span>' : '')}</div>
+                    <div class="sd-pday-row"><span>Us</span><strong${dayWin ? ' class="is-win-val"' : ''}>${usVal > 0 ? usVal.toLocaleString() : '—'}</strong></div>
+                    <div class="sd-pday-row"><span>Enemy</span><strong${dayLoss ? ' style="color:#f87171;"' : ''}>${enVal > 0 ? enVal.toLocaleString() : '—'}</strong></div>
+                    ${winnerName ? `<div class="sd-pday-mvp" title="${escapeHTML(winnerName)}">🏆 ${escapeHTML(winnerName)}</div>` : ''}
+                  </div>`;
+            }
+
+            let mobileVaultPlayerCards = '';
+            archivedPlayers.forEach((p, idx) => {
+                const rankNum = idx + 1;
+                const rankDisplay = rankNum === 1 ? '🥇 1' : (rankNum === 2 ? '🥈 2' : (rankNum === 3 ? '🥉 3' : `${rankNum}`));
+                const totalFormatted = (p.total || 0).toLocaleString();
+                let dayBoxesHtml = '';
+                for (let di = 1; di <= 6; di++) {
+                    const val = p['d' + di] || 0;
+                    const isWinner = w['d' + di] && String(w['d' + di]).toLowerCase() === String(p.name || '').toLowerCase();
+                    dayBoxesHtml += `<div class="sd-day-box${isWinner ? ' is-top' : ''}"><div class="sd-day-label">${isWinner ? '👑 ' : ''}Day ${di}</div><div class="sd-day-val">${val > 0 ? val.toLocaleString() : '—'}</div></div>`;
+                }
+                mobileVaultPlayerCards += `
+                  <details class="sd-player-card" data-player-name="${escapeHTML((p.name || '').toLowerCase())}">
+                    <summary class="sd-player-summary">
+                      <div class="lb-mobile-rank-left">
+                        <span class="lb-mobile-rank-pos">${rankDisplay}</span>
+                        <div style="min-width:0;">
+                          <div class="lb-mobile-rank-name">${formatCell(p.name)}</div>
+                        </div>
+                      </div>
+                      <div style="text-align:right; flex-shrink:0;">
+                        <div class="lb-mobile-rank-val">${totalFormatted}</div>
+                        <div class="sd-player-chevron">Day 1–6 <span class="sd-chevron-arrow">▾</span></div>
+                      </div>
+                    </summary>
+                    <div class="sd-player-days-wrap">
+                      <div class="sd-day-grid">${dayBoxesHtml}</div>
+                      <div class="sd-player-total-bar">
+                        <span style="color:var(--text-muted);">Total Score</span>
+                        <span style="color:#67e8f9;">${totalFormatted}</span>
+                      </div>
+                    </div>
+                  </details>`;
+            });
+
             mainContent += `
-                <div class="card-table-scroll" style="max-height:50vh;">
-                   <table style="min-width: max-content; width: 100%; text-align:left;"><thead>`;
+                <div class="lb-mobile-rank-list" id="sdVaultMobileDayGrid" style="margin-bottom:14px;">
+                  <div class="sd-progress-day-grid">${mobileDayCardsHtml}</div>
+                </div>
+                <div class="lb-mobile-rank-list" id="sdVaultMobilePlayerCards" style="max-height:50vh; overflow-y:auto;">${mobileVaultPlayerCards}</div>
+                <div class="lb-desktop-table-wrap">
+                  <div class="card-table-scroll" style="max-height:50vh;">
+                     <table style="min-width: max-content; width: 100%; text-align:left;"><thead>`;
                    
             if (hasWinners) {
                 mainContent += `<tr style="background:rgba(255,215,0,0.12); border-bottom:1px solid rgba(255,215,0,0.3);">
@@ -17939,7 +18018,7 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
                     <td style="text-align:center;">${(p.d6||0) > 0 ? (p.d6||0).toLocaleString() : '-'}</td>
                 </tr>`;
             });
-            mainContent += `</tbody></table></div>`;
+            mainContent += `</tbody></table></div></div>`;
         }
     }
 
@@ -17956,7 +18035,7 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
                 <span>📅 Select Event Archive:</span>
             </div>
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <select style="padding:8px 14px; border-radius:8px; border:1px solid var(--accent); background:var(--card-bg); color:var(--text-main); font-size:13px; font-weight:bold; cursor:pointer; min-width:280px;" onchange="window.switchVaultModalView(this.value)">
+                <select style="padding:8px 14px; border-radius:8px; border:1px solid var(--accent); background:var(--card-bg); color:var(--text-main); font-size:13px; font-weight:bold; cursor:pointer; min-width:0; width:100%; max-width:340px;" onchange="window.switchVaultModalView(this.value)">
                     ${optionsHtml}
                 </select>
                 ${adminVaultActions}
@@ -47180,59 +47259,7 @@ window.resetBearTrapEvent = async () => {
         return `<div class="home-news-list">${newsItems.map(n => `<div class="home-news-item">${n}</div>`).join('')}</div>`;
       };
 
-      // Build Section 1: My Event Checklist (2x2 tiles)
-      const checklistItems = [
-        { key: 'showdown', label: '🔥 Showdown', statusText: '⏳ Waiting', cls: '', nav: "views.showdown && views.showdown()" },
-        { key: 'mercenary', label: '⚔️ Mercenary', statusText: '⏳ Waiting', cls: '', nav: "views.mercenary && views.mercenary()" },
-        { key: 'polar', label: '🐻‍❄️ Polar Terrors', statusText: '⏳ Waiting', cls: '', nav: "views.account && views.account('Profile')" },
-        { key: 'championship', label: '🏆 Championship', statusText: '⏳ Waiting', cls: '', nav: "views.championship && views.championship()" }
-      ];
-      let doneCount = 0;
-      let waitingCount = 0;
-      if (attSnap && Array.isArray(attSnap.checklist)) {
-        checklistItems.forEach(item => {
-          const found = attSnap.checklist.find(c => String(c.key || '').toLowerCase().includes(item.key) || String(c.label || '').toLowerCase().includes(item.key));
-          if (found) {
-            if (found.state === 'waiting') {
-              item.statusText = '⏳ Waiting';
-              item.cls = '';
-              waitingCount++;
-            } else if (found.done) {
-              item.statusText = found.badgeText || '✅ Done';
-              item.cls = 'is-done';
-              doneCount++;
-            } else {
-              item.statusText = found.badgeText || '❌ Missing';
-              item.cls = 'is-missing';
-            }
-          } else {
-            waitingCount++;
-          }
-        });
-      } else {
-        waitingCount = 4;
-      }
-      const checklistBadge = waitingCount === 4 ? 'WAITING' : `${doneCount}/4 DONE`;
-      const myChecklistHtml = `
-        <section id="homeMyChecklistBox" class="card lb-section-box lb-accent-emerald">
-          <div class="lb-section-head">
-            <span class="lb-section-title">✅ My Event Checklist</span>
-            <span class="lb-section-badge">${checklistBadge}</span>
-          </div>
-          <div class="lb-section-body">
-            <div class="home-checklist-grid">
-              ${checklistItems.map(it => `
-                <button type="button" class="home-check-tile ${it.cls}" onclick="${it.nav}">
-                  <span class="home-check-title">${it.label}</span>
-                  <span class="home-check-status">${escapeHTML(it.statusText)}</span>
-                </button>
-              `).join('')}
-            </div>
-          </div>
-        </section>
-      `;
-
-      // Build Section 2: Live Alliance Pulse (4 events incl. Alliance Championship)
+      // Compute Showdown live scores FIRST so both Checklist & Pulse can hide idle Showdown
       let sdOur = 0, sdEnemy = 0, sdEnemyName = 'Enemy';
       const sdLiveVal = (sdLiveSnap && sdLiveSnap.exists()) ? (sdLiveSnap.val() || {}) : {};
       const sdMetaVal = (sdMetaSnap && sdMetaSnap.exists()) ? (sdMetaSnap.val() || {}) : {};
@@ -47250,6 +47277,57 @@ window.resetBearTrapEvent = async () => {
       const sdPillText = !sdHasScores ? 'PENDING' : (sdOur >= sdEnemy ? 'WINNING' : 'BEHIND');
       const sdPillCls = !sdHasScores ? '' : (sdOur >= sdEnemy ? 'is-win' : 'is-behind');
       const sdMain = sdHasScores ? `BDC ${fmtShort(sdOur)} vs ${escapeHTML(sdEnemyName)} ${fmtShort(sdEnemy)}` : 'Waiting for Day 1 scores';
+
+      // Build Section 1: My Event Checklist (active events ONLY — hide Waiting & idle Showdown)
+      const checklistItems = [
+        { key: 'showdown', label: '🔥 Showdown', statusText: '⏳ Waiting', cls: '', nav: "views.showdown && views.showdown()" },
+        { key: 'mercenary', label: '⚔️ Mercenary', statusText: '⏳ Waiting', cls: '', nav: "views.mercenary && views.mercenary()" },
+        { key: 'polar', label: '🐻‍❄️ Polar Terrors', statusText: '⏳ Waiting', cls: '', nav: "views.account && views.account('Profile')" },
+        { key: 'championship', label: '🏆 Championship', statusText: '⏳ Waiting', cls: '', nav: "views.championship && views.championship()" }
+      ];
+      let doneCount = 0;
+      const activeChecklistItems = [];
+      if (attSnap && Array.isArray(attSnap.checklist)) {
+        checklistItems.forEach(item => {
+          if (item.key === 'showdown' && !sdHasScores) return; // Showdown has no active schedule/scores
+          const found = attSnap.checklist.find(c => String(c.key || '').toLowerCase().includes(item.key) || String(c.label || '').toLowerCase().includes(item.key));
+          if (!found || found.state === 'waiting') return;
+          if (found.done) {
+            item.statusText = found.badgeText || '✅ Done';
+            item.cls = 'is-done';
+            doneCount++;
+          } else {
+            item.statusText = found.badgeText || '❌ Missing';
+            item.cls = 'is-missing';
+          }
+          activeChecklistItems.push(item);
+        });
+      }
+      const checklistBadge = activeChecklistItems.length === 0 ? 'ALL CLEAR' : `${doneCount}/${activeChecklistItems.length} DONE`;
+      const myChecklistHtml = `
+        <section id="homeMyChecklistBox" class="card lb-section-box lb-accent-emerald">
+          <div class="lb-section-head">
+            <span class="lb-section-title">✅ My Event Checklist</span>
+            <span class="lb-section-badge">${checklistBadge}</span>
+          </div>
+          <div class="lb-section-body">
+            ${activeChecklistItems.length > 0 ? `
+              <div class="home-checklist-grid">
+                ${activeChecklistItems.map(it => `
+                  <button type="button" class="home-check-tile ${it.cls}" onclick="${it.nav}">
+                    <span class="home-check-title">${it.label}</span>
+                    <span class="home-check-status">${escapeHTML(it.statusText)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            ` : `
+              <div style="text-align:center; padding:8px 6px; font-size:12.5px; color:var(--text-muted); font-weight:600;">
+                ✅ All caught up — no active events right now
+              </div>
+            `}
+          </div>
+        </section>
+      `;
 
       // Bear Trap #1 Spear Donor
       let btTopName = '', btTopAmt = 0;
@@ -49129,12 +49207,61 @@ window.resetBearTrapEvent = async () => {
            dayHeadersHtml += `<th style="border-right: 1px solid rgba(255,255,255,0.08); text-align:center;"><span style="background:rgba(255,255,255,0.05); padding:3px 10px; border-radius:6px; font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">Day ${i}</span></th>`;
        }
 
-       let allianceCard = `<div class="card">
-          <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <span>⚔️ Alliance Progress</span>
-            ${eventDate ? `<span style="font-size:12px; font-weight:600; color:var(--accent); background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.25); padding:3px 10px; border-radius:20px;">📅 ${escapeHTML(eventDate)}</span>` : ''}
-          </div>${titleRightHtml}
-          <div class="card-table-scroll" style="overflow-x:auto; width:100%; border-radius:8px; border:1px solid var(--border);">
+       // Build mobile boxed Alliance Progress (2-col totals + 2x3 day boxes)
+       const sdFmtCompact = (n) => n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'K' : (n > 0 ? n.toLocaleString() : '—'));
+       const ourIsTotalWinner = (ourScores.total > 0 || enemyTotal > 0) && ourScores.total > enemyTotal;
+       const enemyIsTotalWinner = (ourScores.total > 0 || enemyTotal > 0) && enemyTotal > ourScores.total;
+       let mobileDayBoxesHtml = '';
+       for (let i = 1; i <= 6; i++) {
+         const eScore = eScores['d' + i] || 0;
+         const oScore = ourScores['d' + i] || 0;
+         const hasDay = eScore > 0 || oScore > 0;
+         const ourWon = hasDay && oScore > eScore;
+         const enWon = hasDay && eScore > oScore;
+         const statusTag = !hasDay ? '⏳' : (ourWon ? '✅ WIN' : (enWon ? '❌ LOSS' : '🤝 TIE'));
+         const cardStateCls = !hasDay ? '' : (ourWon ? 'is-win' : (enWon ? 'is-loss' : ''));
+         const dayObj = topPlayers['d' + i];
+         const rawNames = (dayObj && dayObj.names && dayObj.names.length > 0) ? dayObj.names : [];
+         const uniqueDayNames = rawNames.filter((name, idx, self) => idx === self.findIndex(n => n.toLowerCase() === name.toLowerCase()));
+         const mvpName = uniqueDayNames.map(escapeHTML).join(' & ');
+         mobileDayBoxesHtml += `
+           <div class="sd-progress-day-card ${cardStateCls}">
+             <div class="sd-pday-head">
+               <span>Day ${i}</span>
+               <span class="sd-pday-horns">📯${staticHorns['d' + i]}</span>
+               <span>${statusTag}</span>
+             </div>
+             <div class="sd-pday-row"><span>BDC</span><strong class="${ourWon ? 'is-win-val' : ''}">${hasDay ? sdFmtCompact(oScore) : 'Pending'}</strong></div>
+             <div class="sd-pday-row"><span>ENM</span><strong class="${enWon ? 'is-win-val' : ''}">${hasDay ? sdFmtCompact(eScore) : 'Pending'}</strong></div>
+             <div class="sd-pday-mvp">${mvpName ? '👑 ' + mvpName : '—'}</div>
+           </div>
+         `;
+       }
+       const mobileAllianceProgressHtml = `
+         <div id="sdMobileAllianceProgress" class="lb-mobile-rank-list">
+           <div class="sd-progress-totals">
+             <div class="sd-progress-total-card${ourIsTotalWinner ? ' is-winning' : ''}">
+               <div class="sd-ptotal-label">Our Alliance (BDC)</div>
+               <div class="sd-ptotal-val">${ourScores.total.toLocaleString()}</div>
+             </div>
+             <div class="sd-progress-total-card${enemyIsTotalWinner ? ' is-winning' : ''}">
+               <div class="sd-ptotal-label">${escapeHTML(enemyName)}</div>
+               <div class="sd-ptotal-val">${enemyTotal.toLocaleString()}</div>
+             </div>
+           </div>
+           <div class="sd-progress-day-grid">${mobileDayBoxesHtml}</div>
+         </div>
+       `;
+
+       let allianceCard = `<div class="card lb-section-box lb-accent-emerald">
+          <div class="lb-section-head">
+            <span class="lb-section-title">⚔️ Alliance Progress</span>
+            <span class="lb-section-badge">${eventDate ? `📅 ${escapeHTML(eventDate)}` : 'DAY 1–6'}</span>
+          </div>
+          <div class="lb-section-body">
+          ${titleRightHtml}
+          ${mobileAllianceProgressHtml}
+          <div class="card-table-scroll lb-desktop-table-wrap" style="overflow-x:auto; width:100%; border-radius:8px; border:1px solid var(--border);">
           <table style="min-width:650px; border-collapse:collapse;"><thead><tr>
           <th style="position:sticky; left:0; background:var(--card-bg); z-index:6; box-shadow: 1px 0 0 var(--border);">Alliance's Showdown</th><th style="border-right: 1px solid rgba(255,255,255,0.12); text-align:center;">Total</th>${dayHeadersHtml}
        </tr></thead><tbody>`;
@@ -49188,7 +49315,7 @@ window.resetBearTrapEvent = async () => {
            let style = "font-weight:bold; color:#FFD700; border-right: 1px solid rgba(255,255,255,0.06); text-align:center;";
            allianceCard += `<td style="${style}">${w}</td>`;
        }
-       allianceCard += `</tr></tbody></table></div></div>`;
+       allianceCard += `</tr></tbody></table></div></div></div>`;
        
        // 3. Player Rankings Table
        players.sort((a, b) => b.total - a.total);
@@ -56840,7 +56967,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.39";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.40";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

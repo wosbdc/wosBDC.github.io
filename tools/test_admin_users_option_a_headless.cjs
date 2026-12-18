@@ -1071,34 +1071,124 @@ async function runHeadlessVerification() {
     assert.strictEqual(bearTrapsCheck.allVisibleAreWins, true, 'Traps tab must show Bear Trap wins cards');
     assert.strictEqual(bearTrapsCheck.trapsPillActive, true, 'Traps tab must have .active class');
 
-    // Switch Unified Event Dropdown to Showdown (Live Data -> Expand Player Day 1-6 -> Leaderboard -> Goals)
+    // Switch Unified Event Dropdown to Showdown (Live Data -> Boxed Alliance Progress -> Expand Player Day 1-6 -> Leaderboard -> Goals)
     await page.select('#unifiedEventSelect', 'showdown');
-    await page.waitForFunction(() => document.getElementById('unifiedEventSelect')?.value === 'showdown' && document.querySelector('#sdMobilePlayerCards .sd-player-card'), { timeout: 5000 });
+    await page.waitForFunction(() => document.getElementById('unifiedEventSelect')?.value === 'showdown' && document.querySelector('#sdMobileAllianceProgress') && document.querySelector('#sdMobilePlayerCards'), { timeout: 5000 });
+    const sdProgressCheck = await page.evaluate(() => {
+      const wrap = document.getElementById('sdMobileAllianceProgress');
+      return {
+        visible: wrap ? getComputedStyle(wrap).display !== 'none' : false,
+        totalBoxes: wrap ? wrap.querySelectorAll('.sd-progress-total-card').length : 0,
+        dayBoxes: wrap ? wrap.querySelectorAll('.sd-progress-day-card').length : 0,
+        overflow375: document.documentElement.scrollWidth > window.innerWidth
+      };
+    });
+    assert.strictEqual(sdProgressCheck.visible, true, '#sdMobileAllianceProgress must be visible at 375px');
+    assert.strictEqual(sdProgressCheck.totalBoxes, 2, 'Showdown mobile Alliance Progress must show 2 Total boxes');
+    assert.strictEqual(sdProgressCheck.dayBoxes, 6, 'Showdown mobile Alliance Progress must show 6 Day boxes');
+    assert.strictEqual(sdProgressCheck.overflow375, false, 'Showdown mobile Alliance Progress (375px) must have 0 horizontal overflow');
     const sdCardBefore = await page.evaluate(() => {
       const wrap = document.getElementById('sdMobilePlayerCards');
       const card = wrap?.querySelector('.sd-player-card');
       return {
         wrapVisible: wrap ? getComputedStyle(wrap).display !== 'none' : false,
-        initiallyClosed: card ? !card.open : false
+        hasCards: Boolean(card),
+        initiallyClosed: card ? !card.open : true
       };
     });
     assert.strictEqual(sdCardBefore.wrapVisible, true, '#sdMobilePlayerCards must be visible at 375px');
-    assert.strictEqual(sdCardBefore.initiallyClosed, true, 'Showdown player cards must start collapsed');
-    await page.$eval('#sdMobilePlayerCards .sd-player-summary', el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await page.click('#sdMobilePlayerCards .sd-player-summary');
-    const sdCardAfter = await page.evaluate(() => {
-      const card = document.querySelector('#sdMobilePlayerCards .sd-player-card');
+    if (sdCardBefore.hasCards) {
+      assert.strictEqual(sdCardBefore.initiallyClosed, true, 'Showdown player cards must start collapsed');
+      await page.$eval('#sdMobilePlayerCards .sd-player-summary', el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await page.click('#sdMobilePlayerCards .sd-player-summary');
+      const sdCardAfter = await page.evaluate(() => {
+        const card = document.querySelector('#sdMobilePlayerCards .sd-player-card');
+        return {
+          isOpen: Boolean(card?.open),
+          dayBoxCount: card ? card.querySelectorAll('.sd-day-box').length : 0,
+          hasTotalBar: Boolean(card?.querySelector('.sd-player-total-bar')),
+          overflow375: document.documentElement.scrollWidth > window.innerWidth
+        };
+      });
+      assert.strictEqual(sdCardAfter.isOpen, true, 'Tapping Showdown player summary must expand Day 1-6 card');
+      assert.strictEqual(sdCardAfter.dayBoxCount, 6, 'Expanded Showdown card must show all 6 Day boxes');
+      assert.strictEqual(sdCardAfter.hasTotalBar, true, 'Expanded Showdown card must show Total Score bar');
+      assert.strictEqual(sdCardAfter.overflow375, false, 'Expanded Showdown player card at 375px must have 0 horizontal overflow');
+    } else {
+      console.log('  ℹ️ Live showdown_live has 0 player rows right now; skipping live card expand (Vault .sd-player-card expand verified below)');
+    }
+
+    // Verify Showdown Archive Vault mobile boxed cards ('all' + archived event) at 375px
+    const vaultAllCheck = await page.evaluate(() => {
+      window._sdHistoryState = {
+        historyObj: {
+          '1770000000000': {
+            date: 'Dec 01, 2026',
+            enemyAlliance: { name: '[WWA] Warriors', scores: { d1: 1000, d2: 2000, d3: 1500, d4: 500, d5: 800, d6: 1200 } },
+            winners: { d1: 'BrianDCox', d2: 'Goku', d3: 'BrianDCox', d4: 'Goku', d5: 'BrianDCox', d6: 'BrianDCox' },
+            players: [
+              { name: 'BrianDCox', total: 5000, d1: 1200, d2: 800, d3: 1600, d4: 200, d5: 600, d6: 600 },
+              { name: 'Goku', total: 3500, d1: 500, d2: 1500, d3: 300, d4: 400, d5: 300, d6: 500 }
+            ]
+          }
+        },
+        historyRows: [],
+        livePlayers: [{ name: 'BrianDCox', horns: 1, wins: 2, total: 1000 }]
+      };
+      const host = document.createElement('div');
+      host.id = '__vaultTestHost';
+      host.style.cssText = 'position:fixed; inset:0; z-index:20000; background:var(--bg,#0f172a); overflow-y:auto; padding:16px;';
+      host.innerHTML = window.buildVaultModalContent('all', false);
+      document.body.appendChild(host);
+      const mobileList = document.getElementById('sdVaultAllTimeMobile');
+      const desktopWrap = host.querySelector('.lb-desktop-table-wrap');
       return {
+        mobileVisible: mobileList ? getComputedStyle(mobileList).display !== 'none' : false,
+        rankRows: mobileList ? mobileList.querySelectorAll('.lb-mobile-rank-row').length : 0,
+        desktopHidden: desktopWrap ? getComputedStyle(desktopWrap).display === 'none' : false,
+        overflow375: document.documentElement.scrollWidth > window.innerWidth
+      };
+    });
+    assert.strictEqual(vaultAllCheck.mobileVisible, true, '#sdVaultAllTimeMobile must be visible at 375px');
+    assert(vaultAllCheck.rankRows >= 2, `Vault all-time mobile list must render rank rows: ${JSON.stringify(vaultAllCheck)}`);
+    assert.strictEqual(vaultAllCheck.desktopHidden, true, 'Vault all-time desktop table must be hidden at 375px');
+    assert.strictEqual(vaultAllCheck.overflow375, false, 'Vault all-time mobile (375px) must have 0 horizontal overflow');
+
+    const vaultCycleBefore = await page.evaluate(() => {
+      const host = document.getElementById('__vaultTestHost');
+      host.innerHTML = window.buildVaultModalContent('1770000000000', false);
+      const totals = document.getElementById('sdVaultMobileTotals');
+      const dayGrid = document.getElementById('sdVaultMobileDayGrid');
+      const card = document.querySelector('#sdVaultMobilePlayerCards .sd-player-card');
+      return {
+        totalBoxes: totals ? totals.querySelectorAll('.sd-progress-total-card').length : 0,
+        dayBoxes: dayGrid ? dayGrid.querySelectorAll('.sd-progress-day-card').length : 0,
+        cardCollapsed: card ? !card.open : false,
+        overflow375: document.documentElement.scrollWidth > window.innerWidth
+      };
+    });
+    assert.strictEqual(vaultCycleBefore.totalBoxes, 2, 'Vault mobile VS Totals must show 2 boxes');
+    assert.strictEqual(vaultCycleBefore.dayBoxes, 6, 'Vault mobile Daily Winners grid must show 6 boxes');
+    assert.strictEqual(vaultCycleBefore.cardCollapsed, true, 'Vault player cards must start collapsed');
+    assert.strictEqual(vaultCycleBefore.overflow375, false, 'Vault cycle mobile (375px) must have 0 horizontal overflow');
+
+    await page.$eval('#sdVaultMobilePlayerCards .sd-player-summary', el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.click('#sdVaultMobilePlayerCards .sd-player-summary');
+    const vaultCycleAfter = await page.evaluate(() => {
+      const card = document.querySelector('#sdVaultMobilePlayerCards .sd-player-card');
+      const res = {
         isOpen: Boolean(card?.open),
         dayBoxCount: card ? card.querySelectorAll('.sd-day-box').length : 0,
         hasTotalBar: Boolean(card?.querySelector('.sd-player-total-bar')),
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
+      document.getElementById('__vaultTestHost')?.remove();
+      return res;
     });
-    assert.strictEqual(sdCardAfter.isOpen, true, 'Tapping Showdown player summary must expand Day 1-6 card');
-    assert.strictEqual(sdCardAfter.dayBoxCount, 6, 'Expanded Showdown card must show all 6 Day boxes');
-    assert.strictEqual(sdCardAfter.hasTotalBar, true, 'Expanded Showdown card must show Total Score bar');
-    assert.strictEqual(sdCardAfter.overflow375, false, 'Expanded Showdown player card at 375px must have 0 horizontal overflow');
+    assert.strictEqual(vaultCycleAfter.isOpen, true, 'Tapping Vault player summary must expand Day 1-6 card');
+    assert.strictEqual(vaultCycleAfter.dayBoxCount, 6, 'Expanded Vault card must show 6 Day boxes');
+    assert.strictEqual(vaultCycleAfter.hasTotalBar, true, 'Expanded Vault card must show Total Score bar');
+    assert.strictEqual(vaultCycleAfter.overflow375, false, 'Expanded Vault player card (375px) must have 0 horizontal overflow');
 
     await page.click('.ue-mode-tab[data-ue-tab="leaderboard"]');
     await page.waitForFunction(() => document.querySelector('#lbSubPills button[data-lb-sub="goals"]'), { timeout: 5000 });
@@ -1229,7 +1319,7 @@ async function runHeadlessVerification() {
       hasNewsBox: Boolean(document.getElementById('homeNewsBox') && document.getElementById('newsContentContainer')),
       overflow375: document.documentElement.scrollWidth > window.innerWidth
     }));
-    assert.strictEqual(homeCheck.checklistTiles, 4, `Home My Checklist must render 4 tiles: ${JSON.stringify(homeCheck)}`);
+    assert.strictEqual(homeCheck.checklistTiles, 2, `Home My Checklist must hide waiting Polar & idle Showdown tiles and show only 2 active tiles: ${JSON.stringify(homeCheck)}`);
     assert.strictEqual(homeCheck.hasChampPulse, true, 'Home Live Pulse must include active Alliance Championship card');
     assert(!homeCheck.pulseText.includes('Bear Trap Spears') || homeCheck.pulseCards >= 2, `Idle Bear Trap should be hidden unless live: ${JSON.stringify(homeCheck)}`);
     assert.strictEqual(homeCheck.hasNewsBox, true, 'Home must render #homeNewsBox and #newsContentContainer');

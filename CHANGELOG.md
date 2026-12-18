@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.40] - 2026-12-18
+- ⚔️ **Showdown**: Added mobile boxed Alliance Progress cards.
+- 🏆 **Showdown Vault**: Added mobile boxed score cards.
+- ✅ **Checklist**: Hides waiting events, shows only active.
+
 ## [3.4.39] - 2026-12-18
 - ⚡ **Live Pulse**: Hides waiting events, shows only active.
 

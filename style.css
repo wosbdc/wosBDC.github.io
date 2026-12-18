@@ -4365,6 +4365,118 @@ details.sd-player-card[open] .sd-chevron-arrow {
   word-wrap: break-word;
 }
 
+/* Showdown Mobile Boxed Alliance Progress */
+.sd-progress-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sd-progress-total-card {
+  padding: 10px 8px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.65);
+  text-align: center;
+  min-width: 0;
+}
+
+.sd-progress-total-card.is-winning {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.09);
+}
+
+.sd-ptotal-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sd-ptotal-val {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--text-main);
+  margin-top: 2px;
+}
+
+.sd-progress-total-card.is-winning .sd-ptotal-val {
+  color: #10b981;
+}
+
+.sd-progress-day-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sd-progress-day-card {
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  min-width: 0;
+}
+
+.sd-progress-day-card.is-win {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.sd-progress-day-card.is-loss {
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.sd-pday-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-main);
+  padding-bottom: 3px;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.2);
+}
+
+.sd-pday-horns {
+  color: #67e8f9;
+  font-size: 10.5px;
+}
+
+.sd-pday-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.sd-pday-row strong {
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.sd-pday-row strong.is-win-val {
+  color: #10b981;
+}
+
+.sd-pday-mvp {
+  font-size: 11px;
+  font-weight: 800;
+  color: #facc15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
 
 
 
