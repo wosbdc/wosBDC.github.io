@@ -77,6 +77,9 @@ function runStaticVerification() {
   assert(mainJs.includes('window.renderCompactAttendanceAccordionHtml ='), 'Shared renderCompactAttendanceAccordionHtml helper must exist');
   assert(mainJs.includes('id="accHubAttendanceWrap"'), 'Account Hub Combat & Records must include #accHubAttendanceWrap');
   assert(mainJs.includes('id="udbDrawerAttendanceWrap"'), 'Staff Edit Player drawer must include #udbDrawerAttendanceWrap');
+  assert(mainJs.includes('window.getLiveEventActivityMap ='), 'getLiveEventActivityMap helper must exist');
+  assert(mainJs.includes('window.resetPlayerLifetimeAttendance ='), 'resetPlayerLifetimeAttendance handler must exist');
+  assert(mainJs.includes('⏳ Waiting for next event'), 'Inactive events must render Waiting for next event state');
 
   assert(styleCss.includes('.udb-shell'), 'style.css must define .udb-shell');
   assert(styleCss.includes('dialog.udb-drawer-dialog'), 'style.css must style dialog.udb-drawer-dialog');
@@ -699,7 +702,10 @@ async function runHeadlessVerification() {
     assert.strictEqual(drawerAttExp.chkOpen, true, 'Tapping Events Checklist summary must expand it');
     assert.strictEqual(drawerAttExp.attOpen, true, 'Tapping Lifetime Attendance summary must expand it');
     assert(drawerAttExp.chkTxt.includes('Polar Terrors') && drawerAttExp.chkTxt.includes('Bear Trap'), 'Expanded Checklist must list all 5 events');
+    assert(drawerAttExp.chkTxt.includes('Waiting for next event'), 'Inactive events must show Waiting for next event');
     assert(drawerAttExp.attTxt.includes('Showdown Missed') && drawerAttExp.attTxt.includes('Bear Trap Missed'), 'Expanded Attendance must list all 5 missed counters');
+    const resetBtnExists = await page.evaluate(() => Boolean(document.getElementById('udbDrawer_resetAttendanceBtn')));
+    assert.strictEqual(resetBtnExists, true, 'Staff drawer expanded Lifetime Attendance must show #udbDrawer_resetAttendanceBtn');
 
     await page.$eval('#udbEditChiefName', el => { el.value = 'DwarfKing'; });
     await page.select('#udbEditFurnace', 'FC 8');

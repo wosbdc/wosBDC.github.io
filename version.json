@@ -1,14 +1,15 @@
 {
-  "version": "3.4.26",
+  "version": "3.4.27",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.26",
+  "title": "What's New in v3.4.27",
   "notes": [
-    "Added mobile-first tap-to-expand Events Checklist and Lifetime Attendance Record bars to Account Hub > Combat & Records (for every Main & Alt) and the Staff Edit Player drawer."
+    "Added automatic Waiting for next event status to Events Checklist so inactive events don't show Missing, plus a 1-click Reset Attendance button in Staff Edit Player."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.26",
+    "version": "3.4.27",
     "latestChanges": [
+      "v3.4.27: Added automatic Waiting for next event status for inactive events and 1-click Reset Attendance button for staff",
       "v3.4.26: Added tap-to-expand Events Checklist and Lifetime Attendance bars to Account Hub and Staff Edit Player drawer",
       "v3.4.25: Added Polar Terrors 2-Step Express Post Pipeline (Audience & Report -> Send to GateKeeper) with Mains/Alts/Bots toggles",
       "v3.4.24: Simplified Auto-Sleep paused banner to 'Live feed has been paused to save bandwidth'",

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.27] - 2026-12-18
+- ⏳ **Events Checklist**: Inactive events show Waiting status.
+- 🔄 **Attendance Reset**: Added 1-click Lifetime Attendance reset button.
+
 ## [3.4.26] - 2026-12-18
 - 📊 **Account Hub**: Added expandable Checklist & Lifetime Attendance.
 - 🛡️ **Staff Drawer**: Added attendance bars in Edit Player.

@@ -35678,7 +35678,7 @@ const views = {
             if (typeof window.fetchAccountAttendanceSnapshot === 'function' && typeof window.renderCompactAttendanceAccordionHtml === 'function') {
                 window.fetchAccountAttendanceSnapshot(rec.gameId, rec.name).then((snap) => {
                     if (!drawerAttWrap.isConnected || drawerAttWrap.dataset.reqToken !== reqToken) return;
-                    drawerAttWrap.innerHTML = window.renderCompactAttendanceAccordionHtml(snap, 'udbDrawer');
+                    drawerAttWrap.innerHTML = window.renderCompactAttendanceAccordionHtml(snap, 'udbDrawer', { showResetBtn: true });
                 }).catch(() => {
                     if (drawerAttWrap.isConnected && drawerAttWrap.dataset.reqToken === reqToken) drawerAttWrap.innerHTML = '';
                 });
@@ -46215,7 +46215,7 @@ window.resetBearTrapEvent = async () => {
           ? await window.fetchAccountAttendanceSnapshot(targetGid, targetChief).catch(() => null)
           : null;
         const attendanceAccordionHtml = (attendanceSnap && typeof window.renderCompactAttendanceAccordionHtml === 'function')
-          ? window.renderCompactAttendanceAccordionHtml(attendanceSnap, 'accHub')
+          ? window.renderCompactAttendanceAccordionHtml(attendanceSnap, 'accHub', { showResetBtn: false })
           : '';
         const liveStatsRes = (typeof window.computeLiveFirebasePlayerStats === 'function')
           ? window.computeLiveFirebasePlayerStats(targetChief, fbWins || {}, fbDonations || {}, lbRawData || [])
@@ -51546,6 +51546,51 @@ window.estimateGateKeeperChunks = (rawText) => {
   return { cleanText: sanitized, chunks: count };
 };
 
+window.getLiveEventActivityMap = async (forceRefresh = false) => {
+  const nowMs = Date.now();
+  if (!forceRefresh && window._liveEventActivityMapCache && (nowMs - window._liveEventActivityMapCache.ts < 30000)) {
+    return window._liveEventActivityMapCache.map;
+  }
+
+  const map = { showdown: false, championship: false, mercenary: false, polar: true, beartrap: false };
+  try {
+    if (typeof window.getUnifiedScheduleEvents === 'function') {
+      const schedEvents = window.getUnifiedScheduleEvents() || [];
+      schedEvents.forEach((ev) => {
+        if (!ev || !ev.start || !ev.end) return;
+        const startMs = ev.start.getTime();
+        const endMs = ev.end.getTime();
+        if (nowMs >= startMs && nowMs <= endMs) {
+          const n = String(ev.name || '').toLowerCase();
+          if (n.includes('showdown')) map.showdown = true;
+          if (n.includes('championship')) map.championship = true;
+          if (n.includes('mercenary')) map.mercenary = true;
+          if (n.includes('bear trap') || n.includes('beartrap')) map.beartrap = true;
+        }
+      });
+    }
+  } catch (_) {}
+
+  try {
+    const allLiveSnap = await get(ref(db, 'activity_live')).catch(() => null);
+    if (allLiveSnap && allLiveSnap.exists && allLiveSnap.exists()) {
+      const allLive = allLiveSnap.val() || {};
+      const isT = (v) => v === true || v === 'true' || v === 'yes' || v === 'YES' || v === 1;
+      for (const rec of Object.values(allLive)) {
+        if (!rec || typeof rec !== 'object') continue;
+        if (isT(rec.championship)) map.championship = true;
+        if (isT(rec.mercenary)) map.mercenary = true;
+        if (isT(rec.bearTrap ?? rec.beartrap)) map.beartrap = true;
+        if (Number(rec.showdownMissedDays) > 0) map.showdown = true;
+        if (map.championship && map.mercenary && map.beartrap && map.showdown) break;
+      }
+    }
+  } catch (_) {}
+
+  window._liveEventActivityMapCache = { ts: nowMs, map };
+  return map;
+};
+
 window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
   let gIdStr = gameId ? String(gameId).trim() : '';
   const cleanName = String(chiefName || '').trim();
@@ -51559,6 +51604,10 @@ window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
 
   let actData = {};
   let statsData = {};
+  const liveMap = await (typeof window.getLiveEventActivityMap === 'function'
+    ? window.getLiveEventActivityMap().catch(() => ({ polar: true }))
+    : Promise.resolve({ polar: true }));
+
   if (gIdStr) {
     try {
       const [actSnap, statsSnap] = await Promise.all([
@@ -51574,23 +51623,37 @@ window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
 
   const isT = (v) => v === true || v === 'true' || v === 'yes' || v === 'YES' || v === 1;
   const sdMissed = actData.showdownMissedDays !== undefined ? (Number(actData.showdownMissedDays) || 0) : null;
-  const sdOk = sdMissed === null ? true : sdMissed === 0;
-  const champOk = isT(actData.championship);
-  const mercOk = isT(actData.mercenary);
-  const polarOk = isT(actData.polarTerrors);
-  const btOk = isT(actData.bearTrap ?? actData.beartrap);
+  const sdLive = Boolean(liveMap.showdown);
+  const sdOk = sdMissed === null ? false : sdMissed === 0;
+
+  const makeItem = (key, icon, label, isDone, isLive) => {
+    if (isDone) return { key, icon, label, state: 'done', ok: true, badge: '✅ Done' };
+    if (!isLive) return { key, icon, label, state: 'waiting', ok: false, badge: '⏳ Waiting for next event' };
+    return { key, icon, label, state: 'missing', ok: false, badge: '❌ Missing' };
+  };
+
+  const showdownItem = sdLive
+    ? (sdMissed === null || sdMissed === 0
+        ? { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'done', ok: true, badge: '✅ 0 Missed' }
+        : { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'missing', ok: false, badge: `❌ ${sdMissed} Missed` })
+    : (sdMissed !== null && sdMissed > 0
+        ? { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'missing', ok: false, badge: `❌ ${sdMissed} Missed` }
+        : (sdOk && actData.showdownMissedDays !== undefined
+            ? { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'done', ok: true, badge: '✅ 0 Missed' }
+            : { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'waiting', ok: false, badge: '⏳ Waiting for next event' }));
 
   const checklist = [
-    { key: 'showdown', icon: '🔥', label: 'Showdown', ok: sdOk, badge: sdMissed === null ? '✅ 0 Missed' : (sdMissed === 0 ? '✅ 0 Missed' : `❌ ${sdMissed} Missed`) },
-    { key: 'championship', icon: '🏆', label: 'Championship', ok: champOk, badge: champOk ? '✅ Done' : '❌ Missing' },
-    { key: 'mercenary', icon: '⚔️', label: 'Mercenary', ok: mercOk, badge: mercOk ? '✅ Done' : '❌ Missing' },
-    { key: 'polar', icon: '🐻‍❄️', label: 'Polar Terrors', ok: polarOk, badge: polarOk ? '✅ Done' : '❌ Missing' },
-    { key: 'beartrap', icon: '🐻', label: 'Bear Trap', ok: btOk, badge: btOk ? '✅ Done' : '❌ Missing' }
+    showdownItem,
+    makeItem('championship', '🏆', 'Championship', isT(actData.championship), Boolean(liveMap.championship)),
+    makeItem('mercenary', '⚔️', 'Mercenary', isT(actData.mercenary), Boolean(liveMap.mercenary)),
+    makeItem('polar', '🐻‍❄️', 'Polar Terrors', isT(actData.polarTerrors), true),
+    makeItem('beartrap', '🐻', 'Bear Trap', isT(actData.bearTrap ?? actData.beartrap), Boolean(liveMap.beartrap))
   ];
 
-  const doneCount = checklist.filter(item => item.ok).length;
-  const totalEvents = checklist.length;
-  const missingCount = totalEvents - doneCount;
+  const doneCount = checklist.filter(item => item.state === 'done').length;
+  const missingCount = checklist.filter(item => item.state === 'missing').length;
+  const waitingCount = checklist.filter(item => item.state === 'waiting').length;
+  const activeCount = doneCount + missingCount;
 
   const mShowdown = Number(statsData.missedShowdown) || 0;
   const mChamp = Number(statsData.missedChampionship) || 0;
@@ -51606,37 +51669,113 @@ window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
     chiefName: cleanName,
     checklist,
     doneCount,
-    totalEvents,
+    totalEvents: checklist.length,
+    activeCount,
     missingCount,
+    waitingCount,
     lifetime: { mShowdown, mChamp, mMerc, mPolar, mBear, totalMisses }
   };
 };
 
-window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att') => {
-  const s = snap || { checklist: [], doneCount: 0, totalEvents: 5, missingCount: 5, lifetime: { mShowdown: 0, mChamp: 0, mMerc: 0, mPolar: 0, mBear: 0, totalMisses: 0 } };
+window.resetPlayerLifetimeAttendance = async (gameId, chiefName = '', prefix = 'udbDrawer') => {
+  const activeUser = currentUser || window.currentUser;
+  const isMgr = (typeof window.isAdminUser === 'function' && window.isAdminUser()) ||
+                (typeof window.getAdminLevel === 'function' && ['R5', 'R4'].includes(window.getAdminLevel(activeUser))) ||
+                Boolean(activeUser && activeUser.isAdmin);
+  if (!isMgr) {
+    if (window.showToast) window.showToast('Only R4/R5 managers can reset Lifetime Attendance.', 'error');
+    return false;
+  }
+
+  const gIdStr = String(gameId || '').trim();
+  if (!gIdStr) {
+    if (window.showToast) window.showToast('Game ID required to reset attendance.', 'error');
+    return false;
+  }
+
+  const label = chiefName || gIdStr;
+  const okConfirm = await (typeof window.customConfirm === 'function'
+    ? window.customConfirm(`Reset all Lifetime Attendance missed counters to 0 for ${label}?`)
+    : Promise.resolve(true));
+  if (!okConfirm) return false;
+
+  try {
+    await update(ref(db, `player_event_stats/${gIdStr}`), {
+      gameId: gIdStr,
+      name: label,
+      missedShowdown: 0,
+      missedChampionship: 0,
+      missedMercenary: 0,
+      missedPolarTerrors: 0,
+      missedBearTrap: 0,
+      totalMisses: 0,
+      lastUpdated: Date.now()
+    });
+
+    if (typeof window.logAdminAction === 'function') {
+      window.logAdminAction('Reset Lifetime Attendance', `Reset missed event counters to 0 for ${label} (${gIdStr})`);
+    }
+
+    const wrap = document.getElementById(`${prefix === 'udbDrawer' ? 'udbDrawerAttendanceWrap' : 'accHubAttendanceWrap'}`);
+    if (wrap && typeof window.fetchAccountAttendanceSnapshot === 'function') {
+      const snap = await window.fetchAccountAttendanceSnapshot(gIdStr, label);
+      wrap.innerHTML = window.renderCompactAttendanceAccordionHtml(snap, prefix, { showResetBtn: prefix === 'udbDrawer' });
+      const det = document.getElementById(`${prefix}_attendanceDetails`);
+      if (det) det.open = true;
+    }
+
+    if (window.showToast) window.showToast(`Reset Lifetime Attendance to 0 for ${label}!`, 'success');
+    return true;
+  } catch (err) {
+    console.error('resetPlayerLifetimeAttendance error:', err);
+    if (window.showToast) window.showToast('Failed to reset attendance: ' + (err?.message || err), 'error');
+    return false;
+  }
+};
+
+window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att', options = {}) => {
+  const s = snap || { checklist: [], doneCount: 0, totalEvents: 5, activeCount: 0, missingCount: 0, waitingCount: 5, lifetime: { mShowdown: 0, mChamp: 0, mMerc: 0, mPolar: 0, mBear: 0, totalMisses: 0 } };
   const esc = window.escapeHTML || ((v) => String(v || ''));
   const done = Number(s.doneCount) || 0;
-  const total = Number(s.totalEvents) || 5;
-  const missing = Math.max(0, total - done);
+  const active = Number(s.activeCount !== undefined ? s.activeCount : (done + (Number(s.missingCount) || 0))) || 0;
+  const missing = Number(s.missingCount) || 0;
   const lt = s.lifetime || {};
   const totalMisses = Number(lt.totalMisses) || 0;
+  const showResetBtn = Boolean(options && options.showResetBtn && s.gameId);
 
-  const chkColor = missing === 0 ? '#10b981' : '#f59e0b';
-  const chkBg = missing === 0 ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)';
-  const chkBorder = missing === 0 ? 'rgba(16,185,129,0.35)' : 'rgba(245,158,11,0.35)';
-  const chkSummaryText = missing === 0 ? `✅ ${done}/${total} Done` : `${done}/${total} Done • ${missing} Missing`;
+  let chkColor = '#38bdf8';
+  let chkBg = 'rgba(56,189,248,0.14)';
+  let chkBorder = 'rgba(56,189,248,0.35)';
+  let chkSummaryText = '⏳ Waiting for next event';
+  if (missing > 0) {
+    chkColor = '#f59e0b';
+    chkBg = 'rgba(245,158,11,0.14)';
+    chkBorder = 'rgba(245,158,11,0.35)';
+    chkSummaryText = `${done}/${active} Done • ${missing} Missing`;
+  } else if (active > 0) {
+    chkColor = '#10b981';
+    chkBg = 'rgba(16,185,129,0.14)';
+    chkBorder = 'rgba(16,185,129,0.35)';
+    chkSummaryText = `✅ ${done}/${active} Active Done`;
+  }
 
   const ltColor = totalMisses === 0 ? '#10b981' : '#ef4444';
   const ltBg = totalMisses === 0 ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)';
   const ltBorder = totalMisses === 0 ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)';
   const ltSummaryText = totalMisses === 0 ? '⭐ Perfect (0 Misses)' : `⚠️ ${totalMisses} Miss${totalMisses === 1 ? '' : 'es'}`;
 
-  const checklistRows = (s.checklist || []).map(item => `
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
-      <span style="font-size:12.5px; font-weight:600; color:var(--text-main); white-space:nowrap;">${item.icon} ${esc(item.label)}</span>
-      <span style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:${item.ok ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)'}; color:${item.ok ? '#10b981' : '#ef4444'}; border:1px solid ${item.ok ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}; white-space:nowrap;">${esc(item.badge)}</span>
-    </div>
-  `).join('');
+  const checklistRows = (s.checklist || []).map(item => {
+    const st = item.state || (item.ok ? 'done' : 'missing');
+    const pBg = st === 'done' ? 'rgba(16,185,129,0.14)' : (st === 'waiting' ? 'rgba(56,189,248,0.14)' : 'rgba(239,68,68,0.14)');
+    const pCol = st === 'done' ? '#10b981' : (st === 'waiting' ? '#38bdf8' : '#ef4444');
+    const pBdr = st === 'done' ? 'rgba(16,185,129,0.3)' : (st === 'waiting' ? 'rgba(56,189,248,0.3)' : 'rgba(239,68,68,0.3)');
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
+        <span style="font-size:12.5px; font-weight:600; color:var(--text-main); white-space:nowrap;">${item.icon} ${esc(item.label)}</span>
+        <span style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:${pBg}; color:${pCol}; border:1px solid ${pBdr}; white-space:nowrap;">${esc(item.badge)}</span>
+      </div>
+    `;
+  }).join('');
 
   const lifetimeRows = [
     { label: '🔥 Showdown Missed', val: lt.mShowdown || 0 },
@@ -51650,6 +51789,13 @@ window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att') => {
       <span style="font-size:13px; font-weight:800; color:${r.val > 0 ? '#ef4444' : '#10b981'};">${r.val}</span>
     </div>
   `).join('');
+
+  const safeGidJs = String(s.gameId || '').replace(/'/g, "\\'");
+  const safeNameJs = String(s.chiefName || '').replace(/'/g, "\\'");
+  const safePrefJs = String(prefix || 'udbDrawer').replace(/'/g, "\\'");
+  const resetBtnHtml = showResetBtn ? `
+    <button id="${esc(prefix)}_resetAttendanceBtn" type="button" onclick="window.resetPlayerLifetimeAttendance('${safeGidJs}', '${safeNameJs}', '${safePrefJs}')" style="margin-top:4px; width:100%; padding:8px 12px; border-radius:8px; border:1px solid rgba(239,68,68,0.4); background:rgba(239,68,68,0.12); color:#fca5a5; font-size:12px; font-weight:700; cursor:pointer;">🔄 Reset Attendance to 0</button>
+  ` : '';
 
   return `
     <div style="display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box;">
@@ -51676,6 +51822,7 @@ window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att') => {
         </summary>
         <div style="padding:0 10px 10px 10px; display:flex; flex-direction:column; gap:6px; border-top:1px solid rgba(255,255,255,0.06); padding-top:8px;">
           ${lifetimeRows}
+          ${resetBtnHtml}
         </div>
       </details>
     </div>
@@ -56199,7 +56346,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.26";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.27";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
