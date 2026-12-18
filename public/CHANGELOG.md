@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.31] - 2026-12-18
+- 🏆 **Leaderboards**: Added event dropdown and instant sub-pills.
+- 📱 **Mobile**: Displays one event leaderboard at once.
+
 ## [3.4.30] - 2026-12-18
 - ⚙️ **Mobile Header**: Replaced hamburger with Settings gear icon.
 

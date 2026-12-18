@@ -47354,9 +47354,30 @@ window.resetBearTrapEvent = async () => {
 
 
 
-  leaderboards: async (filterString) => {
-    if (!currentUser) return window.renderMembersOnlyGuard("Alliance Leaderboards");
+  leaderboards: async (filterString, initialSubTab) => {
+    const activeUser = currentUser || window.currentUser;
+    if (!activeUser) return window.renderMembersOnlyGuard("Alliance Leaderboards");
     renderLoading("Loading Leaderboards");
+    const rawFilter = String(filterString || '').trim().toLowerCase();
+    let activeEventKey = 'bear';
+    let effectiveFilter = 'Bear';
+    if (rawFilter.includes('showdown')) {
+      activeEventKey = 'showdown';
+      effectiveFilter = 'Showdown';
+    } else if (rawFilter.includes('champ')) {
+      activeEventKey = 'championship';
+      effectiveFilter = 'Alliance Championship';
+    }
+    filterString = effectiveFilter;
+
+    let activeSubTab = String(initialSubTab || '').trim().toLowerCase();
+    if (activeEventKey === 'bear') {
+      if (activeSubTab !== 'wins' && activeSubTab !== 'donations') activeSubTab = 'wins';
+    } else if (activeEventKey === 'showdown') {
+      if (activeSubTab !== 'current' && activeSubTab !== 'alltime' && activeSubTab !== 'goals') activeSubTab = 'current';
+    } else {
+      activeSubTab = 'alltime';
+    }
     try {
       const allBoards = await window.fetchLeaderboardsData();
       let scheduleData = [];
@@ -47397,7 +47418,35 @@ window.resetBearTrapEvent = async () => {
           }
         }
       }
-      let html = ``;
+      let lbSubPillsHtml = '';
+      if (activeEventKey === 'bear') {
+        lbSubPillsHtml = `
+          <button type="button" class="lb-sub-pill${activeSubTab === 'wins' ? ' active' : ''}" data-lb-sub="wins" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('wins')">🏆 Wins</button>
+          <button type="button" class="lb-sub-pill${activeSubTab === 'donations' ? ' active' : ''}" data-lb-sub="donations" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('donations')">🎁 Donations</button>
+        `;
+      } else if (activeEventKey === 'showdown') {
+        lbSubPillsHtml = `
+          <button type="button" class="lb-sub-pill${activeSubTab === 'current' ? ' active' : ''}" data-lb-sub="current" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('current')">⚡ Current</button>
+          <button type="button" class="lb-sub-pill${activeSubTab === 'alltime' ? ' active' : ''}" data-lb-sub="alltime" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('alltime')">🏛️ All-Time</button>
+          <button type="button" class="lb-sub-pill${activeSubTab === 'goals' ? ' active' : ''}" data-lb-sub="goals" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('goals')">🎯 Event Goals</button>
+        `;
+      } else {
+        lbSubPillsHtml = `<span class="lb-sub-info-badge">🏛️ All-Time Standings</span>`;
+      }
+
+      let html = `
+        <div id="lbControlHeader" class="lb-control-bar">
+          <div class="lb-control-top">
+            <h2 class="lb-control-title">🏆 Alliance Leaderboards</h2>
+            <select id="lbEventSelect" class="lb-event-select" aria-label="Select Leaderboard Event" onchange="window.switchLeaderboardEvent && window.switchLeaderboardEvent(this.value)">
+              <option value="Bear" ${activeEventKey === 'bear' ? 'selected' : ''}>🐻 Bear Trap</option>
+              <option value="Showdown" ${activeEventKey === 'showdown' ? 'selected' : ''}>🔥 Showdown</option>
+              <option value="Alliance Championship" ${activeEventKey === 'championship' ? 'selected' : ''}>🏆 Alliance Championship</option>
+            </select>
+          </div>
+          <div id="lbSubPills" class="lb-sub-pills">${lbSubPillsHtml}</div>
+        </div>
+      `;
       
       let boards = [];
       if (allBoards && Array.isArray(allBoards)) {
@@ -47736,7 +47785,7 @@ window.resetBearTrapEvent = async () => {
                   </div>
                `;
                const app = document.getElementById('app');
-               if (app) app.innerHTML = dedicatedChampHtml;
+               if (app) app.innerHTML = html + `<div class="lb-board-card" data-lb-sub="alltime">` + dedicatedChampHtml + `</div>`;
                return;
             }
 
@@ -47798,7 +47847,7 @@ window.resetBearTrapEvent = async () => {
             }
 
             allTimeChampionshipHtml = `
-               <div class="card" style="flex: 1 1 0px; min-width: 320px; animation: fadeIn 0.3s ease;">
+               <div class="card lb-board-card" data-lb-sub="alltime" style="flex: 1 1 0px; min-width: 320px; animation: fadeIn 0.3s ease;">
                   <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                      <span>🏆 All-Time - Alliance Championship</span>
                      <button onclick="window.openChampionshipArchiveVaultModal('live')" style="background:linear-gradient(135deg, rgba(6,182,212,0.2) 0%, rgba(6,182,212,0.05) 100%); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:4px 10px; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">📜 View Archive Vault</button>
@@ -47839,7 +47888,7 @@ window.resetBearTrapEvent = async () => {
          }
       }
       
-      try {
+      if (activeEventKey === 'showdown') try {
          const [liveSnap, metaSnap, historySnap] = await Promise.all([
             get(ref(db, 'showdown_live')),
             get(ref(db, 'showdown_meta')),
@@ -47969,7 +48018,7 @@ window.resetBearTrapEvent = async () => {
 
           const liveDisplayList = players.filter(p => p.total > 0 || p.horns > 0).slice(0, 4);
 
-          liveShowdownHtml = `<div class="card" style="flex: 1 1 0px; min-width: 300px;"><div class="card-title">Current - Showdown Leaderboard</div>
+          liveShowdownHtml = `<div class="card lb-board-card${activeSubTab !== 'current' ? ' lb-hidden' : ''}" data-lb-sub="current" style="flex: 1 1 0px; min-width: 300px;"><div class="card-title">Current - Showdown Leaderboard</div>
           ${mvpBannerHtml}
           <div class="card-table-scroll">
             <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
@@ -48052,7 +48101,7 @@ window.resetBearTrapEvent = async () => {
               }
               
               const allTimeDisplayList = allTimePlayers.slice(0, 4);
-              allTimeShowdownHtml = `<div class="card" style="flex: 1 1 0px; min-width: 300px;">
+              allTimeShowdownHtml = `<div class="card lb-board-card${activeSubTab !== 'alltime' ? ' lb-hidden' : ''}" data-lb-sub="alltime" style="flex: 1 1 0px; min-width: 300px;">
               <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                  <span>All-Time - Showdown Leaderboard</span>
                  <button onclick="window.openShowdownArchiveVaultModal()" style="background:linear-gradient(135deg, rgba(6,182,212,0.2) 0%, rgba(6,182,212,0.05) 100%); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:4px 10px; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">📜 View Archive Vault</button>
@@ -48087,7 +48136,7 @@ window.resetBearTrapEvent = async () => {
          
          const dailyGoal = 3333333;
          
-         let goalsCard = `<div class="card" style="margin-bottom:20px; animation:fadeIn 0.3s ease;"><div class="card-title">🎯 Event Goals</div>`;
+         let goalsCard = `<div class="card lb-board-card${activeSubTab !== 'goals' ? ' lb-hidden' : ''}" data-lb-sub="goals" style="margin-bottom:20px; animation:fadeIn 0.3s ease;"><div class="card-title">🎯 Event Goals</div>`;
          goalsCard += `<div style="margin-bottom:20px;">
              <div style="display:flex; justify-content:flex-start; align-items:center; gap:10px; margin-bottom:5px;">
                <div style="font-weight:bold; color:var(--text-main);">The 20M Challenge</div>
@@ -48172,7 +48221,7 @@ window.resetBearTrapEvent = async () => {
         console.warn("Could not fetch showdown event goals for leaderboards view", e);
       }
 
-      html += `<div style="display:flex; flex-wrap:wrap; gap:20px;">`;
+      html += `<div class="lb-boards-grid" style="display:flex; flex-wrap:wrap; gap:20px;">`;
       
       if (!filterString || filterString.toLowerCase() === 'showdown') {
           if (liveShowdownHtml) html += liveShowdownHtml;
@@ -48331,8 +48380,10 @@ window.resetBearTrapEvent = async () => {
         if (board.title.includes('Event Goals')) {
            cardStyle = `flex: 1 1 100%;`;
         }
+        const subGroup = titleLower.includes('donation') ? 'donations' : 'wins';
+        const hiddenCls = (activeEventKey === 'bear' && activeSubTab !== subGroup) ? ' lb-hidden' : '';
         
-        html += `<div class="card" style="${cardStyle}"><div class="card-title">${board.title}</div>`;
+        html += `<div class="card lb-board-card${hiddenCls}" data-lb-sub="${subGroup}" style="${cardStyle}"><div class="card-title">${board.title}</div>`;
         
         // Champion Banner Logic
         let trapNum = null;
@@ -50603,7 +50654,7 @@ window.resetBearTrapEvent = async () => {
       // Render the timeline as Daily Cards
       window._calendarEventDetailsCache = [];
       let html = '';
-      html += `<div style="display:flex; flex-wrap:wrap; gap:20px;">`;
+      html += `<div class="lb-boards-grid" style="display:flex; flex-wrap:wrap; gap:20px;">`;
       
       days.forEach(day => {
         const isTodayHeader = day.isToday || day.dateStr.toLowerCase().includes('today');
@@ -51832,6 +51883,24 @@ window.setMobileBottomNavActive = (tabKey) => {
   const mapped = ['championship', 'showdown', 'mercenary', 'leaderboards', 'staff'].includes(tabKey) ? 'events' : tabKey;
   document.querySelectorAll('#mobileBottomNav .mbn-btn').forEach((btn) => {
     btn.classList.toggle('is-active', btn.getAttribute('data-mbn') === mapped);
+  });
+};
+
+window.switchLeaderboardEvent = (eventVal) => {
+  if (views && typeof views.leaderboards === 'function') {
+    views.leaderboards(eventVal);
+  }
+};
+
+window.switchLeaderboardSubTab = (subKey) => {
+  const target = String(subKey || '').trim().toLowerCase();
+  document.querySelectorAll('#lbSubPills .lb-sub-pill').forEach(btn => {
+    const isMatch = (btn.getAttribute('data-lb-sub') || '').toLowerCase() === target;
+    btn.classList.toggle('active', isMatch);
+  });
+  document.querySelectorAll('.lb-board-card[data-lb-sub]').forEach(card => {
+    const isMatch = (card.getAttribute('data-lb-sub') || '').toLowerCase() === target;
+    card.classList.toggle('lb-hidden', !isMatch);
   });
 };
 
@@ -56404,7 +56473,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.30";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.31";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

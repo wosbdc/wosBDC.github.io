@@ -1,14 +1,15 @@
 {
-  "version": "3.4.30",
+  "version": "3.4.31",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.30",
+  "title": "What's New in v3.4.31",
   "notes": [
-    "Replaced the mobile hamburger menu button with the Settings gear icon on <= 768px screens so tapping the gear opens the Settings sidebar directly."
+    "Added Option C Event Dropdown and instant sub-pills inside Alliance Leaderboards so only one event renders at a time."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.30",
+    "version": "3.4.31",
     "latestChanges": [
+      "v3.4.31: Added Option C Event Dropdown and instant sub-pills inside Alliance Leaderboards",
       "v3.4.30: Replaced mobile hamburger button with direct Settings gear icon on <= 768px screens",
       "v3.4.29: Added smartphone fixed bottom app tab bar (Home, Chiefs, Events, Schedule, Hub) with 1-tap Events & Ranks quick sheet",
       "v3.4.28: Moved Admin Menu button to global top navbar and cleaned up Account Hub mobile layout",
