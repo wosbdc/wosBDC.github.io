@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.32] - 2026-12-18
+- 🏆 **Unified Events**: Merged leaderboards into event pages.
+- 📱 **Mobile Ranks**: Added boxed cards without sideways scroll.
+- 🔱 **Bear Trap**: Split Spear Donations and Traps tabs.
+
 ## [3.4.31] - 2026-12-18
 - 🏆 **Leaderboards**: Added event dropdown and instant sub-pills.
 - 📱 **Mobile**: Displays one event leaderboard at once.

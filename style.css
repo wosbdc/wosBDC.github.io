@@ -3770,6 +3770,171 @@ dialog.udb-drawer-dialog::backdrop {
     min-width: 0 !important;
     width: 100%;
   }
+
+  .lb-desktop-table-wrap {
+    display: none !important;
+  }
+
+  .lb-mobile-rank-list {
+    display: flex !important;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+/* Unified Events A+B Hybrid & Boxed Section Cards */
+.ue-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.ue-mode-tab {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.ue-mode-tab.active {
+  background: rgba(6, 182, 212, 0.22);
+  color: #67e8f9;
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.18);
+}
+
+.lb-section-box {
+  border-radius: 16px !important;
+  border: 2px solid rgba(148, 163, 184, 0.25) !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.lb-section-box.lb-accent-emerald {
+  border-color: rgba(16, 185, 129, 0.6) !important;
+}
+
+.lb-section-box.lb-accent-cyan {
+  border-color: rgba(6, 182, 212, 0.6) !important;
+}
+
+.lb-section-box.lb-accent-amber {
+  border-color: rgba(245, 158, 11, 0.6) !important;
+}
+
+.lb-section-head {
+  padding: 10px 14px;
+  background: rgba(30, 41, 59, 0.85);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lb-section-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--text-main);
+  letter-spacing: -0.01em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-section-badge {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 9px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.lb-accent-emerald .lb-section-badge {
+  background: #10b981;
+  color: #052e16;
+}
+
+.lb-accent-cyan .lb-section-badge {
+  background: #06b6d4;
+  color: #082f49;
+}
+
+.lb-accent-amber .lb-section-badge {
+  background: #f59e0b;
+  color: #451a03;
+}
+
+.lb-section-body {
+  padding: 14px;
+}
+
+.lb-mobile-rank-list {
+  display: none;
+}
+
+.lb-mobile-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.lb-mobile-rank-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lb-mobile-rank-pos {
+  font-size: 12px;
+  font-weight: 900;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: var(--text-main);
+  flex-shrink: 0;
+}
+
+.lb-mobile-rank-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-mobile-rank-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+.lb-mobile-rank-val {
+  font-size: 13px;
+  font-weight: 900;
+  color: #67e8f9;
+  flex-shrink: 0;
+  text-align: right;
 }
 
 

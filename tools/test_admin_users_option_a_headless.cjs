@@ -1003,7 +1003,16 @@ async function runHeadlessVerification() {
     assert.strictEqual(afterUnlinkR5, false, 'More -> Unlink must detach alt 736671945 from ThaDwarf');
     console.log('  ✅ Duplicate alt detection, Assign Alt dedupe, Keep Here Only, and 1-click Unlink verified');
 
-    // ── 10. Verify Option C Leaderboards (Event Dropdown + Instant Sub-Pills + Mobile Responsive) ──
+    // ── 10. Verify Unified Events + Leaderboards (A+B Hybrid + Boxed Headers + Mobile Rank Cards) ──
+    const navUnifiedCheck = await page.evaluate(() => ({
+      hasOldDesktopLeaderboardsDropdown: Boolean(document.querySelector('.navbar a.nav-link[data-target="leaderboards"]')),
+      hasMobileBearTrapTile: Boolean(document.querySelector('#mobileEventsSheet button[onclick*="beartrap"]')),
+      hasMobileLeaderboardsTile: Boolean(document.querySelector('#mobileEventsSheet button[onclick*="leaderboards"]'))
+    }));
+    assert.strictEqual(navUnifiedCheck.hasOldDesktopLeaderboardsDropdown, false, 'Old separate desktop Leaderboards dropdown must be removed');
+    assert.strictEqual(navUnifiedCheck.hasMobileBearTrapTile, true, 'Mobile Events sheet must have Bear Trap tile');
+    assert.strictEqual(navUnifiedCheck.hasMobileLeaderboardsTile, false, 'Old separate mobile Leaderboards tile must be removed');
+
     await page.setViewport({ width: 375, height: 812 });
     await page.evaluate(async () => {
       window.fetchLeaderboardsData = async () => ([
@@ -1017,70 +1026,76 @@ async function runHeadlessVerification() {
       window.fetchChampionshipMatchups = async () => ({ statusText: 'Contender', rounds: {} });
       window.fetchChampionshipData = async () => ({});
       window.fetchRoster = async () => ({});
-      await window.views.leaderboards();
+      window.getChampionshipScheduleStatus = async () => ({ isOnCooldown: false, targetStartMs: 0 });
+      window.isChampScheduleDoneCorrectly = () => true;
+      await window.views.leaderboards('Bear');
     });
 
-    await page.waitForSelector('#lbControlHeader #lbEventSelect', { visible: true, timeout: 5000 });
+    await page.waitForSelector('#lbControlHeader #unifiedEventSelect', { visible: true, timeout: 5000 });
     const bearDefaultCheck = await page.evaluate(() => {
-      const sel = document.getElementById('lbEventSelect');
+      const sel = document.getElementById('unifiedEventSelect');
       const cards = Array.from(document.querySelectorAll('.lb-board-card'));
       const visibleSubs = cards.filter(c => !c.classList.contains('lb-hidden')).map(c => c.getAttribute('data-lb-sub'));
       const hiddenSubs = cards.filter(c => c.classList.contains('lb-hidden')).map(c => c.getAttribute('data-lb-sub'));
+      const firstMobileList = document.querySelector('.lb-board-card:not(.lb-hidden) .lb-mobile-rank-list');
+      const firstDesktopTable = document.querySelector('.lb-board-card:not(.lb-hidden) .lb-desktop-table-wrap');
+      const badges = Array.from(document.querySelectorAll('.lb-board-card:not(.lb-hidden) .lb-section-badge')).map(b => b.textContent.trim());
       return {
         selectedVal: sel?.value,
-        visibleCount: visibleSubs.length,
-        allVisibleAreWins: visibleSubs.length > 0 && visibleSubs.every(s => s === 'wins'),
-        hiddenCount: hiddenSubs.length,
-        allHiddenAreDonations: hiddenSubs.length > 0 && hiddenSubs.every(s => s === 'donations'),
-        overflow375: document.documentElement.scrollWidth > window.innerWidth
-      };
-    });
-    assert.strictEqual(bearDefaultCheck.selectedVal, 'Bear', 'Leaderboards must default to Bear Trap event');
-    assert.strictEqual(bearDefaultCheck.allVisibleAreWins, true, `Only Bear Trap Wins should be visible initially: ${JSON.stringify(bearDefaultCheck)}`);
-    assert.strictEqual(bearDefaultCheck.allHiddenAreDonations, true, `Bear Trap Donations should be hidden initially: ${JSON.stringify(bearDefaultCheck)}`);
-    assert.strictEqual(bearDefaultCheck.overflow375, false, 'Leaderboards Bear Trap mobile (375px) must have 0 horizontal overflow');
-
-    // Click Donations sub-pill
-    await page.click('#lbSubPills button[data-lb-sub="donations"]');
-    const bearDonationsCheck = await page.evaluate(() => {
-      const cards = Array.from(document.querySelectorAll('.lb-board-card'));
-      const visibleSubs = cards.filter(c => !c.classList.contains('lb-hidden')).map(c => c.getAttribute('data-lb-sub'));
-      const hiddenSubs = cards.filter(c => c.classList.contains('lb-hidden')).map(c => c.getAttribute('data-lb-sub'));
-      return {
         allVisibleAreDonations: visibleSubs.length > 0 && visibleSubs.every(s => s === 'donations'),
         allHiddenAreWins: hiddenSubs.length > 0 && hiddenSubs.every(s => s === 'wins'),
-        donationsPillActive: document.querySelector('#lbSubPills button[data-lb-sub="donations"]')?.classList.contains('active')
-      };
-    });
-    assert.strictEqual(bearDonationsCheck.allVisibleAreDonations, true, 'Donations sub-pill must show Donations cards');
-    assert.strictEqual(bearDonationsCheck.allHiddenAreWins, true, 'Donations sub-pill must hide Wins cards');
-    assert.strictEqual(bearDonationsCheck.donationsPillActive, true, 'Donations sub-pill must have .active class');
-
-    // Switch Event Dropdown to Showdown
-    await page.select('#lbEventSelect', 'Showdown');
-    await page.waitForFunction(() => document.getElementById('lbEventSelect')?.value === 'Showdown' && document.querySelector('#lbSubPills button[data-lb-sub="goals"]'), { timeout: 5000 });
-    await page.click('#lbSubPills button[data-lb-sub="goals"]');
-    const showdownGoalsCheck = await page.evaluate(() => {
-      const cards = Array.from(document.querySelectorAll('.lb-board-card'));
-      const visibleSubs = cards.filter(c => !c.classList.contains('lb-hidden')).map(c => c.getAttribute('data-lb-sub'));
-      return {
-        visibleSubs,
+        mobileListVisible: firstMobileList ? getComputedStyle(firstMobileList).display !== 'none' : false,
+        desktopTableHidden: firstDesktopTable ? getComputedStyle(firstDesktopTable).display === 'none' : false,
+        badges,
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
     });
-    assert.deepStrictEqual(showdownGoalsCheck.visibleSubs, ['goals'], `Showdown Event Goals sub-pill must isolate goals card: ${JSON.stringify(showdownGoalsCheck)}`);
+    assert.strictEqual(bearDefaultCheck.selectedVal, 'beartrap', 'Unified select must show beartrap');
+    assert.strictEqual(bearDefaultCheck.allVisibleAreDonations, true, `Spear Donations must be active by default: ${JSON.stringify(bearDefaultCheck)}`);
+    assert.strictEqual(bearDefaultCheck.allHiddenAreWins, true, 'Traps wins cards must be hidden initially');
+    assert.strictEqual(bearDefaultCheck.mobileListVisible, true, 'Mobile rank cards must be visible at 375px');
+    assert.strictEqual(bearDefaultCheck.desktopTableHidden, true, 'Desktop table must be hidden at 375px');
+    assert(bearDefaultCheck.badges.includes('LIVE') && bearDefaultCheck.badges.includes('ALL-TIME'), `Boxed badges missing: ${JSON.stringify(bearDefaultCheck.badges)}`);
+    assert.strictEqual(bearDefaultCheck.overflow375, false, 'Bear Trap mobile (375px) must have 0 horizontal overflow');
+
+    // Click Traps tab
+    await page.click('#lbSubPills button[data-lb-sub="wins"]');
+    const bearTrapsCheck = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('.lb-board-card'));
+      const visibleSubs = cards.filter(c => !c.classList.contains('lb-hidden')).map(c => c.getAttribute('data-lb-sub'));
+      return {
+        allVisibleAreWins: visibleSubs.length > 0 && visibleSubs.every(s => s === 'wins'),
+        trapsPillActive: document.querySelector('#lbSubPills button[data-lb-sub="wins"]')?.classList.contains('active')
+      };
+    });
+    assert.strictEqual(bearTrapsCheck.allVisibleAreWins, true, 'Traps tab must show Bear Trap wins cards');
+    assert.strictEqual(bearTrapsCheck.trapsPillActive, true, 'Traps tab must have .active class');
+
+    // Switch Unified Event Dropdown to Showdown (Live Data -> Leaderboard -> Goals)
+    await page.select('#unifiedEventSelect', 'showdown');
+    await page.waitForFunction(() => document.getElementById('unifiedEventSelect')?.value === 'showdown' && document.querySelector('.ue-mode-tab[data-ue-tab="leaderboard"]'), { timeout: 5000 });
+    await page.click('.ue-mode-tab[data-ue-tab="leaderboard"]');
+    await page.waitForFunction(() => document.querySelector('#lbSubPills button[data-lb-sub="goals"]'), { timeout: 5000 });
+    await page.click('#lbSubPills button[data-lb-sub="goals"]');
+    const showdownGoalsCheck = await page.evaluate(() => ({
+      visibleSubs: Array.from(document.querySelectorAll('.lb-board-card:not(.lb-hidden)')).map(c => c.getAttribute('data-lb-sub')),
+      overflow375: document.documentElement.scrollWidth > window.innerWidth
+    }));
+    assert.deepStrictEqual(showdownGoalsCheck.visibleSubs, ['goals'], `Showdown Event Goals must isolate goals card: ${JSON.stringify(showdownGoalsCheck)}`);
     assert.strictEqual(showdownGoalsCheck.overflow375, false, 'Showdown mobile (375px) must have 0 horizontal overflow');
 
-    // Switch Event Dropdown to Alliance Championship & audit 768px + 1280px
-    await page.select('#lbEventSelect', 'Alliance Championship');
-    await page.waitForFunction(() => document.getElementById('lbEventSelect')?.value === 'Alliance Championship' && document.querySelector('.lb-board-card[data-lb-sub="alltime"]'), { timeout: 5000 });
+    // Switch Unified Event Dropdown to Alliance Championship (Live Data -> Leaderboard) & audit 768px + 1280px
+    await page.select('#unifiedEventSelect', 'championship');
+    await page.waitForFunction(() => document.getElementById('unifiedEventSelect')?.value === 'championship' && document.querySelector('.ue-mode-tab[data-ue-tab="leaderboard"]'), { timeout: 5000 });
+    await page.click('.ue-mode-tab[data-ue-tab="leaderboard"]');
+    await page.waitForFunction(() => document.querySelector('.lb-board-card[data-lb-sub="alltime"]') && document.getElementById('unifiedEventSelect')?.value === 'championship', { timeout: 5000 });
     await page.setViewport({ width: 768, height: 1024 });
     const overflow768 = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    assert.strictEqual(overflow768, false, 'Leaderboards Championship (768px) must have 0 horizontal overflow');
+    assert.strictEqual(overflow768, false, 'Championship Leaderboard (768px) must have 0 horizontal overflow');
     await page.setViewport({ width: 1280, height: 800 });
     const overflow1280 = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    assert.strictEqual(overflow1280, false, 'Leaderboards Championship (1280px) must have 0 horizontal overflow');
-    console.log('  ✅ Option C Leaderboards (Event Dropdown + Instant Sub-Pills + 375/768/1280px audit) verified');
+    assert.strictEqual(overflow1280, false, 'Championship Leaderboard (1280px) must have 0 horizontal overflow');
+    console.log('  ✅ Unified Events + Leaderboards (A+B Hybrid + Boxed Headers + Mobile Rank Cards + 375/768/1280px audit) verified');
 
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);

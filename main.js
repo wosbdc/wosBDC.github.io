@@ -47372,7 +47372,7 @@ window.resetBearTrapEvent = async () => {
 
     let activeSubTab = String(initialSubTab || '').trim().toLowerCase();
     if (activeEventKey === 'bear') {
-      if (activeSubTab !== 'wins' && activeSubTab !== 'donations') activeSubTab = 'wins';
+      if (activeSubTab !== 'donations' && activeSubTab !== 'wins') activeSubTab = 'donations';
     } else if (activeEventKey === 'showdown') {
       if (activeSubTab !== 'current' && activeSubTab !== 'alltime' && activeSubTab !== 'goals') activeSubTab = 'current';
     } else {
@@ -47421,32 +47421,25 @@ window.resetBearTrapEvent = async () => {
       let lbSubPillsHtml = '';
       if (activeEventKey === 'bear') {
         lbSubPillsHtml = `
-          <button type="button" class="lb-sub-pill${activeSubTab === 'wins' ? ' active' : ''}" data-lb-sub="wins" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('wins')">🏆 Wins</button>
-          <button type="button" class="lb-sub-pill${activeSubTab === 'donations' ? ' active' : ''}" data-lb-sub="donations" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('donations')">🎁 Donations</button>
+          <div id="lbSubPills" class="ue-mode-tabs">
+            <button type="button" class="ue-mode-tab lb-sub-pill${activeSubTab === 'donations' ? ' active' : ''}" data-lb-sub="donations" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('donations')">🔱 Spear Donations</button>
+            <button type="button" class="ue-mode-tab lb-sub-pill${activeSubTab === 'wins' ? ' active' : ''}" data-lb-sub="wins" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('wins')">🏆 Traps</button>
+          </div>
         `;
       } else if (activeEventKey === 'showdown') {
         lbSubPillsHtml = `
-          <button type="button" class="lb-sub-pill${activeSubTab === 'current' ? ' active' : ''}" data-lb-sub="current" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('current')">⚡ Current</button>
-          <button type="button" class="lb-sub-pill${activeSubTab === 'alltime' ? ' active' : ''}" data-lb-sub="alltime" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('alltime')">🏛️ All-Time</button>
-          <button type="button" class="lb-sub-pill${activeSubTab === 'goals' ? ' active' : ''}" data-lb-sub="goals" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('goals')">🎯 Event Goals</button>
+          <div id="lbSubPills" class="lb-sub-pills">
+            <button type="button" class="lb-sub-pill${activeSubTab === 'current' ? ' active' : ''}" data-lb-sub="current" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('current')">⚡ Current</button>
+            <button type="button" class="lb-sub-pill${activeSubTab === 'alltime' ? ' active' : ''}" data-lb-sub="alltime" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('alltime')">🏛️ All-Time</button>
+            <button type="button" class="lb-sub-pill${activeSubTab === 'goals' ? ' active' : ''}" data-lb-sub="goals" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('goals')">🎯 Event Goals</button>
+          </div>
         `;
-      } else {
-        lbSubPillsHtml = `<span class="lb-sub-info-badge">🏛️ All-Time Standings</span>`;
       }
 
-      let html = `
-        <div id="lbControlHeader" class="lb-control-bar">
-          <div class="lb-control-top">
-            <h2 class="lb-control-title">🏆 Alliance Leaderboards</h2>
-            <select id="lbEventSelect" class="lb-event-select" aria-label="Select Leaderboard Event" onchange="window.switchLeaderboardEvent && window.switchLeaderboardEvent(this.value)">
-              <option value="Bear" ${activeEventKey === 'bear' ? 'selected' : ''}>🐻 Bear Trap</option>
-              <option value="Showdown" ${activeEventKey === 'showdown' ? 'selected' : ''}>🔥 Showdown</option>
-              <option value="Alliance Championship" ${activeEventKey === 'championship' ? 'selected' : ''}>🏆 Alliance Championship</option>
-            </select>
-          </div>
-          <div id="lbSubPills" class="lb-sub-pills">${lbSubPillsHtml}</div>
-        </div>
-      `;
+      const unifiedEventKey = activeEventKey === 'bear' ? 'beartrap' : (activeEventKey === 'showdown' ? 'showdown' : 'championship');
+      let html = window.renderUnifiedEventHeaderHtml
+        ? window.renderUnifiedEventHeaderHtml(unifiedEventKey, 'leaderboard', lbSubPillsHtml)
+        : '';
       
       let boards = [];
       if (allBoards && Array.isArray(allBoards)) {
@@ -48017,10 +48010,22 @@ window.resetBearTrapEvent = async () => {
           }
 
           const liveDisplayList = players.filter(p => p.total > 0 || p.horns > 0).slice(0, 4);
+          let liveMobileCards = '';
+          if (liveDisplayList.length === 0) {
+            liveMobileCards = `<div style="text-align:center; padding: 14px; color: var(--text-muted); font-size: 12.5px;">⏳ <b>Event Pending</b> — Waiting for Day 1 scores</div>`;
+          } else {
+            let mRank = 1;
+            liveDisplayList.forEach((p, idx) => {
+              if (idx > 0 && p.horns !== liveDisplayList[idx - 1].horns) mRank += 1;
+              const rBadge = mRank === 1 ? '🥇 1' : (mRank === 2 ? '🥈 2' : (mRank === 3 ? '🥉 3' : String(mRank)));
+              liveMobileCards += `<div class="lb-mobile-rank-row"><div class="lb-mobile-rank-left"><span class="lb-mobile-rank-pos">${rBadge}</span><div style="min-width:0;"><div class="lb-mobile-rank-name">${escapeHTML(p.name)}</div><div class="lb-mobile-rank-sub">${p.horns} Horns • ${p.wins} Wins</div></div></div><div class="lb-mobile-rank-val">${p.total > 0 ? p.total.toLocaleString() : '0'}</div></div>`;
+            });
+          }
 
-          liveShowdownHtml = `<div class="card lb-board-card${activeSubTab !== 'current' ? ' lb-hidden' : ''}" data-lb-sub="current" style="flex: 1 1 0px; min-width: 300px;"><div class="card-title">Current - Showdown Leaderboard</div>
+          liveShowdownHtml = `<div class="card lb-board-card lb-section-box lb-accent-emerald${activeSubTab !== 'current' ? ' lb-hidden' : ''}" data-lb-sub="current" style="flex: 1 1 0px; min-width: 300px;"><div class="lb-section-head"><span class="lb-section-title">⚡ Current Showdown Leaderboard</span><span class="lb-section-badge">CURRENT</span></div><div class="lb-section-body">
           ${mvpBannerHtml}
-          <div class="card-table-scroll">
+          <div class="lb-mobile-rank-list">${liveMobileCards}</div>
+          <div class="card-table-scroll lb-desktop-table-wrap">
             <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
                <th>RANK</th><th>NAME</th><th>HORNS</th><th>WINS</th><th>TOTAL</th>
             </tr></thead><tbody>`;
@@ -48048,7 +48053,7 @@ window.resetBearTrapEvent = async () => {
                   </tr>`;
               });
           }
-          liveShowdownHtml += `</tbody></table></div></div>`;
+          liveShowdownHtml += `</tbody></table></div></div></div>`;
           
           let rawHistory = sdHistoryData;
           if (rawHistory && typeof rawHistory === 'object' && rawHistory.data) {
@@ -48101,13 +48106,25 @@ window.resetBearTrapEvent = async () => {
               }
               
               const allTimeDisplayList = allTimePlayers.slice(0, 4);
-              allTimeShowdownHtml = `<div class="card lb-board-card${activeSubTab !== 'alltime' ? ' lb-hidden' : ''}" data-lb-sub="alltime" style="flex: 1 1 0px; min-width: 300px;">
-              <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                 <span>All-Time - Showdown Leaderboard</span>
+              let atMobileCards = '';
+              let atMRank = 1;
+              allTimeDisplayList.forEach((p, idx) => {
+                if (idx > 0 && p.horns !== allTimeDisplayList[idx - 1].horns) atMRank += 1;
+                const rBadge = atMRank === 1 ? '🥇 1' : (atMRank === 2 ? '🥈 2' : (atMRank === 3 ? '🥉 3' : String(atMRank)));
+                atMobileCards += `<div class="lb-mobile-rank-row"><div class="lb-mobile-rank-left"><span class="lb-mobile-rank-pos">${rBadge}</span><div style="min-width:0;"><div class="lb-mobile-rank-name">${escapeHTML(p.name)}</div><div class="lb-mobile-rank-sub">${p.horns} Horns • ${p.wins} Wins</div></div></div><div class="lb-mobile-rank-val">${p.total > 0 ? p.total.toLocaleString() : '0'}</div></div>`;
+              });
+              allTimeShowdownHtml = `<div class="card lb-board-card lb-section-box lb-accent-amber${activeSubTab !== 'alltime' ? ' lb-hidden' : ''}" data-lb-sub="alltime" style="flex: 1 1 0px; min-width: 300px;">
+              <div class="lb-section-head">
+                 <span class="lb-section-title">🏛️ All-Time Showdown Leaderboard</span>
+                 <span class="lb-section-badge">ALL-TIME</span>
+              </div>
+              <div class="lb-section-body">
+              <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
                  <button onclick="window.openShowdownArchiveVaultModal()" style="background:linear-gradient(135deg, rgba(6,182,212,0.2) 0%, rgba(6,182,212,0.05) 100%); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:4px 10px; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">📜 View Archive Vault</button>
               </div>
               ${allTimeMvpHtml}
-              <div class="card-table-scroll">
+              <div class="lb-mobile-rank-list">${atMobileCards}</div>
+              <div class="card-table-scroll lb-desktop-table-wrap">
                 <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
                    <th>RANK</th><th>NAME</th><th>HORNS</th><th>WINS</th><th>TOTAL</th>
                 </tr></thead><tbody>`;
@@ -48128,7 +48145,7 @@ window.resetBearTrapEvent = async () => {
                      <td>${p.total > 0 ? p.total.toLocaleString() : '0'}</td>
                   </tr>`;
               });
-              allTimeShowdownHtml += `</tbody></table></div></div>`;
+              allTimeShowdownHtml += `</tbody></table></div></div></div>`;
           }
          
          let totalAllianceScore = ourScores.d1 + ourScores.d2 + ourScores.d3 + ourScores.d4 + ourScores.d5 + ourScores.d6;
@@ -48136,7 +48153,7 @@ window.resetBearTrapEvent = async () => {
          
          const dailyGoal = 3333333;
          
-         let goalsCard = `<div class="card lb-board-card${activeSubTab !== 'goals' ? ' lb-hidden' : ''}" data-lb-sub="goals" style="margin-bottom:20px; animation:fadeIn 0.3s ease;"><div class="card-title">🎯 Event Goals</div>`;
+         let goalsCard = `<div class="card lb-board-card lb-section-box lb-accent-cyan${activeSubTab !== 'goals' ? ' lb-hidden' : ''}" data-lb-sub="goals" style="margin-bottom:20px; animation:fadeIn 0.3s ease;"><div class="lb-section-head"><span class="lb-section-title">🎯 Showdown Event Goals</span><span class="lb-section-badge">20M GOALS</span></div><div class="lb-section-body">`;
          goalsCard += `<div style="margin-bottom:20px;">
              <div style="display:flex; justify-content:flex-start; align-items:center; gap:10px; margin-bottom:5px;">
                <div style="font-weight:bold; color:var(--text-main);">The 20M Challenge</div>
@@ -48211,7 +48228,7 @@ window.resetBearTrapEvent = async () => {
                </div>
              </div>`;
          }
-         goalsCard += `</div></div>`;
+         goalsCard += `</div></div></div>`;
          
          if (!filterString || filterString.toLowerCase() === 'showdown') {
             finalGoalsCard = goalsCard;
@@ -48382,8 +48399,23 @@ window.resetBearTrapEvent = async () => {
         }
         const subGroup = titleLower.includes('donation') ? 'donations' : 'wins';
         const hiddenCls = (activeEventKey === 'bear' && activeSubTab !== subGroup) ? ' lb-hidden' : '';
+        let secBadge = 'RANKS';
+        let secAccent = 'cyan';
+        if (titleLower.includes('current') && titleLower.includes('donation')) {
+          secBadge = 'LIVE';
+          secAccent = 'emerald';
+        } else if (titleLower.includes('all-time')) {
+          secBadge = 'ALL-TIME';
+          secAccent = 'amber';
+        } else if (titleLower.includes('bear trap 1')) {
+          secBadge = 'TRAP 1';
+          secAccent = 'cyan';
+        } else if (titleLower.includes('bear trap 2')) {
+          secBadge = 'TRAP 2';
+          secAccent = 'cyan';
+        }
         
-        html += `<div class="card lb-board-card${hiddenCls}" data-lb-sub="${subGroup}" style="${cardStyle}"><div class="card-title">${board.title}</div>`;
+        html += `<div class="card lb-board-card lb-section-box lb-accent-${secAccent}${hiddenCls}" data-lb-sub="${subGroup}" style="${cardStyle}"><div class="lb-section-head"><span class="lb-section-title">${board.title}</span><span class="lb-section-badge">${secBadge}</span></div><div class="lb-section-body">`;
         
         // Champion Banner Logic
         let trapNum = null;
@@ -48561,7 +48593,22 @@ window.resetBearTrapEvent = async () => {
             });
             html += `</div></div>`;
         } else {
-            html += `<div class="card-table-scroll"><table style="min-width: max-content; width: 100%;"><thead><tr>`;
+            let mobileBoardCards = '';
+            if (!board.rows || board.rows.length === 0) {
+                mobileBoardCards = `<div style="text-align:center; padding:16px; color:var(--text-muted); font-style:italic; font-size:12.5px;">No current donations recorded for this event cycle.</div>`;
+            } else {
+                const metricSuffix = titleLower.includes('donation') ? ' Spears' : ' Wins';
+                board.rows.forEach((row) => {
+                  const rawPos = row[0];
+                  const posBadge = rawPos === 1 ? '🥇 1' : (rawPos === 2 ? '🥈 2' : (rawPos === 3 ? '🥉 3' : String(rawPos || '')));
+                  const chiefName = escapeHTML(String(row[1] || ''));
+                  const rawVal = row[2];
+                  const valFormatted = (typeof rawVal === 'number') ? rawVal.toLocaleString() : (!isNaN(rawVal) && String(rawVal).trim() !== '' ? Number(rawVal).toLocaleString() : escapeHTML(String(rawVal || '0')));
+                  mobileBoardCards += `<div class="lb-mobile-rank-row"><div class="lb-mobile-rank-left"><span class="lb-mobile-rank-pos">${posBadge}</span><div style="min-width:0;"><div class="lb-mobile-rank-name">${chiefName}</div></div></div><div class="lb-mobile-rank-val">${valFormatted}${metricSuffix}</div></div>`;
+                });
+            }
+            html += `<div class="lb-mobile-rank-list">${mobileBoardCards}</div>`;
+            html += `<div class="card-table-scroll lb-desktop-table-wrap"><table style="min-width: max-content; width: 100%;"><thead><tr>`;
             board.headers.forEach(h => html += `<th>${h}</th>`);
             html += `</tr></thead><tbody>`;
             
@@ -48598,7 +48645,7 @@ window.resetBearTrapEvent = async () => {
            // We'll append the widget placeholder specifically under the Bear Donations board
            html += `<div id="bearTrapActivityWidget-${board.title.replace(/\s+/g, '')}" class="bear-trap-activity-widget" style="margin-top: 15px;"></div>`;
         }
-            html += `</div></div>`;
+            html += `</div></div></div>`;
         }
       });
       
@@ -48666,7 +48713,7 @@ window.resetBearTrapEvent = async () => {
              logHtml += `<li style="padding:8px 0; border-bottom:1px dashed var(--border); font-size:13px; color:var(--text-muted);">
                 <span style="color:var(--accent); font-weight:bold;">${timeStr}</span>: 
                 <span style="color:var(--text-main); font-weight:bold;">${escapeHTML(log.name || '')}</span> ${verb} 
-                <span style="color:${colorStr}; font-weight:bold;">${amtStr}</span> trap${plural}
+                <span style="color:${colorStr}; font-weight:bold;">${amtStr}</span> spear${plural}
              </li>`;
           });
           
@@ -48955,7 +49002,8 @@ window.resetBearTrapEvent = async () => {
         playersCard += `</tbody></table></div></div>`;
         
         html += allianceCard + playersCard + `</div>`;
-        app.innerHTML = html;
+        const showdownHeader = window.renderUnifiedEventHeaderHtml ? window.renderUnifiedEventHeaderHtml('showdown', 'live') : '';
+        app.innerHTML = showdownHeader + html;
        
     } catch(e) { renderError(e.message); }
   },
@@ -49388,7 +49436,8 @@ window.resetBearTrapEvent = async () => {
     } catch(e) { renderError(e.message); }
   },
   championship: async () => {
-    if (!currentUser) return window.renderMembersOnlyGuard("Alliance Championship");
+    const activeUser = currentUser || window.currentUser;
+    if (!activeUser) return window.renderMembersOnlyGuard("Alliance Championship");
     renderLoading("Loading Alliance Championship...");
     const app = document.getElementById('app');
     if (!app) return;
@@ -49599,7 +49648,8 @@ window.resetBearTrapEvent = async () => {
           </div>
         `;
 
-        app.innerHTML = html;
+        const champHeader = window.renderUnifiedEventHeaderHtml ? window.renderUnifiedEventHeaderHtml('championship', 'live') : '';
+        app.innerHTML = champHeader + html;
         if (!isScheduleDone && schedStatus.isOnCooldown && typeof window.startChampCooldownTicker === 'function') {
             window.startChampCooldownTicker(schedStatus.targetStartMs);
         }
@@ -49953,7 +50003,8 @@ window.resetBearTrapEvent = async () => {
 
           </div>
         `;
-        app.innerHTML = html;
+        const mercHeader = window.renderUnifiedEventHeaderHtml ? window.renderUnifiedEventHeaderHtml('mercenary', 'live') : '';
+        app.innerHTML = mercHeader + html;
     } catch(e) { renderError(e.message); }
   },
   giftcodes: async () => {
@@ -51880,10 +51931,51 @@ window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att', options = {
 };
 
 window.setMobileBottomNavActive = (tabKey) => {
-  const mapped = ['championship', 'showdown', 'mercenary', 'leaderboards', 'staff'].includes(tabKey) ? 'events' : tabKey;
+  const mapped = ['beartrap', 'championship', 'showdown', 'mercenary', 'leaderboards', 'staff'].includes(tabKey) ? 'events' : tabKey;
   document.querySelectorAll('#mobileBottomNav .mbn-btn').forEach((btn) => {
     btn.classList.toggle('is-active', btn.getAttribute('data-mbn') === mapped);
   });
+};
+
+window.renderUnifiedEventHeaderHtml = (activeEvent = 'beartrap', activeMode = 'live', extraSubHtml = '') => {
+  const ev = String(activeEvent || 'beartrap').toLowerCase();
+  const mode = String(activeMode || 'live').toLowerCase();
+  const hasLiveAndRanks = ev === 'showdown' || ev === 'championship';
+  const modeTabsHtml = hasLiveAndRanks ? `
+    <div class="ue-mode-tabs">
+      <button type="button" class="ue-mode-tab${mode === 'live' ? ' active' : ''}" data-ue-tab="live" onclick="${ev === 'showdown' ? 'views.showdown && views.showdown()' : 'views.championship && views.championship()'}">⚡ Live Data</button>
+      <button type="button" class="ue-mode-tab${mode === 'leaderboard' ? ' active' : ''}" data-ue-tab="leaderboard" onclick="${ev === 'showdown' ? "views.leaderboards && views.leaderboards('Showdown')" : "views.leaderboards && views.leaderboards('Alliance Championship')"}">🏆 Leaderboard</button>
+    </div>
+  ` : '';
+  return `
+    <div id="lbControlHeader" class="lb-control-bar">
+      <div class="lb-control-top">
+        <h2 class="lb-control-title">🏆 Alliance Events</h2>
+        <select id="unifiedEventSelect" class="lb-event-select" aria-label="Select Event" onchange="window.switchUnifiedEvent && window.switchUnifiedEvent(this.value)">
+          <option value="beartrap" ${ev === 'beartrap' ? 'selected' : ''}>🐻 Bear Trap</option>
+          <option value="showdown" ${ev === 'showdown' ? 'selected' : ''}>🔥 Showdown</option>
+          <option value="championship" ${ev === 'championship' ? 'selected' : ''}>🏆 Alliance Championship</option>
+          <option value="mercenary" ${ev === 'mercenary' ? 'selected' : ''}>⚔️ Mercenary Prestige</option>
+        </select>
+      </div>
+      ${modeTabsHtml}
+      ${extraSubHtml || ''}
+    </div>
+  `;
+};
+
+window.switchUnifiedEvent = (evKey) => {
+  const ev = String(evKey || 'beartrap').toLowerCase();
+  if (!views) return;
+  if (ev === 'beartrap' && typeof views.leaderboards === 'function') {
+    views.leaderboards('Bear');
+  } else if (ev === 'showdown' && typeof views.showdown === 'function') {
+    views.showdown();
+  } else if (ev === 'championship' && typeof views.championship === 'function') {
+    views.championship();
+  } else if (ev === 'mercenary' && typeof views.mercenary === 'function') {
+    views.mercenary();
+  }
 };
 
 window.switchLeaderboardEvent = (eventVal) => {
@@ -51942,6 +52034,17 @@ window.mobileBottomNavGo = (target) => {
       window.activeViewFunc = () => views.account('Profile');
       views.account('Profile');
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    return;
+  }
+
+  if (target === 'beartrap') {
+    if (views && typeof views.leaderboards === 'function') {
+      sessionStorage.setItem('activeView', 'leaderboards');
+      window.activeViewFunc = () => views.leaderboards('Bear');
+      views.leaderboards('Bear');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (window.checkAppVersion) window.checkAppVersion();
     }
     return;
   }
@@ -56473,7 +56576,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.31";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.32";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

@@ -1,14 +1,15 @@
 {
-  "version": "3.4.31",
+  "version": "3.4.32",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.31",
+  "title": "What's New in v3.4.32",
   "notes": [
-    "Added Option C Event Dropdown and instant sub-pills inside Alliance Leaderboards so only one event renders at a time."
+    "Merged Leaderboards into Events with the A+B Hybrid (Unified Events sheet + Event Dropdown + Live/Leaderboard tabs), 2-tab Bear Trap (Spear Donations & Traps), boxed section headers, and mobile rank cards."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.31",
+    "version": "3.4.32",
     "latestChanges": [
+      "v3.4.32: Merged Leaderboards into Events with A+B Hybrid header, 2-tab Bear Trap (Spear Donations/Traps), boxed headers, and mobile rank cards",
       "v3.4.31: Added Option C Event Dropdown and instant sub-pills inside Alliance Leaderboards",
       "v3.4.30: Replaced mobile hamburger button with direct Settings gear icon on <= 768px screens",
       "v3.4.29: Added smartphone fixed bottom app tab bar (Home, Chiefs, Events, Schedule, Hub) with 1-tap Events & Ranks quick sheet",

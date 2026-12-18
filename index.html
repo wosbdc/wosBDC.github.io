@@ -40,7 +40,7 @@
               👁️ <span id="views-counter">...</span>
             </span>
             <span id="versionBadge" onclick="window.openChangelogModal && window.openChangelogModal()" title="Click to view Changelog" style="background: rgba(168, 85, 247, 0.2); color: #a855f7; padding: 2px 6px; border-radius: 10px; font-weight: bold; display:flex; align-items:center; gap:4px; cursor:pointer;">
-              v3.4.31
+              v3.4.32
             </span>
             <span id="navbar-user-indicator" onclick="if(window.views && window.views.account) window.views.account('Profile');" title="Click to open Account Hub" style="display:none; background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.4); color: #60a5fa; padding: 2px 8px; border-radius: 10px; font-weight: bold; align-items:center; gap:4px; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;">
             </span>
@@ -54,18 +54,11 @@
             <a href="#" class="nav-link" data-target="staff">Staff</a>
             
             <div class="dropdown">
-              <a href="#" class="nav-link" data-target="leaderboards">Leaderboards ▾</a>
-              <div class="dropdown-content">
-                <a href="#" class="sub-link" data-target="leaderboards" data-filter="Bear">Bear Trap</a>
-                <a href="#" class="sub-link" data-target="leaderboards" data-filter="Showdown">Showdown</a>
-                <a href="#" class="sub-link" data-target="leaderboards" data-filter="Alliance Championship">Alliance Championship</a>
-              </div>
-            </div>
-            <div class="dropdown">
               <a href="#" class="nav-link">Events ▾</a>
               <div class="dropdown-content">
+                <a href="#" class="sub-link" data-target="leaderboards" data-filter="Bear">🐻 Bear Trap</a>
+                <a href="#" class="sub-link" data-target="showdown">🔥 Showdown</a>
                 <a href="#" class="sub-link" data-target="championship">🏆 Alliance Championship</a>
-                <a href="#" class="sub-link" data-target="showdown">Showdown</a>
                 <a href="#" class="sub-link" data-target="mercenary">⚔️ Mercenary Prestige</a>
               </div>
             </div>
@@ -423,17 +416,17 @@
         <button type="button" onclick="window.closeMobileEventsSheet && window.closeMobileEventsSheet()" aria-label="Close">✕</button>
       </div>
       <div class="mes-grid">
-        <button type="button" class="mes-tile" onclick="window.mobileBottomNavGo('championship')">
-          <span class="mes-icon">🏆</span><span>Championship</span>
+        <button type="button" class="mes-tile" onclick="window.mobileBottomNavGo('beartrap')">
+          <span class="mes-icon">🐻</span><span>Bear Trap</span>
         </button>
         <button type="button" class="mes-tile" onclick="window.mobileBottomNavGo('showdown')">
           <span class="mes-icon">🔥</span><span>Showdown</span>
         </button>
+        <button type="button" class="mes-tile" onclick="window.mobileBottomNavGo('championship')">
+          <span class="mes-icon">🏆</span><span>Championship</span>
+        </button>
         <button type="button" class="mes-tile" onclick="window.mobileBottomNavGo('mercenary')">
           <span class="mes-icon">⚔️</span><span>Mercenary</span>
-        </button>
-        <button type="button" class="mes-tile" onclick="window.mobileBottomNavGo('leaderboards')">
-          <span class="mes-icon">📊</span><span>Leaderboards</span>
         </button>
         <button type="button" class="mes-tile mes-tile-wide" onclick="window.mobileBottomNavGo('staff')">
           <span class="mes-icon">🛡️</span><span>Alliance Staff</span>
