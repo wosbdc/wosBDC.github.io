@@ -1182,6 +1182,28 @@ async function runHeadlessVerification() {
     assert.strictEqual(desktopHeaderCheck.newBrandHidden, true, '#mobileAppHeaderBrand must stay hidden at 1280px');
     console.log('  ✅ Option C Avatar-First Mobile Header (Signed-In, Guest & Desktop) verified');
 
+    // ── 12. Verify Live Online/Views in Settings & Sign-Out Teardown Cleanup ──
+    const v3435Check = await page.evaluate(() => {
+      const strip = document.getElementById('sidebarLiveStatsStrip');
+      const hasOnline = Boolean(document.getElementById('sidebar-online-counter'));
+      const hasViews = Boolean(document.getElementById('sidebar-views-counter'));
+      let unsubCalled = false;
+      window._userRealtimeUnsub = () => { unsubCalled = true; };
+      const hasTeardown = typeof window.teardownUserRealtimeSync === 'function';
+      if (hasTeardown) window.teardownUserRealtimeSync();
+      return {
+        hasStrip: Boolean(strip),
+        hasOnline,
+        hasViews,
+        hasTeardown,
+        unsubCalled,
+        unsubCleared: window._userRealtimeUnsub === null
+      };
+    });
+    assert.strictEqual(v3435Check.hasStrip && v3435Check.hasOnline && v3435Check.hasViews, true, `Settings live stats strip missing: ${JSON.stringify(v3435Check)}`);
+    assert.strictEqual(v3435Check.hasTeardown && v3435Check.unsubCalled && v3435Check.unsubCleared, true, `teardownUserRealtimeSync failed: ${JSON.stringify(v3435Check)}`);
+    console.log('  ✅ Settings live Online/Views pills & sign-out listener teardown verified');
+
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);
     assert.strictEqual(httpErrors.length, 0, `HTTP errors detected: ${httpErrors.join(' | ')}`);

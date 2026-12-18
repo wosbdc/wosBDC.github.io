@@ -1,14 +1,15 @@
 {
-  "version": "3.4.34",
+  "version": "3.4.35",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.34",
+  "title": "What's New in v3.4.35",
   "notes": [
-    "Added Option C Avatar-First Native App Mobile Header on <= 768px screens with clean signed-in (Chief avatar + shield/bell/gear) and signed-out (WOS BDC + Sign In/gear) states."
+    "Fixed a sign-out bug where stale realtime listeners kept the header showing signed in, and added clean live Online & Views pills directly under Settings."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.34",
+    "version": "3.4.35",
     "latestChanges": [
+      "v3.4.35: Fixed sign-out state cleanup (leaked listeners) and added live Online & Views pills under Settings",
       "v3.4.34: Added Option C Avatar-First Native App Mobile Header with signed-in and guest states",
       "v3.4.33: Added Showdown mobile Day 1-6 cards and cleaned up Account Hub Alts tab (removed Primary card and Make Primary)",
       "v3.4.32: Merged Leaderboards into Events with A+B Hybrid header, 2-tab Bear Trap (Spear Donations/Traps), boxed headers, and mobile rank cards",

@@ -9500,9 +9500,17 @@ if (!window._botRadarInterval) {
   }, 1000);
 }
 
+window.teardownUserRealtimeSync = () => {
+  if (typeof window._userRealtimeUnsub === 'function') {
+    try { window._userRealtimeUnsub(); } catch (_) {}
+  }
+  window._userRealtimeUnsub = null;
+};
+
 window.setupUserRealtimeSync = (uid) => {
   if (!uid || window._userRealtimeUnsub) return;
   window._userRealtimeUnsub = onValue(ref(db, `users/${uid}`), (snap) => {
+    if (!currentUser && !window.currentUser) return;
     if (snap.exists()) {
       const updatedUser = snap.val();
       currentUser = { ...currentUser, ...updatedUser };
@@ -14546,10 +14554,23 @@ if (navUserIndicatorEl) {
 let realUser = null; // Store the actual logged in user so we can revert from spoofing
 
 listenToAuth((user) => {
-  if (!window._spoofedUser) {
-      currentUser = user;
+  if (!user) {
+      const hadAuthSession = Boolean(realUser || currentUser);
+      window._spoofedUser = false;
+      currentUser = null;
+      realUser = null;
+      if (hadAuthSession) {
+          window.currentUser = null;
+          try { localStorage.removeItem('cached_current_user'); } catch (_) {}
+      }
+      if (typeof window.teardownUserRealtimeSync === 'function') window.teardownUserRealtimeSync();
+  } else {
+      if (!window._spoofedUser) {
+          currentUser = user;
+          window.currentUser = user;
+      }
+      realUser = user;
   }
-  realUser = user;
   
   const adminAlertsNavBtn = document.getElementById('adminAlertsNavBtn');
 
@@ -14599,8 +14620,12 @@ listenToAuth((user) => {
     }
   } else {
     window._initialAuthRouted = false;
+    if (typeof window.teardownUserRealtimeSync === 'function') window.teardownUserRealtimeSync();
     if(authSidebarBtn) authSidebarBtn.innerHTML = `🔐 Sign In / Register`;
     if(signOutSidebarBtn) signOutSidebarBtn.style.display = 'none';
+    if (adminAlertsNavBtn) adminAlertsNavBtn.style.display = 'none';
+    const clearBtn = document.getElementById('floatingSpoofControls');
+    if (clearBtn) clearBtn.style.display = 'none';
     window.updateNavbarUserIndicator(null);
     
     if (app.querySelector('#accountHubView') || app.querySelector('#adminHubView')) views.home(); // Kick to home
@@ -14722,10 +14747,27 @@ if(authSidebarBtn) authSidebarBtn.addEventListener('click', (e) => {
 });
 
 
-if(signOutSidebarBtn) signOutSidebarBtn.addEventListener('click', (e) => {
+if(signOutSidebarBtn) signOutSidebarBtn.addEventListener('click', async (e) => {
   e.preventDefault();
   closeSidebarFunc();
-  logoutUser();
+  if (typeof window.teardownUserRealtimeSync === 'function') window.teardownUserRealtimeSync();
+  window._spoofedUser = false;
+  window._initialAuthRouted = false;
+  currentUser = null;
+  window.currentUser = null;
+  realUser = null;
+  try { localStorage.removeItem('cached_current_user'); } catch (_) {}
+  const adminAlertsNavBtn = document.getElementById('adminAlertsNavBtn');
+  if (adminAlertsNavBtn) adminAlertsNavBtn.style.display = 'none';
+  if (authSidebarBtn) authSidebarBtn.innerHTML = `🔐 Sign In / Register`;
+  if (signOutSidebarBtn) signOutSidebarBtn.style.display = 'none';
+  const clearBtn = document.getElementById('floatingSpoofControls');
+  if (clearBtn) clearBtn.style.display = 'none';
+  if (typeof window.updateNavbarUserIndicator === 'function') window.updateNavbarUserIndicator(null);
+  try { await logoutUser(); } catch (err) { console.warn('Sign out error:', err); }
+  if (app && (app.querySelector('#accountHubView') || app.querySelector('#adminHubView'))) {
+    views.home();
+  }
 });
 
 if(closeAuthBtn) closeAuthBtn.addEventListener('click', closeAuthModal);
@@ -56570,7 +56612,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.34";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.35";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

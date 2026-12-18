@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.35] - 2026-12-18
+- 🔐 **Sign Out**: Fixed header staying signed in.
+- 👁️ **Settings**: Added live Online and Views pills.
+
 ## [3.4.34] - 2026-12-18
 - 📱 **Mobile Header**: Added avatar-first single-row app bar.
 - 🔑 **Guest View**: Shows WOS BDC and Sign In button.

@@ -32,6 +32,8 @@ const auth = getAuth(app);
 export function initPresence() {
   const onlineEl = document.getElementById('online-counter');
   const viewsEl = document.getElementById('views-counter');
+  const sidebarOnlineEl = document.getElementById('sidebar-online-counter');
+  const sidebarViewsEl = document.getElementById('sidebar-views-counter');
   
   if (!onlineEl || !viewsEl) return;
 
@@ -95,6 +97,7 @@ export function initPresence() {
       }
     });
     onlineEl.textContent = count;
+    if (sidebarOnlineEl) sidebarOnlineEl.textContent = count;
   });
 
   // 2. Manage "Total Views"
@@ -104,13 +107,20 @@ export function initPresence() {
   });
 
   onValue(viewsRef, (snapshot) => {
-    viewsEl.textContent = (snapshot.val() || 0).toLocaleString();
+    const formatted = (snapshot.val() || 0).toLocaleString();
+    viewsEl.textContent = formatted;
+    if (sidebarViewsEl) sidebarViewsEl.textContent = formatted;
   });
 }
 
 // Authentication
 export function listenToAuth(callback) {
+  let activeUserProfileUnsub = null;
   onAuthStateChanged(auth, async (user) => {
+    if (typeof activeUserProfileUnsub === 'function') {
+      try { activeUserProfileUnsub(); } catch (_) {}
+      activeUserProfileUnsub = null;
+    }
     if (user) {
       // 1. Immediately emit active authenticated user session so UI is never locked in a Sign In loop
       const initialUser = {
@@ -129,7 +139,8 @@ export function listenToAuth(callback) {
 
       // 2. Attach live Realtime Database listener for dynamic updates (alts, badges, furnace, etc.)
       const usersRef = ref(db, `users/${user.uid}`);
-      onValue(usersRef, async (snapshot) => {
+      activeUserProfileUnsub = onValue(usersRef, async (snapshot) => {
+        if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
         if (snapshot.exists()) {
           let data = snapshot.val() || {};
           data.uid = user.uid; // Inject UID for easy access
@@ -145,9 +156,11 @@ export function listenToAuth(callback) {
           try {
             await set(ref(db, `users/${user.uid}`), fallbackData).catch(() => null);
           } catch(e) {}
+          if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
           callback(fallbackData);
         }
       }, (err) => {
+        if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
         console.warn("Realtime Database user profile listener error:", err);
         callback(initialUser);
       });
