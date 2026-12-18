@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.37] - 2026-12-18
+- ✨ **Settings**: Added clean space above Online/Views line.
+
 ## [3.4.36] - 2026-12-18
 - 👁️ **Settings**: Moved Online/Views text right under heading.
 

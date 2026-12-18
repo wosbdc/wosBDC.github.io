@@ -40,7 +40,7 @@
               👁️ <span id="views-counter">...</span>
             </span>
             <span id="versionBadge" onclick="window.openChangelogModal && window.openChangelogModal()" title="Click to view Changelog" style="background: rgba(168, 85, 247, 0.2); color: #a855f7; padding: 2px 6px; border-radius: 10px; font-weight: bold; display:flex; align-items:center; gap:4px; cursor:pointer;">
-              v3.4.36
+              v3.4.37
             </span>
             <span id="navbar-user-indicator" onclick="if(window.views && window.views.account) window.views.account('Profile');" title="Click to open Account Hub" style="display:none; background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.4); color: #60a5fa; padding: 2px 8px; border-radius: 10px; font-weight: bold; align-items:center; gap:4px; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;">
             </span>
@@ -52,7 +52,7 @@
             <span id="mobileHeaderAvatar" class="mah-avatar">❄️</span>
             <span class="mah-text-col">
               <span id="mobileHeaderTitle" class="mah-title">WOS BDC</span>
-              <span id="mobileHeaderSub" class="mah-sub" onclick="event.stopPropagation(); window.openChangelogModal && window.openChangelogModal()">BDC Alliance • v3.4.36</span>
+              <span id="mobileHeaderSub" class="mah-sub" onclick="event.stopPropagation(); window.openChangelogModal && window.openChangelogModal()">BDC Alliance • v3.4.37</span>
             </span>
           </button>
         </div>
@@ -96,8 +96,8 @@
     <!-- Settings Sidebar -->
     <div id="sidebarOverlay" class="sidebar-overlay"></div>
     <div id="settingsSidebar" class="settings-sidebar">
-      <div class="sidebar-header" style="align-items:center;">
-        <div style="display:flex; flex-direction:column; gap:3px; min-width:0;">
+      <div class="sidebar-header" style="align-items:flex-start;">
+        <div style="display:flex; flex-direction:column; gap:10px; min-width:0;">
           <h2 style="margin:0; line-height:1.15;">Settings</h2>
           <div id="sidebarLiveStatsStrip" style="font-size:12px; color:var(--text-muted); font-weight:600; display:flex; align-items:center; gap:6px; white-space:nowrap;">
             <span title="Currently Online">🟢 <span id="sidebar-online-counter" style="color:var(--text-main);">1</span> Online</span>
