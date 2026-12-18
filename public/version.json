@@ -1,14 +1,15 @@
 {
-  "version": "3.4.32",
+  "version": "3.4.33",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.32",
+  "title": "What's New in v3.4.33",
   "notes": [
-    "Merged Leaderboards into Events with the A+B Hybrid (Unified Events sheet + Event Dropdown + Live/Leaderboard tabs), 2-tab Bear Trap (Spear Donations & Traps), boxed section headers, and mobile rank cards."
+    "Added smartphone tap-to-expand Showdown Player Ranking cards showing Day 1-6 score boxes and totals, and removed the redundant Primary Main card and Make Primary option from the Account Hub Alts tab."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.32",
+    "version": "3.4.33",
     "latestChanges": [
+      "v3.4.33: Added Showdown mobile Day 1-6 cards and cleaned up Account Hub Alts tab (removed Primary card and Make Primary)",
       "v3.4.32: Merged Leaderboards into Events with A+B Hybrid header, 2-tab Bear Trap (Spear Donations/Traps), boxed headers, and mobile rank cards",
       "v3.4.31: Added Option C Event Dropdown and instant sub-pills inside Alliance Leaderboards",
       "v3.4.30: Replaced mobile hamburger button with direct Settings gear icon on <= 768px screens",

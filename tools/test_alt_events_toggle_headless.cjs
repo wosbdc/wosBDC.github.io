@@ -449,7 +449,9 @@ async function runHeadlessBrowserTests() {
     });
     assert.strictEqual(menuCheck.isOpen, true, 'Clicking gear button must open alt settings menu');
     assert.strictEqual(menuCheck.cardZ, '60', 'Open menu must lift parent card z-index above neighbors');
-    assert(menuCheck.menuText.includes('Make Primary') && menuCheck.menuText.includes('Edit Profile') && menuCheck.menuText.includes('Unlink Alt'), 'Gear menu must include Make Primary, Edit Profile, and Unlink Alt');
+    assert(!menuCheck.menuText.includes('Make Primary') && menuCheck.menuText.includes('Edit Profile') && menuCheck.menuText.includes('Unlink Alt'), 'Gear menu must include Edit Profile and Unlink Alt without Make Primary');
+    const hasPrimaryMainCard = await page.evaluate(() => (document.getElementById('accountSubView')?.innerText || '').includes('Primary Main Character'));
+    assert.strictEqual(hasPrimaryMainCard, false, 'Account Hub Alts tab must not render Primary Main Character card');
     await page.evaluate(() => document.body.click());
     const menuClosed = await page.evaluate(() => document.getElementById('altSettingsMenu-345120987').style.display);
     assert.strictEqual(menuClosed, 'none', 'Clicking outside must close alt settings menu');

@@ -45408,76 +45408,6 @@ window.resetBearTrapEvent = async () => {
                 <button id="cancelAltBtn" style="background:transparent; border:1px solid var(--border); color:var(--text-muted); padding:6px 14px; border-radius:6px; cursor:pointer; font-size:12px;">Cancel</button>
             </div>
         </div>
-
-        <!-- Highlighted Primary Main Character Card -->
-        <div style="background:linear-gradient(135deg, rgba(234,179,8,0.12), rgba(15,23,42,0.9)); border:2px solid rgba(234,179,8,0.45); border-radius:18px; padding:18px; box-shadow:0 8px 30px rgba(0,0,0,0.5); margin-bottom:18px; display:flex; flex-direction:column; gap:14px; position:relative; overflow:hidden;">
-            <div style="position:absolute; top:0; right:0; background:linear-gradient(135deg, #eab308, #ca8a04); color:#000; font-size:10.5px; font-weight:800; padding:3px 12px 3px 14px; border-bottom-left-radius:12px; letter-spacing:0.5px; text-transform:uppercase;">
-                ⭐ Primary Main Character
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
-                <div style="display:flex; gap:12px; align-items:center; min-width:0;">
-                    <div style="width:56px; height:56px; border-radius:14px; border:2px solid #eab308; box-shadow:0 0 14px rgba(234,179,8,0.4); overflow:hidden; background:var(--bg-secondary); position:relative; cursor:pointer; flex-shrink:0;" onclick="window.openAvatarManagerModal('${currentUser.gameId || ''}', '${window.escapeHTML(currentChiefName)}')" title="Change or Sync Avatar">
-                        <img src="${avatarSrc}" style="width:100%; height:100%; object-fit:cover;" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(currentChiefName)}&background=eab308&color=000&bold=true&size=128';">
-                        <div style="position:absolute; inset:0; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity 0.2s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0'"><span style="font-size:16px;">✏️</span></div>
-                    </div>
-                    <div style="min-width:0; overflow:hidden;">
-                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                            <span style="font-size:17px; font-weight:bold; color:#ffffff; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;">${window.escapeHTML(currentChiefName)}</span>
-                            ${adminBadgeHtml}
-                        </div>
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px;">
-                            <span style="font-size:11px; color:#cbd5e1; font-family:monospace; background:rgba(0,0,0,0.4); padding:2px 7px; border-radius:6px; border:1px solid rgba(255,255,255,0.1);">
-                                ID: ${currentUser.gameId || 'Not Linked'}
-                            </span>
-                            ${primaryMemBadgeHtml}
-                            ${ tokenStatus.status === 'active' 
-                                ? `<span style="background:rgba(16,185,129,0.15); color:#10b981; border:1px solid rgba(16,185,129,0.4); padding:2px 7px; border-radius:6px; font-size:10.5px; font-weight:bold; cursor:pointer;" onclick="window.openAccountHubVerifyModal()" title="30-Day Sync Active (${tokenStatus.daysLeft}d left)">🛡️ 30d Sync (${tokenStatus.daysLeft}d)</span>`
-                                : `<button onclick="window.openAccountHubVerifyModal()" style="background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.4); padding:2px 7px; border-radius:6px; font-size:10.5px; font-weight:bold; cursor:pointer;">⚠️ Setup Sync</button>`
-                            }
-                        </div>
-                    </div>
-                </div>
-                <div style="flex-shrink:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    ${primaryMemActionBtnHtml}
-                    <span style="border:1px solid rgba(16,185,129,0.4); color:#10b981; background:rgba(16,185,129,0.15); border-radius:8px; padding:4px 10px; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; gap:4px;">🎁 Auto Redeem</span>
-                </div>
-            </div>
-            <!-- Primary Main Card 3-Column Metrics Bar -->
-            <div style="display:grid; grid-template-columns: 1.35fr 0.82fr 0.83fr; gap:10px; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.06); border-radius:14px; padding:10px 12px; align-items:center;">
-                <!-- Featured Centerpiece Furnace Box -->
-                <div class="furnace-metric-box gold">
-                    <div style="font-size:10px; color:#fde047; text-transform:uppercase; letter-spacing:0.8px; font-weight:800; margin-bottom:2px; display:flex; align-items:center; gap:4px;">
-                        <span>🔥</span> <span>Furnace</span>
-                    </div>
-                    <div style="display:flex; align-items:center; justify-content:center; min-height:56px; width:100%;">
-                        ${window.getFurnaceIconHtml(furnaceLevelStr, 82)}
-                    </div>
-                </div>
-                <!-- Joined Tile -->
-                <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:8px 6px; background:rgba(255,255,255,0.025); border-radius:10px; border:1px solid rgba(255,255,255,0.04); min-height:86px;">
-                    <div style="font-size:10px; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:3px;">
-                        <span>🗓️</span> <span>Joined</span>
-                    </div>
-                    <div style="font-size:12px; font-weight:bold; color:#e2e8f0; line-height:1.2; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; max-width:100%;" title="${(joinedDateStr && joinedDateStr !== 'N/A') ? joinedDateStr : 'Active'}">
-                        ${(joinedDateStr && joinedDateStr !== 'N/A') ? joinedDateStr : 'Active'}
-                    </div>
-                </div>
-                <!-- Active Tile -->
-                <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:8px 6px; background:rgba(255,255,255,0.025); border-radius:10px; border:1px solid rgba(255,255,255,0.04); min-height:86px;">
-                    <div style="font-size:10px; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:3px;">
-                        <span>⏱️</span> <span>Active</span>
-                    </div>
-                    <div style="font-size:12px; font-weight:bold; color:#38bdf8; line-height:1.2; white-space:nowrap;" title="${timeActiveStr}">
-                        ${timeActiveStr}
-                    </div>
-                </div>
-            </div>
-            <div style="display:flex; gap:8px; align-items:center; border-top:1px solid rgba(255,255,255,0.06); padding-top:10px; flex-wrap:wrap;">
-                <button onclick="window.openEditProfileHubModal();" style="flex:1; min-width:110px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#fff; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px;">✏️ Edit Profile</button>
-                <button onclick="window.handleSyncCenturyGamesProfile();" style="flex:1; min-width:110px; background:rgba(6,182,212,0.15); border:1px solid #06b6d4; color:#06b6d4; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px;">🔄 Sync Data</button>
-                <button onclick="window.openAccountHubVerifyModal();" style="background:linear-gradient(135deg, #0ea5e9, #0284c7); color:#fff; border:none; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px;">🔑 30-Day Token</button>
-            </div>
-        </div>
     `;
          
     if (links.length > 0) {
@@ -45627,7 +45557,7 @@ window.resetBearTrapEvent = async () => {
                                           style="width:28px; height:26px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.14); color:#cbd5e1; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:0.2s;"
                                           onmouseover="this.style.background='rgba(6,182,212,0.16)'; this.style.borderColor='rgba(6,182,212,0.45)'; this.style.color='#22d3ee';"
                                           onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.14)'; this.style.color='#cbd5e1';"
-                                          title="Alt Account Actions (Sync, Make Primary, Edit, Unlink)">
+                                          title="Alt Account Actions (Sync, Edit, Unlink)">
                                       ⚙️
                                   </button>
                                   <div id="altSettingsMenu-${cleanGid}" class="alt-settings-dropdown" role="menu" style="display:none; position:absolute; right:0; top:calc(100% + 6px); background:#111827; border:1px solid rgba(6,182,212,0.35); border-radius:12px; box-shadow:0 16px 36px rgba(0,0,0,0.85), 0 0 18px rgba(6,182,212,0.12); min-width:195px; padding:6px; z-index:9999; backdrop-filter:blur(14px);">
@@ -45641,7 +45571,6 @@ window.resetBearTrapEvent = async () => {
                                           ? `<button type="button" role="menuitem" onclick="window.closeAllAltSettingsMenus(); window.handleSyncAltProfile('${cleanGid}', null)" style="width:100%; background:transparent; border:none; border-radius:7px; padding:8px 10px; font-size:12px; font-weight:600; color:#22d3ee; cursor:pointer; display:flex; align-items:center; gap:8px; text-align:left;" onmouseover="this.style.background='rgba(6,182,212,0.14)'" onmouseout="this.style.background='transparent'"><span>🔄</span><span>Sync Data</span></button>`
                                           : `<button type="button" role="menuitem" onclick="window.closeAllAltSettingsMenus(); window.openAltVerifyModal('${cleanGid}')" style="width:100%; background:transparent; border:none; border-radius:7px; padding:8px 10px; font-size:12px; font-weight:600; color:#38bdf8; cursor:pointer; display:flex; align-items:center; gap:8px; text-align:left;" onmouseover="this.style.background='rgba(14,165,233,0.14)'" onmouseout="this.style.background='transparent'"><span>⚡</span><span>Setup 30-Day Token</span></button>`
                                       }
-                                      <button type="button" role="menuitem" onclick="window.closeAllAltSettingsMenus(); window.promptSwapPrimaryAccount('${cleanGid}', '${window.escapeHTML(altName)}')" style="width:100%; background:transparent; border:none; border-radius:7px; padding:8px 10px; font-size:12px; font-weight:600; color:#eab308; cursor:pointer; display:flex; align-items:center; gap:8px; text-align:left;" onmouseover="this.style.background='rgba(234,179,8,0.14)'" onmouseout="this.style.background='transparent'"><span>⭐️</span><span>Make Primary</span></button>
                                       <button type="button" role="menuitem" onclick="window.closeAllAltSettingsMenus(); window.openEditAltProfileModal('${cleanGid}', '${window.escapeHTML(altName)}')" style="width:100%; background:transparent; border:none; border-radius:7px; padding:8px 10px; font-size:12px; font-weight:600; color:#e2e8f0; cursor:pointer; display:flex; align-items:center; gap:8px; text-align:left;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='transparent'"><span>✏️</span><span>Edit Profile</span></button>
                                       <div style="height:1px; background:rgba(255,255,255,0.08); margin:4px 0;"></div>
                                       <button type="button" role="menuitem" onclick="window.closeAllAltSettingsMenus(); window.unlinkAltAccountPrompt('${cleanGid}')" style="width:100%; background:transparent; border:none; border-radius:7px; padding:8px 10px; font-size:12px; font-weight:600; color:#ef4444; cursor:pointer; display:flex; align-items:center; gap:8px; text-align:left;" onmouseover="this.style.background='rgba(239,68,68,0.15)'" onmouseout="this.style.background='transparent'"><span>🗑️</span><span>Unlink Alt</span></button>
@@ -48967,10 +48896,10 @@ window.resetBearTrapEvent = async () => {
            pDayHeaders += `<th style="border-right: 1px solid rgba(255,255,255,0.08); text-align:center;"><span style="background:rgba(255,255,255,0.05); padding:3px 10px; border-radius:6px; font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">Day ${i}</span></th>`;
        }
        
-       let playersCard = `<div class="card"><div class="card-title">🏆 Player Rankings</div><div class="card-table-scroll" style="overflow-x:auto; width:100%; border-radius:8px; border:1px solid var(--border);"><table style="min-width:700px; border-collapse:collapse;"><thead><tr>
-          <th style="position:sticky; left:0; background:var(--card-bg); z-index:6; width:45px;">Rank</th><th style="position:sticky; left:45px; background:var(--card-bg); z-index:6; box-shadow: 1px 0 0 var(--border); max-width:120px;">Name</th><th style="border-right: 1px solid rgba(255,255,255,0.12); text-align:center;">Total Score</th>${pDayHeaders}
-       </tr></thead><tbody>`;
-       
+       let playersCard = `<div class="card lb-section-box lb-accent-cyan"><div class="lb-section-head"><span class="lb-section-title">🏆 Player Rankings</span><span class="lb-section-badge">DAY 1–6</span></div><div class="lb-section-body">`;
+       let mobilePlayerCardsHtml = '';
+       let tableBodyRowsHtml = '';
+
        let currentPRank = 1;
         players.forEach((p, index) => {
             if (index > 0) {
@@ -48987,19 +48916,52 @@ window.resetBearTrapEvent = async () => {
             else if (currentPRank === 3) rankDisplay = `🥉 3${tieBadge}`;
             
             let dayCells = '';
+            let dayBoxesHtml = '';
             for (let di = 1; di <= 6; di++) {
                 let val = p['d' + di] || 0;
+                let topScore = (topPlayers && topPlayers['d' + di]) ? topPlayers['d' + di].score : 0;
+                let isDayTop = val > 0 && topScore > 0 && val === topScore;
                 dayCells += `<td style="border-right: 1px solid rgba(255,255,255,0.06); text-align:center;">${val > 0 ? val.toLocaleString() : '-'}</td>`;
+                dayBoxesHtml += `<div class="sd-day-box${isDayTop ? ' is-top' : ''}"><div class="sd-day-label">${isDayTop ? '👑 ' : ''}Day ${di}</div><div class="sd-day-val">${val > 0 ? val.toLocaleString() : '—'}</div></div>`;
             }
-            
-            playersCard += `<tr>
+
+            const totalFormatted = p.total > 0 ? p.total.toLocaleString() : '0';
+            mobilePlayerCardsHtml += `
+              <details class="sd-player-card" data-player-name="${escapeHTML((p.name || '').toLowerCase())}">
+                <summary class="sd-player-summary">
+                  <div class="lb-mobile-rank-left">
+                    <span class="lb-mobile-rank-pos">${rankDisplay}</span>
+                    <div style="min-width:0;">
+                      <div class="lb-mobile-rank-name">${escapeHTML(p.name || '')}</div>
+                      <div class="lb-mobile-rank-sub">${p.horns || 0} Horns • ${p.wins || 0} Wins</div>
+                    </div>
+                  </div>
+                  <div style="text-align:right; flex-shrink:0;">
+                    <div class="lb-mobile-rank-val">${totalFormatted}</div>
+                    <div class="sd-player-chevron">Day 1–6 <span class="sd-chevron-arrow">▾</span></div>
+                  </div>
+                </summary>
+                <div class="sd-player-days-wrap">
+                  <div class="sd-day-grid">${dayBoxesHtml}</div>
+                  <div class="sd-player-total-bar">
+                    <span style="color:var(--text-muted);">Total Score</span>
+                    <span style="color:#67e8f9;">${totalFormatted}</span>
+                  </div>
+                </div>
+              </details>
+            `;
+
+            tableBodyRowsHtml += `<tr>
                <td style="font-weight:bold; color:var(--text-muted); position:sticky; left:0; background:var(--card-bg); z-index:2; text-align:center;">${rankDisplay}</td>
                <td style="position:sticky; left:45px; background:var(--card-bg); z-index:2; box-shadow: 1px 0 0 var(--border); max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${formatCell(p.name)}</td>
-               <td style="font-weight:bold; border-right: 1px solid rgba(255,255,255,0.12); text-align:center;">${p.total > 0 ? p.total.toLocaleString() : '0'}</td>
+               <td style="font-weight:bold; border-right: 1px solid rgba(255,255,255,0.12); text-align:center;">${totalFormatted}</td>
                ${dayCells}
             </tr>`;
         });
-        playersCard += `</tbody></table></div></div>`;
+        playersCard += `<div id="sdMobilePlayerCards" class="lb-mobile-rank-list">${mobilePlayerCardsHtml}</div>`;
+        playersCard += `<div class="card-table-scroll lb-desktop-table-wrap" style="overflow-x:auto; width:100%; border-radius:8px; border:1px solid var(--border);"><table style="min-width:700px; border-collapse:collapse;"><thead><tr>
+          <th style="position:sticky; left:0; background:var(--card-bg); z-index:6; width:45px;">Rank</th><th style="position:sticky; left:45px; background:var(--card-bg); z-index:6; box-shadow: 1px 0 0 var(--border); max-width:120px;">Name</th><th style="border-right: 1px solid rgba(255,255,255,0.12); text-align:center;">Total Score</th>${pDayHeaders}
+        </tr></thead><tbody>${tableBodyRowsHtml}</tbody></table></div></div></div>`;
         
         html += allianceCard + playersCard + `</div>`;
         const showdownHeader = window.renderUnifiedEventHeaderHtml ? window.renderUnifiedEventHeaderHtml('showdown', 'live') : '';
@@ -56576,7 +56538,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.32";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.33";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

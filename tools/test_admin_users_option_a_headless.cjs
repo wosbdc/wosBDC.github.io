@@ -1071,9 +1071,35 @@ async function runHeadlessVerification() {
     assert.strictEqual(bearTrapsCheck.allVisibleAreWins, true, 'Traps tab must show Bear Trap wins cards');
     assert.strictEqual(bearTrapsCheck.trapsPillActive, true, 'Traps tab must have .active class');
 
-    // Switch Unified Event Dropdown to Showdown (Live Data -> Leaderboard -> Goals)
+    // Switch Unified Event Dropdown to Showdown (Live Data -> Expand Player Day 1-6 -> Leaderboard -> Goals)
     await page.select('#unifiedEventSelect', 'showdown');
-    await page.waitForFunction(() => document.getElementById('unifiedEventSelect')?.value === 'showdown' && document.querySelector('.ue-mode-tab[data-ue-tab="leaderboard"]'), { timeout: 5000 });
+    await page.waitForFunction(() => document.getElementById('unifiedEventSelect')?.value === 'showdown' && document.querySelector('#sdMobilePlayerCards .sd-player-card'), { timeout: 5000 });
+    const sdCardBefore = await page.evaluate(() => {
+      const wrap = document.getElementById('sdMobilePlayerCards');
+      const card = wrap?.querySelector('.sd-player-card');
+      return {
+        wrapVisible: wrap ? getComputedStyle(wrap).display !== 'none' : false,
+        initiallyClosed: card ? !card.open : false
+      };
+    });
+    assert.strictEqual(sdCardBefore.wrapVisible, true, '#sdMobilePlayerCards must be visible at 375px');
+    assert.strictEqual(sdCardBefore.initiallyClosed, true, 'Showdown player cards must start collapsed');
+    await page.$eval('#sdMobilePlayerCards .sd-player-summary', el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.click('#sdMobilePlayerCards .sd-player-summary');
+    const sdCardAfter = await page.evaluate(() => {
+      const card = document.querySelector('#sdMobilePlayerCards .sd-player-card');
+      return {
+        isOpen: Boolean(card?.open),
+        dayBoxCount: card ? card.querySelectorAll('.sd-day-box').length : 0,
+        hasTotalBar: Boolean(card?.querySelector('.sd-player-total-bar')),
+        overflow375: document.documentElement.scrollWidth > window.innerWidth
+      };
+    });
+    assert.strictEqual(sdCardAfter.isOpen, true, 'Tapping Showdown player summary must expand Day 1-6 card');
+    assert.strictEqual(sdCardAfter.dayBoxCount, 6, 'Expanded Showdown card must show all 6 Day boxes');
+    assert.strictEqual(sdCardAfter.hasTotalBar, true, 'Expanded Showdown card must show Total Score bar');
+    assert.strictEqual(sdCardAfter.overflow375, false, 'Expanded Showdown player card at 375px must have 0 horizontal overflow');
+
     await page.click('.ue-mode-tab[data-ue-tab="leaderboard"]');
     await page.waitForFunction(() => document.querySelector('#lbSubPills button[data-lb-sub="goals"]'), { timeout: 5000 });
     await page.click('#lbSubPills button[data-lb-sub="goals"]');

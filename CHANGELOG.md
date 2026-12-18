@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.33] - 2026-12-18
+- 🔥 **Showdown Mobile**: Added expandable Day 1-6 score boxes.
+- 🛡️ **Account Hub**: Removed Primary card and Make Primary.
+
 ## [3.4.32] - 2026-12-18
 - 🏆 **Unified Events**: Merged leaderboards into event pages.
 - 📱 **Mobile Ranks**: Added boxed cards without sideways scroll.
