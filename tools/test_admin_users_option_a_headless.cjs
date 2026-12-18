@@ -1118,18 +1118,36 @@ async function runHeadlessVerification() {
       console.log('  ℹ️ Live showdown_live has 0 player rows right now; skipping live card expand (Vault .sd-player-card expand verified below)');
     }
 
-    // Verify Showdown Archive Vault mobile boxed cards ('all' + archived event) at 375px
+    // Static guard: Showdown archivePayload must persist live Enemy scores & Daily Winners
+    const mainJsSrcForArchive = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+    assert(
+      mainJsSrcForArchive.includes('enemyAlliance: { name: enemyName, eventDate: dateLabel, scores: savedEnemyScores }'),
+      'archivePayload must save live savedEnemyScores instead of empty {}'
+    );
+    assert(
+      mainJsSrcForArchive.includes('winners: savedWinners'),
+      'archivePayload must save computed winners for Showdown archives'
+    );
+
+    // Verify Showdown Archive Vault mobile boxed cards ('all' + archived event) at 375px with 25 rows
     const vaultAllCheck = await page.evaluate(() => {
+      const players = Array.from({ length: 25 }, (_, i) => ({
+        name: i === 0 ? 'BrianDCox' : (i === 1 ? 'Goku' : `Chief_${i + 1}`),
+        total: (25 - i) * 1000,
+        d1: i === 0 ? 1200 : 200,
+        d2: i === 1 ? 1500 : 200,
+        d3: i === 0 ? 1600 : 200,
+        d4: i === 1 ? 1400 : 200,
+        d5: i === 0 ? 1100 : 200,
+        d6: i === 0 ? 1800 : 200
+      }));
       window._sdHistoryState = {
         historyObj: {
           '1770000000000': {
-            date: 'Dec 01, 2026',
-            enemyAlliance: { name: '[WWA] Warriors', scores: { d1: 1000, d2: 2000, d3: 1500, d4: 500, d5: 800, d6: 1200 } },
-            winners: { d1: 'BrianDCox', d2: 'Goku', d3: 'BrianDCox', d4: 'Goku', d5: 'BrianDCox', d6: 'BrianDCox' },
-            players: [
-              { name: 'BrianDCox', total: 5000, d1: 1200, d2: 800, d3: 1600, d4: 200, d5: 600, d6: 600 },
-              { name: 'Goku', total: 3500, d1: 500, d2: 1500, d3: 300, d4: 400, d5: 300, d6: 500 }
-            ]
+            date: 'Aug 1 – Aug 7, 2026',
+            enemyAlliance: { name: '[TEST] Rivals', scores: { d1: 1000, d2: 2000, d3: 1500, d4: 500, d5: 800, d6: 1200 } },
+            winners: {},
+            players
           }
         },
         historyRows: [],
@@ -1141,16 +1159,20 @@ async function runHeadlessVerification() {
       host.innerHTML = window.buildVaultModalContent('all', false);
       document.body.appendChild(host);
       const mobileList = document.getElementById('sdVaultAllTimeMobile');
+      const allTimeRows = mobileList ? Array.from(mobileList.querySelectorAll('.lb-mobile-rank-row')) : [];
+      const minRowHeight = allTimeRows.length > 0 ? Math.min(...allTimeRows.map(r => r.getBoundingClientRect().height)) : 0;
       const desktopWrap = host.querySelector('.lb-desktop-table-wrap');
       return {
         mobileVisible: mobileList ? getComputedStyle(mobileList).display !== 'none' : false,
-        rankRows: mobileList ? mobileList.querySelectorAll('.lb-mobile-rank-row').length : 0,
+        rankRows: allTimeRows.length,
+        minRowHeight,
         desktopHidden: desktopWrap ? getComputedStyle(desktopWrap).display === 'none' : false,
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
     });
     assert.strictEqual(vaultAllCheck.mobileVisible, true, '#sdVaultAllTimeMobile must be visible at 375px');
-    assert(vaultAllCheck.rankRows >= 2, `Vault all-time mobile list must render rank rows: ${JSON.stringify(vaultAllCheck)}`);
+    assert(vaultAllCheck.rankRows >= 25, `Vault all-time mobile list must render 25 rank rows: ${JSON.stringify(vaultAllCheck)}`);
+    assert(vaultAllCheck.minRowHeight >= 44, `Vault all-time mobile rows must not squish below 44px: ${JSON.stringify(vaultAllCheck)}`);
     assert.strictEqual(vaultAllCheck.desktopHidden, true, 'Vault all-time desktop table must be hidden at 375px');
     assert.strictEqual(vaultAllCheck.overflow375, false, 'Vault all-time mobile (375px) must have 0 horizontal overflow');
 
@@ -1159,16 +1181,26 @@ async function runHeadlessVerification() {
       host.innerHTML = window.buildVaultModalContent('1770000000000', false);
       const totals = document.getElementById('sdVaultMobileTotals');
       const dayGrid = document.getElementById('sdVaultMobileDayGrid');
-      const card = document.querySelector('#sdVaultMobilePlayerCards .sd-player-card');
+      const cards = Array.from(document.querySelectorAll('#sdVaultMobilePlayerCards .sd-player-card'));
+      const minCardHeight = cards.length > 0 ? Math.min(...cards.map(c => c.getBoundingClientRect().height)) : 0;
+      const clippedCount = cards.filter(c => c.scrollHeight > c.clientHeight + 2).length;
       return {
         totalBoxes: totals ? totals.querySelectorAll('.sd-progress-total-card').length : 0,
         dayBoxes: dayGrid ? dayGrid.querySelectorAll('.sd-progress-day-card').length : 0,
-        cardCollapsed: card ? !card.open : false,
+        mvpCount: dayGrid ? dayGrid.querySelectorAll('.sd-pday-mvp').length : 0,
+        cardCount: cards.length,
+        minCardHeight,
+        clippedCount,
+        cardCollapsed: cards[0] ? !cards[0].open : false,
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
     });
     assert.strictEqual(vaultCycleBefore.totalBoxes, 2, 'Vault mobile VS Totals must show 2 boxes');
     assert.strictEqual(vaultCycleBefore.dayBoxes, 6, 'Vault mobile Daily Winners grid must show 6 boxes');
+    assert.strictEqual(vaultCycleBefore.mvpCount, 6, `Vault mobile Daily Winners must auto-derive all 6 winners: ${JSON.stringify(vaultCycleBefore)}`);
+    assert.strictEqual(vaultCycleBefore.cardCount, 25, 'Vault mobile must render all 25 player cards');
+    assert(vaultCycleBefore.minCardHeight >= 44, `Vault mobile player cards must not squish below 44px: ${JSON.stringify(vaultCycleBefore)}`);
+    assert.strictEqual(vaultCycleBefore.clippedCount, 0, `Vault mobile player cards must have zero vertical clipping: ${JSON.stringify(vaultCycleBefore)}`);
     assert.strictEqual(vaultCycleBefore.cardCollapsed, true, 'Vault player cards must start collapsed');
     assert.strictEqual(vaultCycleBefore.overflow375, false, 'Vault cycle mobile (375px) must have 0 horizontal overflow');
 
@@ -1182,6 +1214,14 @@ async function runHeadlessVerification() {
         hasTotalBar: Boolean(card?.querySelector('.sd-player-total-bar')),
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
+      // Verify Edit Archive modal opens with all 6 Enemy score inputs pre-filled
+      window.openEditShowdownArchiveModal('1770000000000', 'Aug 1 – Aug 7, 2026', '[TEST] Rivals');
+      const editModal = document.getElementById('editShowdownArchiveModal');
+      res.editModalOpened = Boolean(editModal);
+      res.editEnemyD1 = document.getElementById('editSdArchD1')?.value || '';
+      res.editEnemyD6 = document.getElementById('editSdArchD6')?.value || '';
+      res.editInputCount = [1,2,3,4,5,6].filter(d => Boolean(document.getElementById('editSdArchD' + d))).length;
+      editModal?.remove();
       document.getElementById('__vaultTestHost')?.remove();
       return res;
     });
@@ -1189,6 +1229,10 @@ async function runHeadlessVerification() {
     assert.strictEqual(vaultCycleAfter.dayBoxCount, 6, 'Expanded Vault card must show 6 Day boxes');
     assert.strictEqual(vaultCycleAfter.hasTotalBar, true, 'Expanded Vault card must show Total Score bar');
     assert.strictEqual(vaultCycleAfter.overflow375, false, 'Expanded Vault player card (375px) must have 0 horizontal overflow');
+    assert.strictEqual(vaultCycleAfter.editModalOpened, true, 'openEditShowdownArchiveModal must render #editShowdownArchiveModal');
+    assert.strictEqual(vaultCycleAfter.editInputCount, 6, 'Edit Archive modal must contain all 6 Enemy score inputs');
+    assert.strictEqual(vaultCycleAfter.editEnemyD1, '1000', 'Edit Archive modal D1 input must be pre-filled');
+    assert.strictEqual(vaultCycleAfter.editEnemyD6, '1200', 'Edit Archive modal D6 input must be pre-filled');
 
     await page.click('.ue-mode-tab[data-ue-tab="leaderboard"]');
     await page.waitForFunction(() => document.querySelector('#lbSubPills button[data-lb-sub="goals"]'), { timeout: 5000 });

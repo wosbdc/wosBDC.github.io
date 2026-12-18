@@ -16796,12 +16796,25 @@ window.showResetAndArchiveEventModal = async () => {
         const sleep = ms => new Promise(r => setTimeout(r, ms));
 
         try {
-            // Stage 1: Fetch live scores
+            // Stage 1: Fetch live scores & enemy metadata
             updateStep(1, 'running', '🔄 Fetching...', 10);
             await sleep(500);
-            const liveSnap = await get(ref(db, 'showdown_live'));
+            const [liveSnap, metaSnapForArchive] = await Promise.all([
+                get(ref(db, 'showdown_live')),
+                get(ref(db, 'showdown_meta')).catch(() => null)
+            ]);
             let liveData = (liveSnap && liveSnap.exists() && liveSnap.val()) ? liveSnap.val() : {};
             if (liveData && liveData.error) delete liveData.error;
+            const liveMetaVal = (metaSnapForArchive && metaSnapForArchive.exists() && metaSnapForArchive.val()) ? metaSnapForArchive.val() : {};
+            const rawEnemyScores = (liveMetaVal.enemyAlliance && liveMetaVal.enemyAlliance.scores && typeof liveMetaVal.enemyAlliance.scores === 'object') ? liveMetaVal.enemyAlliance.scores : {};
+            const savedEnemyScores = {
+                d1: Number(rawEnemyScores.d1) || 0,
+                d2: Number(rawEnemyScores.d2) || 0,
+                d3: Number(rawEnemyScores.d3) || 0,
+                d4: Number(rawEnemyScores.d4) || 0,
+                d5: Number(rawEnemyScores.d5) || 0,
+                d6: Number(rawEnemyScores.d6) || 0
+            };
 
             let pList = [];
             let lowerPMap = {};
@@ -16834,12 +16847,32 @@ window.showResetAndArchiveEventModal = async () => {
                 ["", "", "", "", "", "", "", "", "", ""]
             ];
 
+            const savedWinners = {};
+            for (let di = 1; di <= 6; di++) {
+                const existingWin = liveMetaVal.winners && liveMetaVal.winners['d' + di];
+                if (existingWin) {
+                    savedWinners['d' + di] = existingWin;
+                } else {
+                    let topP = null;
+                    let topScore = 0;
+                    pList.forEach(p => {
+                        const s = Number(p['d' + di]) || 0;
+                        if (s > topScore) {
+                            topScore = s;
+                            topP = p.name;
+                        }
+                    });
+                    if (topP) savedWinners['d' + di] = topP;
+                }
+            }
+
             const archivePayload = {
                 date: dateLabel,
                 eventDate: dateLabel,
                 timestamp: timestamp,
                 players: pList.map((p, idx) => ({ rank: idx + 1, name: p.name, d1: p.d1, d2: p.d2, d3: p.d3, d4: p.d4, d5: p.d5, d6: p.d6, total: p.total })),
-                enemyAlliance: { name: enemyName, eventDate: dateLabel, scores: {} },
+                enemyAlliance: { name: enemyName, eventDate: dateLabel, scores: savedEnemyScores },
+                winners: savedWinners,
                 tableRows: tableRows
             };
             updateStep(1, 'done', '✅ Done', 25);
@@ -17656,41 +17689,114 @@ window.openShowdownPasteImporterModal = () => {
 window.openQuickPasteModal = window.openShowdownPasteImporterModal;
 
 window.openEditShowdownArchiveModal = async (archiveKey, currentDate, currentEnemy) => {
-    let newDate = await window.customPrompt("Enter new Date (e.g. Aug 1 - Aug 7, 2026):", currentDate);
-    if (!newDate) return;
-    let newEnemy = await window.customPrompt("Enter new Enemy Name:", currentEnemy);
-    if (!newEnemy) return;
-    
-    try {
-        let updates = {};
-        let metaPath = `showdown_meta/history/${archiveKey}`;
-        let histPath = `showdown_history/${archiveKey}`;
-        let actPath = `activity_history_archives/showdown_${archiveKey}`;
-        
-        const paths = [metaPath, histPath, actPath];
-        let foundPath = null;
-        for (let p of paths) {
-            let snap = await get(ref(db, p)).catch(()=>null);
-            if (snap && snap.exists()) {
-                foundPath = p;
-                break;
+    const existing = document.getElementById('editShowdownArchiveModal');
+    if (existing) existing.remove();
+
+    const histEntry = (window._sdHistoryState && window._sdHistoryState.historyObj && window._sdHistoryState.historyObj[archiveKey]) || {};
+    const eScores = (histEntry.enemyAlliance && histEntry.enemyAlliance.scores) || {};
+    const safeDate = escapeHTML(currentDate || histEntry.date || histEntry.eventDate || '');
+    const safeEnemy = escapeHTML(currentEnemy || (histEntry.enemyAlliance && histEntry.enemyAlliance.name) || '');
+
+    const modal = document.createElement('div');
+    modal.id = 'editShowdownArchiveModal';
+    modal.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.82); backdrop-filter:blur(6px); z-index:10020; display:flex; justify-content:center; align-items:center; padding:16px; box-sizing:border-box;';
+    const dayInputs = [1, 2, 3, 4, 5, 6].map(d => {
+        const val = Number(eScores['d' + d]) || 0;
+        return `<div style="display:flex; flex-direction:column; gap:4px;">
+            <label for="editSdArchD${d}" style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Day ${d}</label>
+            <input id="editSdArchD${d}" type="text" inputmode="numeric" value="${val}" placeholder="0" style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:rgba(15,23,42,0.8); color:var(--text-main); font-size:13px; font-family:var(--mono);" />
+        </div>`;
+    }).join('');
+
+    modal.innerHTML = `
+        <div style="background:var(--card-bg); border:1px solid rgba(255,215,0,0.35); border-radius:14px; width:100%; max-width:440px; overflow:hidden; box-shadow:0 12px 40px rgba(0,0,0,0.65);">
+            <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                <div style="font-size:15px; font-weight:800; color:#FFD700;">✏️ Edit Archive Details & Enemy Scores</div>
+                <button type="button" onclick="document.getElementById('editShowdownArchiveModal')?.remove()" style="background:rgba(255,255,255,0.1); border:none; color:var(--text-main); width:28px; height:28px; border-radius:50%; font-size:14px; cursor:pointer;">✕</button>
+            </div>
+            <div style="padding:18px 20px; display:flex; flex-direction:column; gap:14px;">
+                <div style="display:flex; flex-direction:column; gap:5px;">
+                    <label for="editSdArchDate" style="font-size:12px; font-weight:700; color:var(--text-muted);">Event Date</label>
+                    <input id="editSdArchDate" type="text" value="${safeDate}" placeholder="e.g. Aug 1 - Aug 7, 2026" style="width:100%; box-sizing:border-box; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:rgba(15,23,42,0.8); color:var(--text-main); font-size:13px;" />
+                </div>
+                <div style="display:flex; flex-direction:column; gap:5px;">
+                    <label for="editSdArchEnemy" style="font-size:12px; font-weight:700; color:var(--text-muted);">Enemy Alliance Name</label>
+                    <input id="editSdArchEnemy" type="text" value="${safeEnemy}" placeholder="[TAG] Alliance Name" style="width:100%; box-sizing:border-box; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:rgba(15,23,42,0.8); color:var(--text-main); font-size:13px;" />
+                </div>
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                    <div style="font-size:12px; font-weight:700; color:var(--text-muted);">Enemy Alliance Day 1–6 Scores</div>
+                    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;">${dayInputs}</div>
+                </div>
+            </div>
+            <div style="padding:14px 20px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:10px; background:rgba(255,255,255,0.02);">
+                <button type="button" onclick="document.getElementById('editShowdownArchiveModal')?.remove()" style="padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:transparent; color:var(--text-muted); font-size:12.5px; font-weight:700; cursor:pointer;">Cancel</button>
+                <button type="button" id="editSdArchSaveBtn" style="padding:8px 16px; border-radius:8px; border:1px solid rgba(16,185,129,0.45); background:rgba(16,185,129,0.2); color:#10b981; font-size:12.5px; font-weight:800; cursor:pointer;">💾 Save Changes</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+
+    const saveBtn = document.getElementById('editSdArchSaveBtn');
+    if (saveBtn) {
+        saveBtn.onclick = async () => {
+            const newDate = (document.getElementById('editSdArchDate')?.value || '').trim();
+            const newEnemy = (document.getElementById('editSdArchEnemy')?.value || '').trim();
+            if (!newDate || !newEnemy) {
+                if (window.showToast) window.showToast("Date and Enemy Name are required.", "error");
+                return;
             }
-        }
-        
-        if (foundPath) {
-            updates[`${foundPath}/date`] = newDate;
-            updates[`${foundPath}/enemyAlliance/name`] = newEnemy;
-            await update(ref(db), updates);
-            if (window.showToast) window.showToast("Archive details updated!", "success");
-            
-            if (window.openShowdownArchiveVaultModal) {
-               window.openShowdownArchiveVaultModal(archiveKey);
+            const parseScore = (id) => {
+                const raw = (document.getElementById(id)?.value || '').replace(/,/g, '').trim();
+                const n = parseInt(raw, 10);
+                return Number.isFinite(n) && n >= 0 ? n : 0;
+            };
+            const newScores = {
+                d1: parseScore('editSdArchD1'),
+                d2: parseScore('editSdArchD2'),
+                d3: parseScore('editSdArchD3'),
+                d4: parseScore('editSdArchD4'),
+                d5: parseScore('editSdArchD5'),
+                d6: parseScore('editSdArchD6')
+            };
+
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+            try {
+                let updates = {};
+                let metaPath = `showdown_meta/history/${archiveKey}`;
+                let histPath = `showdown_history/${archiveKey}`;
+                let actPath = `activity_history_archives/showdown_${archiveKey}`;
+                const paths = [metaPath, histPath, actPath];
+                let foundPath = null;
+                for (let p of paths) {
+                    let snap = await get(ref(db, p)).catch(()=>null);
+                    if (snap && snap.exists()) {
+                        foundPath = p;
+                        break;
+                    }
+                }
+                if (foundPath) {
+                    updates[`${foundPath}/date`] = newDate;
+                    updates[`${foundPath}/eventDate`] = newDate;
+                    updates[`${foundPath}/enemyAlliance/name`] = newEnemy;
+                    updates[`${foundPath}/enemyAlliance/scores`] = newScores;
+                    await update(ref(db), updates);
+                    modal.remove();
+                    if (window.showToast) window.showToast("Archive details & Enemy scores updated!", "success");
+                    if (window.openShowdownArchiveVaultModal) {
+                        window.openShowdownArchiveVaultModal(archiveKey, true);
+                    }
+                } else {
+                    if (window.showToast) window.showToast("Could not find archive in database to edit.", "error");
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = '💾 Save Changes';
+                }
+            } catch(err) {
+                if (window.showToast) window.showToast("Error updating archive: " + err.message, "error");
+                saveBtn.disabled = false;
+                saveBtn.textContent = '💾 Save Changes';
             }
-        } else {
-             if (window.showToast) window.showToast("Could not find archive in database to edit.", "error");
-        }
-    } catch(err) {
-        if (window.showToast) window.showToast("Error updating archive: " + err.message, "error");
+        };
     }
 };
 
@@ -17820,7 +17926,7 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
         });
 
         mainContent = `${allTimeMvpHtml}
-            <div class="lb-mobile-rank-list" id="sdVaultAllTimeMobile" style="max-height:55vh; overflow-y:auto;">${mobileAllTimeCards}</div>
+            <div class="lb-mobile-rank-list" id="sdVaultAllTimeMobile">${mobileAllTimeCards}</div>
             <div class="lb-desktop-table-wrap">
               <div class="card-table-scroll" style="max-height:55vh;">
                  <table style="min-width: max-content; width: 100%; text-align:left;"><thead><tr>
@@ -17924,7 +18030,21 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
                 </div>
                 ${mvpBannerHtml}`;
 
-            let w = entry.winners || {};
+            let w = Object.assign({}, entry.winners || {});
+            for (let d = 1; d <= 6; d++) {
+                if (!w['d' + d]) {
+                    let bestName = '';
+                    let bestVal = 0;
+                    archivedPlayers.forEach(p => {
+                        const val = Number(p['d' + d]) || 0;
+                        if (val > bestVal) {
+                            bestVal = val;
+                            bestName = p.name || '';
+                        }
+                    });
+                    if (bestName) w['d' + d] = bestName;
+                }
+            }
             let hasWinners = w.d1 || w.d2 || w.d3 || w.d4 || w.d5 || w.d6;
 
             let ourDays = [1, 2, 3, 4, 5, 6].map(d => archivedPlayers.reduce((sum, p) => sum + (p['d' + d] || 0), 0));
@@ -17984,7 +18104,7 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
                 <div class="lb-mobile-rank-list" id="sdVaultMobileDayGrid" style="margin-bottom:14px;">
                   <div class="sd-progress-day-grid">${mobileDayCardsHtml}</div>
                 </div>
-                <div class="lb-mobile-rank-list" id="sdVaultMobilePlayerCards" style="max-height:50vh; overflow-y:auto;">${mobileVaultPlayerCards}</div>
+                <div class="lb-mobile-rank-list" id="sdVaultMobilePlayerCards">${mobileVaultPlayerCards}</div>
                 <div class="lb-desktop-table-wrap">
                   <div class="card-table-scroll" style="max-height:50vh;">
                      <table style="min-width: max-content; width: 100%; text-align:left;"><thead>`;
@@ -56967,7 +57087,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.40";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.41";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.41] - 2026-12-18
+- 📱 Fixed squished player cards in Showdown Archive Vault
+- 💾 Showdown archiving now saves Enemy Day 1–6 scores
+- 🏆 Auto-display Daily Winners and edit Enemy scores in Vault
+
 ## [3.4.40] - 2026-12-18
 - ⚔️ **Showdown**: Added mobile boxed Alliance Progress cards.
 - 🏆 **Showdown Vault**: Added mobile boxed score cards.

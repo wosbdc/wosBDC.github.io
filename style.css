@@ -3887,6 +3887,7 @@ dialog.udb-drawer-dialog::backdrop {
 
 .lb-mobile-rank-row {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -3939,6 +3940,7 @@ dialog.udb-drawer-dialog::backdrop {
 
 /* Showdown Mobile Expandable Player Ranking Cards */
 .sd-player-card {
+  flex-shrink: 0;
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.22);
   background: rgba(15, 23, 42, 0.6);

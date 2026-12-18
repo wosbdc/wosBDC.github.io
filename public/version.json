@@ -1,14 +1,15 @@
 {
-  "version": "3.4.40",
+  "version": "3.4.41",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.40",
+  "title": "What's New in v3.4.41",
   "notes": [
-    "Added smartphone boxed Alliance Progress layout (2-col Total Scoreboard + 2x3 Day 1-6 boxes) in Showdown, and filtered Home My Event Checklist to show only active events."
+    "Fixed squished player cards in the Showdown Archive Vault on mobile, saved live Enemy Day 1-6 scores and Daily Winners when archiving, and added Enemy Day 1-6 score editing in the Admin Vault modal."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.40",
+    "version": "3.4.41",
     "latestChanges": [
+      "v3.4.41: Fixed squished mobile Vault player cards, saved live Enemy Day 1-6 scores & Daily Winners on archive, and added Enemy score editor",
       "v3.4.40: Added Showdown mobile boxed Alliance Progress (2 Totals + 2x3 Day boxes) and active-only Home Event Checklist",
       "v3.4.39: Hid waiting/idle events from Home Live Alliance Pulse (shows only active events)",
       "v3.4.38: Built Home Hybrid V1 (My Checklist + 4-Event Live Pulse + modern News cards) and updated guest header title to WOS",
