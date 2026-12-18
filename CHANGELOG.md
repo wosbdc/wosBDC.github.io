@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.42] - 2026-12-18
+- 📜 Sorted Showdown Vault archives newest to oldest by date
+- 🧹 Removed calendar emoji from Showdown Vault dropdown
+- ↩️ Fixed Restore to Live closing the Vault modal
+
 ## [3.4.41] - 2026-12-18
 - 📱 Fixed squished player cards in Showdown Archive Vault
 - 💾 Showdown archiving now saves Enemy Day 1–6 scores

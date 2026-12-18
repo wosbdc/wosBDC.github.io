@@ -17143,7 +17143,7 @@ window.restoreSpecificShowdownArchive = async (archiveKey, btnEl = null) => {
         
         if (window.showToast) window.showToast("Archive restored to live successfully!", "success");
         if (window.renderShowdownTracker) {
-            let vModal = document.getElementById('sdArchiveVaultModal');
+            let vModal = document.getElementById('showdownArchiveVaultModal') || document.getElementById('sdArchiveVaultModal');
             if (vModal) vModal.remove();
             window.renderShowdownTracker();
         }
@@ -17861,13 +17861,34 @@ window.openShowdownArchiveVaultModal = async (initialKey = 'all', isAdminMode = 
 window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
     const { historyObj, historyRows, livePlayers } = window._sdHistoryState;
 
-    const archiveKeys = Object.keys(historyObj).sort((a,b) => Number(b) - Number(a));
+    const parseArchiveSortTs = (key) => {
+        const entry = historyObj[key] || {};
+        const raw = String(entry.date || entry.eventDate || '').trim();
+        if (!raw) return Number(key) || 0;
+        const yearMatch = raw.match(/\b(20\d{2})\b/);
+        const fallbackYear = new Date(Number(key) || Date.now()).getFullYear();
+        const year = yearMatch ? Number(yearMatch[1]) : fallbackYear;
+        const startPart = raw.split(/[-–—]/)[0].trim();
+        const mdMatch = startPart.match(/^(\d{1,2})\/(\d{1,2})/);
+        if (mdMatch) {
+            return Date.UTC(year, Number(mdMatch[1]) - 1, Number(mdMatch[2]));
+        }
+        const cleaned = startPart
+            .replace(/\bSept\b/gi, 'Sep')
+            .replace(/(\d+)(st|nd|rd|th)\b/gi, '$1')
+            .replace(/,/g, ' ')
+            .trim();
+        const withYear = /\b20\d{2}\b/.test(cleaned) ? cleaned : `${cleaned}, ${year}`;
+        const parsed = Date.parse(withYear);
+        return Number.isFinite(parsed) ? parsed : (Number(key) || 0);
+    };
+    const archiveKeys = Object.keys(historyObj).sort((a, b) => (parseArchiveSortTs(b) - parseArchiveSortTs(a)) || (Number(b) - Number(a)));
     let optionsHtml = archiveKeys.length > 0 ? `<option value="all" ${activeKey === 'all' ? 'selected' : ''}>🌟 All-Time Combined Leaderboard</option>` : `<option value="none">📂 Vault Empty (No Saved Archives)</option>`;
     archiveKeys.forEach(key => {
         let entry = historyObj[key];
         let dStr = (entry && entry.date) ? entry.date : new Date(Number(key) || key).toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'});
         let enemyName = (entry && entry.enemyAlliance && entry.enemyAlliance.name) ? entry.enemyAlliance.name : 'Enemy Alliance';
-        optionsHtml += `<option value="${key}" ${activeKey === String(key) ? 'selected' : ''}>📅 Event: ${dStr} (vs ${escapeHTML(enemyName)})</option>`;
+        optionsHtml += `<option value="${key}" ${activeKey === String(key) ? 'selected' : ''}>Event: ${dStr} (vs ${escapeHTML(enemyName)})</option>`;
     });
 
     let mainContent = "";
@@ -18019,7 +18040,7 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
                 <div style="background: linear-gradient(135deg, rgba(6,182,212,0.1) 0%, rgba(6,182,212,0.02) 100%); border: 1px solid rgba(6,182,212,0.3); border-radius: 12px; padding: 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 5px;">
                   <div style="display:flex; align-items:center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
                     <div style="display:flex; align-items:center; gap:10px;">
-                      <span style="color: var(--accent); font-size: 12px; font-weight: bold; text-transform: uppercase;">📅 Event Date: ${dStr}</span>
+                      <span style="color: var(--accent); font-size: 12px; font-weight: bold; text-transform: uppercase;">Event Date: ${dStr}</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
                       ${resultBadge}
@@ -18152,7 +18173,7 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
     return `
         <div style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:rgba(255,255,255,0.03); padding:12px 18px; border-radius:10px; border:1px solid var(--border);">
             <div style="font-weight:bold; font-size:13px; color:var(--text-main); display:flex; align-items:center; gap:8px;">
-                <span>📅 Select Event Archive:</span>
+                <span>Select Event Archive:</span>
             </div>
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                 <select style="padding:8px 14px; border-radius:8px; border:1px solid var(--accent); background:var(--card-bg); color:var(--text-main); font-size:13px; font-weight:bold; cursor:pointer; min-width:0; width:100%; max-width:340px;" onchange="window.switchVaultModalView(this.value)">
@@ -57087,7 +57108,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.41";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.42";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

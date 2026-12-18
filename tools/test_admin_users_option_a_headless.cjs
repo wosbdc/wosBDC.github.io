@@ -1129,6 +1129,11 @@ async function runHeadlessVerification() {
       'archivePayload must save computed winners for Showdown archives'
     );
 
+    assert(
+      mainJsSrcForArchive.includes("document.getElementById('showdownArchiveVaultModal') || document.getElementById('sdArchiveVaultModal')"),
+      'restoreSpecificShowdownArchive must close #showdownArchiveVaultModal'
+    );
+
     // Verify Showdown Archive Vault mobile boxed cards ('all' + archived event) at 375px with 25 rows
     const vaultAllCheck = await page.evaluate(() => {
       const players = Array.from({ length: 25 }, (_, i) => ({
@@ -1148,7 +1153,10 @@ async function runHeadlessVerification() {
             enemyAlliance: { name: '[TEST] Rivals', scores: { d1: 1000, d2: 2000, d3: 1500, d4: 500, d5: 800, d6: 1200 } },
             winners: {},
             players
-          }
+          },
+          '1785088929123': { date: 'Jun 1st – 7th 2026', enemyAlliance: { name: '[RED]Army', scores: {} }, players: [] },
+          '1785088926123': { date: 'June 22 – June 28, 2026', enemyAlliance: { name: '[NYd]', scores: {} }, players: [] },
+          '1797627774925': { date: '12/7-12/13', enemyAlliance: { name: '[eBz]', scores: {} }, players: [] }
         },
         historyRows: [],
         livePlayers: [{ name: 'BrianDCox', horns: 1, wins: 2, total: 1000 }]
@@ -1162,11 +1170,14 @@ async function runHeadlessVerification() {
       const allTimeRows = mobileList ? Array.from(mobileList.querySelectorAll('.lb-mobile-rank-row')) : [];
       const minRowHeight = allTimeRows.length > 0 ? Math.min(...allTimeRows.map(r => r.getBoundingClientRect().height)) : 0;
       const desktopWrap = host.querySelector('.lb-desktop-table-wrap');
+      const optionTexts = Array.from(host.querySelectorAll('select option')).map(o => o.textContent.trim());
       return {
         mobileVisible: mobileList ? getComputedStyle(mobileList).display !== 'none' : false,
         rankRows: allTimeRows.length,
         minRowHeight,
         desktopHidden: desktopWrap ? getComputedStyle(desktopWrap).display === 'none' : false,
+        optionTexts,
+        hasCalendarEmojiInOptions: optionTexts.some(t => t.includes('📅')),
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
     });
@@ -1174,6 +1185,11 @@ async function runHeadlessVerification() {
     assert(vaultAllCheck.rankRows >= 25, `Vault all-time mobile list must render 25 rank rows: ${JSON.stringify(vaultAllCheck)}`);
     assert(vaultAllCheck.minRowHeight >= 44, `Vault all-time mobile rows must not squish below 44px: ${JSON.stringify(vaultAllCheck)}`);
     assert.strictEqual(vaultAllCheck.desktopHidden, true, 'Vault all-time desktop table must be hidden at 375px');
+    assert.strictEqual(vaultAllCheck.hasCalendarEmojiInOptions, false, `Vault dropdown options must not contain 📅 emoji: ${JSON.stringify(vaultAllCheck.optionTexts)}`);
+    const decIdx = vaultAllCheck.optionTexts.findIndex(t => t.includes('12/7-12/13'));
+    const jun22Idx = vaultAllCheck.optionTexts.findIndex(t => t.includes('June 22'));
+    const jun1Idx = vaultAllCheck.optionTexts.findIndex(t => t.includes('Jun 1st'));
+    assert(decIdx > 0 && jun22Idx > decIdx && jun1Idx > jun22Idx, `Vault dropdown must sort chronologically newest-first: ${JSON.stringify(vaultAllCheck.optionTexts)}`);
     assert.strictEqual(vaultAllCheck.overflow375, false, 'Vault all-time mobile (375px) must have 0 horizontal overflow');
 
     const vaultCycleBefore = await page.evaluate(() => {
