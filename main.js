@@ -24100,7 +24100,67 @@ https://tiny.cc/wosBDC`;
     attachEvents();
 };
 
+window.updateSdBotHubStatusPill = (state = 'idle', text = '') => {
+    const el = document.getElementById('sdBotHubAutoSyncStatus');
+    if (!el) return;
+    el.classList.remove('is-synced', 'is-pending', 'is-syncing');
+    if (state === 'synced') el.classList.add('is-synced');
+    else if (state === 'pending') el.classList.add('is-pending');
+    else if (state === 'syncing') el.classList.add('is-syncing');
+    if (text) el.textContent = text;
+};
+
+window.toggleSdAdminToolsMenu = (ev) => {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    const menu = document.getElementById('sdAdminToolsMenu');
+    if (!menu) return;
+    const willOpen = !menu.classList.contains('is-open');
+    menu.classList.toggle('is-open', willOpen);
+    if (willOpen && !window._sdAdminToolsDocBound) {
+        window._sdAdminToolsDocBound = true;
+        document.addEventListener('click', (e) => {
+            const m = document.getElementById('sdAdminToolsMenu');
+            const btn = document.getElementById('btnSdAdminToolsToggle');
+            if (m && m.classList.contains('is-open') && !m.contains(e.target) && (!btn || !btn.contains(e.target))) {
+                m.classList.remove('is-open');
+            }
+        });
+    }
+};
+
+window.closeSdAdminToolsMenu = () => {
+    const menu = document.getElementById('sdAdminToolsMenu');
+    if (menu) menu.classList.remove('is-open');
+};
+
+window.scheduleAutoBotHubShowdownSync = (delayMs = 30000) => {
+    const activeUser = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+    const isOfficer = (typeof window.isAdminUser === 'function' && window.isAdminUser(activeUser)) ||
+                      (typeof window.getAdminLevel === 'function' && ['R5', 'R4'].includes(window.getAdminLevel(activeUser))) ||
+                      Boolean(activeUser && activeUser.isAdmin);
+    if (!isOfficer) return;
+    if (window._sdAutoBotHubTimer) clearTimeout(window._sdAutoBotHubTimer);
+    window._sdAutoBotHubPending = true;
+    const secs = Math.max(1, Math.round(delayMs / 1000));
+    window.updateSdBotHubStatusPill('pending', `⏳ BotHub Auto-Sync in ${secs}s`);
+    window._sdAutoBotHubTimer = setTimeout(() => {
+        window.flushAutoBotHubShowdownSync();
+    }, delayMs);
+};
+
+window.flushAutoBotHubShowdownSync = () => {
+    if (!window._sdAutoBotHubPending) return;
+    if (window._sdAutoBotHubTimer) { clearTimeout(window._sdAutoBotHubTimer); window._sdAutoBotHubTimer = null; }
+    window._sdAutoBotHubPending = false;
+    window.updateSdBotHubStatusPill('syncing', '🔄 Syncing BotHub...');
+    if (typeof window.triggerBotHubShowdownSync === 'function') {
+        window.triggerBotHubShowdownSync(document.getElementById('btnTriggerBotHubSdSync'));
+    }
+};
+
 window.triggerBotHubShowdownSync = async (btnEl = null) => {
+    if (window._sdAutoBotHubTimer) { clearTimeout(window._sdAutoBotHubTimer); window._sdAutoBotHubTimer = null; }
+    window._sdAutoBotHubPending = false;
     const activeUser = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
     const isOfficer = (typeof window.isAdminUser === 'function' && window.isAdminUser(activeUser)) ||
                       (typeof window.getAdminLevel === 'function' && ['R5', 'R4'].includes(window.getAdminLevel(activeUser))) ||
@@ -24111,6 +24171,7 @@ window.triggerBotHubShowdownSync = async (btnEl = null) => {
     }
 
     const origHtml = btnEl ? btnEl.innerHTML : '';
+    window.updateSdBotHubStatusPill('syncing', '🔄 Syncing BotHub...');
     if (btnEl) {
         btnEl.disabled = true;
         btnEl.innerHTML = '⏳ Syncing BDC-SERVER...';
@@ -24141,6 +24202,8 @@ window.triggerBotHubShowdownSync = async (btnEl = null) => {
         if (!wrote) throw new Error('Could not queue Showdown sync request.');
 
         if (window.showToast) window.showToast(`🤖 Queued Showdown Day ${activeDay} sync on BDC-SERVER...`, "info");
+        const queuedTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        window.updateSdBotHubStatusPill('syncing', `⏳ Sync Queued • ${queuedTime}`);
 
         let unsub = null;
         let doneTimer = null;
@@ -24152,6 +24215,8 @@ window.triggerBotHubShowdownSync = async (btnEl = null) => {
             if (!val || val.requestId !== reqId) return;
             if (val.status === 'done') {
                 cleanup();
+                const doneTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                window.updateSdBotHubStatusPill('synced', `✅ BotHub Synced • ${doneTime}`);
                 if (btnEl) {
                     btnEl.innerHTML = '✅ BotHub Synced!';
                     setTimeout(() => { btnEl.disabled = false; btnEl.innerHTML = origHtml; }, 3000);
@@ -41595,40 +41660,60 @@ const views = {
           }
        });
        
-       const staticHorns = { d1: 1, d2: 2, d3: 2, d4: 2, d5: 2, d6: 4 };
-       
-       let html = `<div style="display:flex; flex-direction:column; gap:20px; max-width:800px; margin:0 auto; padding-bottom:40px; animation: fadeIn 0.3s ease;">
-         
-         <!-- Top Navigation Header -->
-         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid var(--accent); padding-bottom:12px;">
-           <div style="display:flex; align-items:center; gap:12px;">
-             <button onclick="if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
-               ⬅️ Back to Admin
-             </button>
-             <h2 style="margin:0; color:var(--text-main); font-size:22px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-               <span>⚔️ Showdown Data Entry</span>
-               ${eventDateVal ? `<span id="sdAdminHeaderDateBadge" style="font-size:12px; font-weight:600; color:var(--accent); background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.25); padding:2px 10px; border-radius:20px;">📅 ${escapeHTML(eventDateVal)}</span>` : '<span id="sdAdminHeaderDateBadge" style="display:none;"></span>'}
-             </h2>
-           </div>
-         </div>
-
-         <div class="card">
-            <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-               <div style="display:flex; align-items:center; gap:8px;">
-                 <span>Daily Player Scores</span>
-                 <span id="sdPlayerAutoSaveStatus" style="font-size:11.5px; font-weight:700; color:var(--text-muted); background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:6px; border:1px solid rgba(255,255,255,0.1); display:inline-flex; align-items:center; gap:4px;">⚡ Auto-Save Enabled</span>
-               </div>
-               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button onclick="window.runDatabaseNameCleanup(true)" style="background:linear-gradient(135deg, rgba(16,185,129,0.2) 0%, rgba(16,185,129,0.08) 100%); color:#10b981; border:1px solid rgba(16,185,129,0.4); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:4px;" title="Sanitize dirty names, remove Â artifacts, and sync all accounts across Firebase">🧹 Clean Names</button>
-                  <button onclick="window.restoreDefaultShowdownHistory()" style="background:rgba(255,215,0,0.15); color:#FFD700; border:1px solid rgba(255,215,0,0.4); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:4px;" title="Write original 5 historical cycles into Firebase RTDB">👑 Restore All 5 Cycles</button>
-                  <button onclick="window.openShowdownArchiveVaultModal('all', true)" style="background:linear-gradient(135deg, rgba(139,92,246,0.3) 0%, rgba(124,58,237,0.15) 100%); color:#a78bfa; border:1px solid rgba(139,92,246,0.5); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:4px;">📂 Vault Manager</button>
-                  <button onclick="window.showMissedDaysReportModal(this)" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--accent); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:4px;">📋 Missed Days Report</button>
-                  <button onclick="window.openShowdownDiscordPostModal()" style="background:linear-gradient(135deg, rgba(88,101,242,0.3) 0%, rgba(88,101,242,0.12) 100%); color:#818cf8; border:1px solid rgba(88,101,242,0.45); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:5px;" title="Open Showdown Daily Discord Post Hub">💬 Discord Post Hub</button>
-                  <button id="btnTriggerBotHubSdSync" onclick="window.triggerBotHubShowdownSync(this)" style="background:linear-gradient(135deg, rgba(6,182,212,0.28) 0%, rgba(6,182,212,0.1) 100%); color:#22d3ee; border:1px solid rgba(6,182,212,0.45); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:5px;" title="Queue remote Showdown sync on BDC-SERVER BotHub Pro">🤖 Sync BotHub</button>
-                  <button onclick="window.restoreLatestShowdownArchive()" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--accent); padding:4px 8px; border-radius:6px; cursor:pointer; font-size:12px;">↩️ Restore Choice</button>
-                  <button onclick="window.showResetEventModal()" style="background:linear-gradient(135deg, rgba(239,68,68,0.2) 0%, rgba(239,68,68,0.08) 100%); color:#ef4444; border:1px solid rgba(239,68,68,0.4); padding:4px 10px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:4px;">🔄 Reset Event</button>
-                </div>
+        const staticHorns = { d1: 1, d2: 2, d3: 2, d4: 2, d5: 2, d6: 4 };
+        const lastBotSyncTs = (meta && meta.bothub_last_sync && Number(meta.bothub_last_sync.completedAt)) || 0;
+        const initialBotSyncCls = lastBotSyncTs > 0 ? ' is-synced' : '';
+        const initialBotSyncLabel = lastBotSyncTs > 0
+            ? `✅ BotHub Synced • ${new Date(lastBotSyncTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+            : '🤖 BotHub Ready';
+        
+        let html = `<div style="display:flex; flex-direction:column; gap:20px; max-width:800px; margin:0 auto; padding-bottom:40px; animation: fadeIn 0.3s ease;">
+          
+          <!-- Top Navigation Header -->
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid var(--accent); padding-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <button onclick="if(window.flushAutoBotHubShowdownSync) window.flushAutoBotHubShowdownSync(); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
+                ⬅️ Back to Admin
+              </button>
+              <h2 style="margin:0; color:var(--text-main); font-size:22px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span>⚔️ Showdown Data Entry</span>
+                ${eventDateVal ? `<span id="sdAdminHeaderDateBadge" style="font-size:12px; font-weight:600; color:var(--accent); background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.25); padding:2px 10px; border-radius:20px;">${escapeHTML(eventDateVal)}</span>` : '<span id="sdAdminHeaderDateBadge" style="display:none;"></span>'}
+              </h2>
             </div>
+          </div>
+
+          <div class="card">
+             <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span>Daily Player Scores</span>
+                  <span id="sdPlayerAutoSaveStatus" style="font-size:11.5px; font-weight:700; color:var(--text-muted); background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:6px; border:1px solid rgba(255,255,255,0.1); display:inline-flex; align-items:center; gap:4px;">⚡ Auto-Save Enabled</span>
+                  <span id="sdBotHubAutoSyncStatus" class="sd-bothub-status-pill${initialBotSyncCls}">${initialBotSyncLabel}</span>
+                </div>
+                <div class="sd-admin-toolbar">
+                   <button type="button" class="sd-admin-btn is-cyan" onclick="window.showMissedDaysReportModal(this)">📋 Missed Days</button>
+                   <button type="button" id="btnTriggerBotHubSdSync" class="sd-admin-btn is-teal" onclick="window.triggerBotHubShowdownSync(this)" title="Queue remote Showdown sync on BDC-SERVER BotHub Pro">🤖 Sync BotHub</button>
+                   <button type="button" class="sd-admin-btn is-violet" onclick="window.openShowdownArchiveVaultModal('all', true)">📂 Vault</button>
+                   <div class="sd-admin-tools-wrap">
+                     <button type="button" id="btnSdAdminToolsToggle" class="sd-admin-btn is-slate" onclick="window.toggleSdAdminToolsMenu(event)">⋯ Tools ▾</button>
+                     <div id="sdAdminToolsMenu" class="sd-admin-tools-menu" role="menu">
+                       <button type="button" class="sd-admin-tools-item" onclick="window.closeSdAdminToolsMenu(); window.openShowdownDiscordPostModal()">
+                         <span style="font-size:16px;">📢</span>
+                         <div>
+                           <div class="sd-admin-tools-title">Post Hub</div>
+                           <div class="sd-admin-tools-sub">Discord & GateKeeper</div>
+                         </div>
+                       </button>
+                       <button type="button" class="sd-admin-tools-item is-danger" onclick="window.closeSdAdminToolsMenu(); window.showResetEventModal()">
+                         <span style="font-size:16px;">🔄</span>
+                         <div>
+                           <div class="sd-admin-tools-title">Reset Event</div>
+                           <div class="sd-admin-tools-sub">Archive & clear live scores</div>
+                         </div>
+                       </button>
+                     </div>
+                   </div>
+                 </div>
+             </div>
             <div style="background:rgba(255,255,255,0.02); padding:15px; border-radius:8px; border:1px solid var(--border); margin-bottom:10px;">
               <label style="display:block; margin-bottom:5px; font-weight:bold; color:var(--text-main);">Select Player</label>
               <input type="text" id="sdQuickSearchInput" placeholder="🔍 Quick-find player..." oninput="window.onSdQuickSearch(this.value)" style="width:100%; box-sizing:border-box; padding:9px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:14px; margin-bottom:8px;">
@@ -41883,6 +41968,9 @@ const views = {
              }
 
              window.recalcShowdownSummaryTable();
+             if (typeof window.scheduleAutoBotHubShowdownSync === 'function') {
+                window.scheduleAutoBotHubShowdownSync(30000);
+             }
           } catch(e) {
              console.error("Showdown score save error:", e);
              window.setSdStatus('sdPlayerAutoSaveStatus', '❌ Auto-save failed', '#ef4444');
@@ -41972,7 +42060,7 @@ const views = {
              const dateBadge = document.getElementById('sdAdminHeaderDateBadge');
              if (dateBadge) {
                 if (eventDate) {
-                   dateBadge.textContent = `📅 ${eventDate}`;
+                   dateBadge.textContent = eventDate;
                    dateBadge.style.display = 'inline-block';
                 } else {
                    dateBadge.style.display = 'none';
@@ -41982,6 +42070,9 @@ const views = {
              const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
              window.setSdStatus('sdEnemyAutoSaveStatus', `✅ Enemy settings saved (${nowTime})`, '#10b981');
              window.setSdStatus('sdMetaLiveIndicator', `✅ Saved to Firebase (${nowTime})`, '#10b981');
+             if (typeof window.scheduleAutoBotHubShowdownSync === 'function') {
+                window.scheduleAutoBotHubShowdownSync(30000);
+             }
 
              if (!isAutoSave) {
                 const logDesc = eventDate 
@@ -57200,7 +57291,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.43";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.44";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

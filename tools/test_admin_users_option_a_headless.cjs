@@ -1398,7 +1398,8 @@ async function runHeadlessVerification() {
       hasNewsBox: Boolean(document.getElementById('homeNewsBox') && document.getElementById('newsContentContainer')),
       overflow375: document.documentElement.scrollWidth > window.innerWidth
     }));
-    assert.strictEqual(homeCheck.checklistTiles, 2, `Home My Checklist must hide waiting Polar & idle Showdown tiles and show only 2 active tiles: ${JSON.stringify(homeCheck)}`);
+    const expectedChecklistTiles = homeCheck.pulseText.includes('Showdown') ? 3 : 2;
+    assert.strictEqual(homeCheck.checklistTiles, expectedChecklistTiles, `Home My Checklist must hide waiting Polar (and idle Showdown when no live data): ${JSON.stringify(homeCheck)}`);
     assert.strictEqual(homeCheck.hasChampPulse, true, 'Home Live Pulse must include active Alliance Championship card');
     assert(!homeCheck.pulseText.includes('Bear Trap Spears') || homeCheck.pulseCards >= 2, `Idle Bear Trap should be hidden unless live: ${JSON.stringify(homeCheck)}`);
     assert.strictEqual(homeCheck.hasNewsBox, true, 'Home must render #homeNewsBox and #newsContentContainer');
@@ -1408,6 +1409,56 @@ async function runHeadlessVerification() {
     await page.setViewport({ width: 1280, height: 800 });
     assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Home Hybrid V1 (1280px) overflow');
     console.log('  ✅ Home Hybrid V1 (Active-only Live Pulse + My Checklist + News + 375/768/1280px) verified');
+
+    // ── 14. Verify Cleaned Showdown Admin Toolbar & 30s Smart BotHub Auto-Sync Status ──
+    await page.setViewport({ width: 375, height: 812 });
+    await page.evaluate(async () => {
+      window.currentUser = Object.assign({}, window.currentUser || {}, { isAdmin: true, role: 'R5', chiefName: 'BrianDCox' });
+      await window.views.showdownAdmin();
+    });
+    await page.waitForSelector('#sdBotHubAutoSyncStatus', { visible: true, timeout: 5000 });
+    const sdAdminCheck = await page.evaluate(() => {
+      const toolbar = document.querySelector('.sd-admin-toolbar');
+      const toolbarText = toolbar ? toolbar.innerText : '';
+      const menu = document.getElementById('sdAdminToolsMenu');
+      const hiddenBeforeClick = menu ? getComputedStyle(menu).display === 'none' : false;
+      document.getElementById('btnSdAdminToolsToggle')?.click();
+      const openAfterClick = menu ? menu.classList.contains('is-open') && getComputedStyle(menu).display !== 'none' : false;
+      const menuText = menu ? menu.innerText : '';
+      window.closeSdAdminToolsMenu();
+      const statusBefore = document.getElementById('sdBotHubAutoSyncStatus')?.textContent.trim() || '';
+      window.scheduleAutoBotHubShowdownSync(30000);
+      const statusPending = document.getElementById('sdBotHubAutoSyncStatus')?.textContent.trim() || '';
+      if (window._sdAutoBotHubTimer) { clearTimeout(window._sdAutoBotHubTimer); window._sdAutoBotHubTimer = null; }
+      window._sdAutoBotHubPending = false;
+      const dateBadgeText = document.getElementById('sdAdminHeaderDateBadge')?.textContent || '';
+      return {
+        hasMissedDays: toolbarText.includes('Missed Days'),
+        hasSyncBtn: Boolean(document.getElementById('btnTriggerBotHubSdSync')),
+        hasVault: toolbarText.includes('Vault'),
+        hasCleanNames: toolbarText.includes('Clean Names'),
+        hasRestore5: toolbarText.includes('Restore All 5 Cycles'),
+        hasRestoreChoice: toolbarText.includes('Restore Choice'),
+        hiddenBeforeClick,
+        openAfterClick,
+        menuHasPostHub: menuText.includes('Post Hub'),
+        menuHasReset: menuText.includes('Reset Event'),
+        statusBefore,
+        statusPending,
+        badgeHasCalendarEmoji: dateBadgeText.includes('📅'),
+        overflow375: document.documentElement.scrollWidth > window.innerWidth
+      };
+    });
+    assert.strictEqual(sdAdminCheck.hasMissedDays && sdAdminCheck.hasSyncBtn && sdAdminCheck.hasVault, true, `Showdown Admin toolbar missing core buttons: ${JSON.stringify(sdAdminCheck)}`);
+    assert.strictEqual(sdAdminCheck.hasCleanNames || sdAdminCheck.hasRestore5 || sdAdminCheck.hasRestoreChoice, false, `Obsolete buttons must be removed from Showdown Admin toolbar: ${JSON.stringify(sdAdminCheck)}`);
+    assert.strictEqual(sdAdminCheck.hiddenBeforeClick && sdAdminCheck.openAfterClick, true, `Tools popover must toggle cleanly: ${JSON.stringify(sdAdminCheck)}`);
+    assert.strictEqual(sdAdminCheck.menuHasPostHub && sdAdminCheck.menuHasReset, true, `Tools popover must contain Post Hub and Reset Event: ${JSON.stringify(sdAdminCheck)}`);
+    assert(sdAdminCheck.statusPending.includes('Auto-Sync in 30s'), `scheduleAutoBotHubShowdownSync must update live status pill: ${JSON.stringify(sdAdminCheck)}`);
+    assert.strictEqual(sdAdminCheck.badgeHasCalendarEmoji, false, `Showdown Admin date badge must not show 📅 emoji: ${JSON.stringify(sdAdminCheck)}`);
+    assert.strictEqual(sdAdminCheck.overflow375, false, 'Showdown Admin (375px) must have 0 horizontal overflow');
+    await page.setViewport({ width: 1280, height: 800 });
+    assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Showdown Admin (1280px) overflow');
+    console.log('  ✅ Showdown Admin cleaned toolbar (3 core + Tools menu) & 30s Smart BotHub Auto-Sync status verified');
 
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);

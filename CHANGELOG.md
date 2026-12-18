@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.44] - 2026-12-18
+- 🧹 Cleaned Showdown Admin toolbar into 3 buttons plus Tools
+- 🤖 Added 30-second smart auto-sync to WOS Bot Hub
+- ✅ Added live BotHub sync status indicator in Showdown
+
 ## [3.4.43] - 2026-12-18
 - 📱 Redesigned Showdown Vault picker with mobile Bottom Sheet
 - ⚔️ Added All-Time and By Event quick toggle bar
