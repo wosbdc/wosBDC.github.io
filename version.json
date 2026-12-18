@@ -1,14 +1,15 @@
 {
-  "version": "3.4.42",
+  "version": "3.4.43",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.42",
+  "title": "What's New in v3.4.43",
   "notes": [
-    "Sorted Showdown Archive Vault dropdown chronologically newest-to-oldest, removed the calendar emoji from the dropdown and headers, and fixed Restore to Live so it closes the Vault modal."
+    "Redesigned the Showdown Archive Vault selector with Option A: All-Time / By Event toggle tabs, a tappable 2-line selector card, and a sleek mobile Bottom Sheet with Victory/Defeat badges."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.42",
+    "version": "3.4.43",
     "latestChanges": [
+      "v3.4.43: Replaced native Showdown Vault dropdown with Option A selector card, All-Time/By Event tabs, and mobile Bottom Sheet with Victory/Defeat badges",
       "v3.4.42: Sorted Showdown Vault archives newest-to-oldest, removed calendar emoji from Vault dropdown/headers, and fixed Restore to Live closing modal",
       "v3.4.41: Fixed squished mobile Vault player cards, saved live Enemy Day 1-6 scores & Daily Winners on archive, and added Enemy score editor",
       "v3.4.40: Added Showdown mobile boxed Alliance Progress (2 Totals + 2x3 Day boxes) and active-only Home Event Checklist",

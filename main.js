@@ -17882,14 +17882,31 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
         const parsed = Date.parse(withYear);
         return Number.isFinite(parsed) ? parsed : (Number(key) || 0);
     };
+    const cleanVaultEnemyName = (name) => {
+        const s = String(name || 'Enemy Alliance').trim();
+        return (s.startsWith('(') && s.endsWith(')') && s.length > 2) ? s.slice(1, -1).trim() : s;
+    };
     const archiveKeys = Object.keys(historyObj).sort((a, b) => (parseArchiveSortTs(b) - parseArchiveSortTs(a)) || (Number(b) - Number(a)));
-    let optionsHtml = archiveKeys.length > 0 ? `<option value="all" ${activeKey === 'all' ? 'selected' : ''}>🌟 All-Time Combined Leaderboard</option>` : `<option value="none">📂 Vault Empty (No Saved Archives)</option>`;
-    archiveKeys.forEach(key => {
-        let entry = historyObj[key];
-        let dStr = (entry && entry.date) ? entry.date : new Date(Number(key) || key).toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'});
-        let enemyName = (entry && entry.enemyAlliance && entry.enemyAlliance.name) ? entry.enemyAlliance.name : 'Enemy Alliance';
-        optionsHtml += `<option value="${key}" ${activeKey === String(key) ? 'selected' : ''}>Event: ${dStr} (vs ${escapeHTML(enemyName)})</option>`;
-    });
+    window._sdHistoryState.sortedKeys = archiveKeys;
+    const isAllMode = activeKey === 'all' || archiveKeys.length === 0;
+    const activeEntry = !isAllMode ? (historyObj[activeKey] || null) : null;
+    const activeDateStr = activeEntry
+        ? (activeEntry.date || new Date(Number(activeKey) || activeKey).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }))
+        : '';
+    const activeEnemyClean = activeEntry
+        ? cleanVaultEnemyName(activeEntry.enemyAlliance && activeEntry.enemyAlliance.name)
+        : '';
+    const activePlayerCount = activeEntry && Array.isArray(activeEntry.players) ? activeEntry.players.length : 0;
+    const selectorTitle = archiveKeys.length === 0
+        ? '📂 Vault Empty'
+        : (isAllMode ? '🌟 All-Time Combined' : escapeHTML(activeDateStr));
+    const selectorSub = archiveKeys.length === 0
+        ? 'No saved archives yet'
+        : (isAllMode
+            ? `${archiveKeys.length} Archived Events • Horns & Scores`
+            : `vs ${escapeHTML(activeEnemyClean)} • ${activePlayerCount} Chiefs`);
+    const firstEventKey = archiveKeys[0] || 'all';
+    const byEventTargetKey = isAllMode ? firstEventKey : activeKey;
 
     let mainContent = "";
 
@@ -18171,19 +18188,94 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
     }
 
     return `
-        <div style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:rgba(255,255,255,0.03); padding:12px 18px; border-radius:10px; border:1px solid var(--border);">
-            <div style="font-weight:bold; font-size:13px; color:var(--text-main); display:flex; align-items:center; gap:8px;">
-                <span>Select Event Archive:</span>
+        <div style="margin-bottom:18px;">
+            <div class="sd-vault-mode-tabs">
+                <button type="button" class="sd-vault-mode-tab${isAllMode ? ' is-active' : ''}" data-vault-mode="all" onclick="window.switchVaultModalView('all')">🌟 All-Time</button>
+                <button type="button" class="sd-vault-mode-tab${!isAllMode ? ' is-active' : ''}" data-vault-mode="event" onclick="window.switchVaultModalView('${byEventTargetKey}')">⚔️ By Event</button>
             </div>
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <select style="padding:8px 14px; border-radius:8px; border:1px solid var(--accent); background:var(--card-bg); color:var(--text-main); font-size:13px; font-weight:bold; cursor:pointer; min-width:0; width:100%; max-width:340px;" onchange="window.switchVaultModalView(this.value)">
-                    ${optionsHtml}
-                </select>
-                ${adminVaultActions}
-            </div>
+            <button type="button" id="sdVaultSelectorCard" class="sd-vault-selector-card" onclick="window.openShowdownVaultPickerSheet()">
+                <div class="sd-vault-sel-info">
+                    <div class="sd-vault-sel-title">${selectorTitle}</div>
+                    <div class="sd-vault-sel-sub">${selectorSub}</div>
+                </div>
+                <span class="sd-vault-change-btn">Change ▾</span>
+            </button>
+            ${adminVaultActions ? `<div style="margin-top:10px; display:flex; justify-content:flex-end;">${adminVaultActions}</div>` : ''}
         </div>
         <div>${mainContent}</div>
     `;
+};
+
+window.openShowdownVaultPickerSheet = () => {
+    const existing = document.getElementById('sdVaultPickerSheetOverlay');
+    if (existing) existing.remove();
+    const state = window._sdHistoryState || {};
+    const historyObj = state.historyObj || {};
+    const sortedKeys = Array.isArray(state.sortedKeys) ? state.sortedKeys : Object.keys(historyObj);
+    const activeKey = String(state.activeFilter || 'all');
+    const cleanEnemy = (name) => {
+        const s = String(name || 'Enemy Alliance').trim();
+        return (s.startsWith('(') && s.endsWith(')') && s.length > 2) ? s.slice(1, -1).trim() : s;
+    };
+
+    const allRowHtml = `
+        <button type="button" class="sd-vault-sheet-row${activeKey === 'all' ? ' is-active' : ''}" data-vault-key="all" onclick="document.getElementById('sdVaultPickerSheetOverlay')?.remove(); window.switchVaultModalView('all');">
+            <div class="sd-vault-sheet-row-info">
+                <div class="sd-vault-sheet-row-title">🌟 All-Time Combined Leaderboard</div>
+                <div class="sd-vault-sheet-row-sub">${sortedKeys.length} Archived Events • All-Time Horns & Scores</div>
+            </div>
+            <span class="sd-vault-sheet-badge is-neutral">${sortedKeys.length} Events</span>
+        </button>`;
+
+    const eventRowsHtml = sortedKeys.map(key => {
+        const entry = historyObj[key] || {};
+        const dStr = entry.date || new Date(Number(key) || key).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+        const enemyName = cleanEnemy(entry.enemyAlliance && entry.enemyAlliance.name);
+        const eScores = (entry.enemyAlliance && entry.enemyAlliance.scores) || {};
+        const enemyTotal = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6'].reduce((s, d) => s + (Number(eScores[d]) || 0), 0);
+        const players = Array.isArray(entry.players) ? entry.players : [];
+        const ourTotal = players.reduce((s, p) => s + (Number(p.total) || 0), 0);
+        let badgeCls = 'is-neutral';
+        let badgeText = `${players.length} Chiefs`;
+        if (enemyTotal > 0 || ourTotal > 0) {
+            if (enemyTotal === 0 && ourTotal > 0) {
+                badgeCls = 'is-neutral';
+                badgeText = 'No Enemy';
+            } else if (ourTotal > enemyTotal) {
+                badgeCls = 'is-win';
+                badgeText = 'VICTORY';
+            } else if (enemyTotal > ourTotal) {
+                badgeCls = 'is-loss';
+                badgeText = 'DEFEAT';
+            }
+        }
+        return `
+            <button type="button" class="sd-vault-sheet-row${activeKey === String(key) ? ' is-active' : ''}" data-vault-key="${key}" onclick="document.getElementById('sdVaultPickerSheetOverlay')?.remove(); window.switchVaultModalView('${key}');">
+                <div class="sd-vault-sheet-row-info">
+                    <div class="sd-vault-sheet-row-title">${escapeHTML(dStr)}</div>
+                    <div class="sd-vault-sheet-row-sub">vs ${escapeHTML(enemyName)}</div>
+                </div>
+                <span class="sd-vault-sheet-badge ${badgeCls}">${badgeText}</span>
+            </button>`;
+    }).join('');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'sdVaultPickerSheetOverlay';
+    overlay.className = 'sd-vault-sheet-overlay';
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+    overlay.innerHTML = `
+        <div class="sd-vault-sheet" role="dialog" aria-modal="true" aria-label="Select Showdown Archive">
+            <div class="sd-vault-sheet-handle"></div>
+            <div class="sd-vault-sheet-head">
+                <div class="sd-vault-sheet-title">Select Showdown Archive</div>
+                <button type="button" class="sd-vault-sheet-close" onclick="document.getElementById('sdVaultPickerSheetOverlay')?.remove()">✕</button>
+            </div>
+            <div class="sd-vault-sheet-list">
+                ${sortedKeys.length > 0 ? allRowHtml + eventRowsHtml : '<div style="text-align:center; padding:24px; color:var(--text-muted); font-size:13px;">No saved archives yet.</div>'}
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
 };
 
 window.switchVaultModalView = (key) => {
@@ -57108,7 +57200,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.42";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.43";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

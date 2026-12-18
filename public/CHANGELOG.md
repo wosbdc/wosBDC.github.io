@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.43] - 2026-12-18
+- 📱 Redesigned Showdown Vault picker with mobile Bottom Sheet
+- ⚔️ Added All-Time and By Event quick toggle bar
+- ✨ Cleaned archive labels with Victory and Defeat badges
+
 ## [3.4.42] - 2026-12-18
 - 📜 Sorted Showdown Vault archives newest to oldest by date
 - 🧹 Removed calendar emoji from Showdown Vault dropdown

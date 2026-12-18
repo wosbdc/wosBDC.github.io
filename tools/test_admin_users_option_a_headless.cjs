@@ -1155,7 +1155,7 @@ async function runHeadlessVerification() {
             players
           },
           '1785088929123': { date: 'Jun 1st – 7th 2026', enemyAlliance: { name: '[RED]Army', scores: {} }, players: [] },
-          '1785088926123': { date: 'June 22 – June 28, 2026', enemyAlliance: { name: '[NYd]', scores: {} }, players: [] },
+          '1785088926123': { date: 'June 22 – June 28, 2026', enemyAlliance: { name: '([NYd] シトリン)', scores: {} }, players: [] },
           '1797627774925': { date: '12/7-12/13', enemyAlliance: { name: '[eBz]', scores: {} }, players: [] }
         },
         historyRows: [],
@@ -1170,14 +1170,27 @@ async function runHeadlessVerification() {
       const allTimeRows = mobileList ? Array.from(mobileList.querySelectorAll('.lb-mobile-rank-row')) : [];
       const minRowHeight = allTimeRows.length > 0 ? Math.min(...allTimeRows.map(r => r.getBoundingClientRect().height)) : 0;
       const desktopWrap = host.querySelector('.lb-desktop-table-wrap');
-      const optionTexts = Array.from(host.querySelectorAll('select option')).map(o => o.textContent.trim());
+      const nativeSelectCount = host.querySelectorAll('select').length;
+      const hasModeTabs = Boolean(host.querySelector('.sd-vault-mode-tabs'));
+      const hasSelectorCard = Boolean(document.getElementById('sdVaultSelectorCard'));
+      window.openShowdownVaultPickerSheet();
+      const sheet = document.getElementById('sdVaultPickerSheetOverlay');
+      const sheetRows = sheet ? Array.from(sheet.querySelectorAll('.sd-vault-sheet-row')).map(r => r.textContent.replace(/\s+/g, ' ').trim()) : [];
+      const sheetOverflow = document.documentElement.scrollWidth > window.innerWidth;
+      sheet?.remove();
       return {
         mobileVisible: mobileList ? getComputedStyle(mobileList).display !== 'none' : false,
         rankRows: allTimeRows.length,
         minRowHeight,
         desktopHidden: desktopWrap ? getComputedStyle(desktopWrap).display === 'none' : false,
-        optionTexts,
-        hasCalendarEmojiInOptions: optionTexts.some(t => t.includes('📅')),
+        nativeSelectCount,
+        hasModeTabs,
+        hasSelectorCard,
+        sheetOpened: Boolean(sheet),
+        sheetRows,
+        hasCalendarEmojiInSheet: sheetRows.some(t => t.includes('📅')),
+        hasDoubleParenNyd: sheetRows.some(t => t.includes('([NYd]')),
+        sheetOverflow,
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
     });
@@ -1185,11 +1198,17 @@ async function runHeadlessVerification() {
     assert(vaultAllCheck.rankRows >= 25, `Vault all-time mobile list must render 25 rank rows: ${JSON.stringify(vaultAllCheck)}`);
     assert(vaultAllCheck.minRowHeight >= 44, `Vault all-time mobile rows must not squish below 44px: ${JSON.stringify(vaultAllCheck)}`);
     assert.strictEqual(vaultAllCheck.desktopHidden, true, 'Vault all-time desktop table must be hidden at 375px');
-    assert.strictEqual(vaultAllCheck.hasCalendarEmojiInOptions, false, `Vault dropdown options must not contain 📅 emoji: ${JSON.stringify(vaultAllCheck.optionTexts)}`);
-    const decIdx = vaultAllCheck.optionTexts.findIndex(t => t.includes('12/7-12/13'));
-    const jun22Idx = vaultAllCheck.optionTexts.findIndex(t => t.includes('June 22'));
-    const jun1Idx = vaultAllCheck.optionTexts.findIndex(t => t.includes('Jun 1st'));
-    assert(decIdx > 0 && jun22Idx > decIdx && jun1Idx > jun22Idx, `Vault dropdown must sort chronologically newest-first: ${JSON.stringify(vaultAllCheck.optionTexts)}`);
+    assert.strictEqual(vaultAllCheck.nativeSelectCount, 0, 'Vault must not use native <select> dropdown');
+    assert.strictEqual(vaultAllCheck.hasModeTabs, true, 'Vault must show All-Time / By Event toggle tabs');
+    assert.strictEqual(vaultAllCheck.hasSelectorCard, true, 'Vault must show #sdVaultSelectorCard');
+    assert.strictEqual(vaultAllCheck.sheetOpened, true, 'openShowdownVaultPickerSheet must open Bottom Sheet overlay');
+    assert.strictEqual(vaultAllCheck.hasCalendarEmojiInSheet, false, `Vault Bottom Sheet must not contain 📅 emoji: ${JSON.stringify(vaultAllCheck.sheetRows)}`);
+    assert.strictEqual(vaultAllCheck.hasDoubleParenNyd, false, `Vault Bottom Sheet must strip outer parens on ([NYd] シトリン): ${JSON.stringify(vaultAllCheck.sheetRows)}`);
+    assert.strictEqual(vaultAllCheck.sheetOverflow, false, 'Vault Bottom Sheet (375px) must have 0 horizontal overflow');
+    const decIdx = vaultAllCheck.sheetRows.findIndex(t => t.includes('12/7-12/13'));
+    const jun22Idx = vaultAllCheck.sheetRows.findIndex(t => t.includes('June 22'));
+    const jun1Idx = vaultAllCheck.sheetRows.findIndex(t => t.includes('Jun 1st'));
+    assert(decIdx > 0 && jun22Idx > decIdx && jun1Idx > jun22Idx, `Vault Bottom Sheet must sort chronologically newest-first: ${JSON.stringify(vaultAllCheck.sheetRows)}`);
     assert.strictEqual(vaultAllCheck.overflow375, false, 'Vault all-time mobile (375px) must have 0 horizontal overflow');
 
     const vaultCycleBefore = await page.evaluate(() => {
