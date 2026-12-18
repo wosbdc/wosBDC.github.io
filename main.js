@@ -51828,6 +51828,64 @@ window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att', options = {
   `;
 };
 
+window.setMobileBottomNavActive = (tabKey) => {
+  const mapped = ['championship', 'showdown', 'mercenary', 'leaderboards', 'staff'].includes(tabKey) ? 'events' : tabKey;
+  document.querySelectorAll('#mobileBottomNav .mbn-btn').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-mbn') === mapped);
+  });
+};
+
+window.closeMobileEventsSheet = () => {
+  document.getElementById('mobileEventsSheet')?.classList.remove('is-open');
+  document.getElementById('mobileEventsSheetBackdrop')?.classList.remove('is-open');
+};
+
+window.toggleMobileEventsSheet = () => {
+  const sheet = document.getElementById('mobileEventsSheet');
+  const backdrop = document.getElementById('mobileEventsSheetBackdrop');
+  if (!sheet || !backdrop) return;
+  const willOpen = !sheet.classList.contains('is-open');
+  sheet.classList.toggle('is-open', willOpen);
+  backdrop.classList.toggle('is-open', willOpen);
+};
+
+window.mobileBottomNavGo = (target) => {
+  if (typeof window.closeMobileEventsSheet === 'function') window.closeMobileEventsSheet();
+  const mobMenu = document.getElementById('mobileMenu');
+  if (mobMenu) mobMenu.classList.remove('open');
+  if (typeof closeSidebarFunc === 'function') closeSidebarFunc();
+  document.body.classList.remove('mobile-menu-open', 'sidebar-open');
+  document.documentElement.classList.remove('mobile-menu-open', 'sidebar-open');
+
+  const navbar = document.querySelector('.navbar');
+  if (navbar) navbar.style.display = 'flex';
+
+  window.setMobileBottomNavActive(target);
+
+  if (target === 'account') {
+    const activeUser = currentUser || window.currentUser;
+    if (!activeUser && typeof openAuthModal === 'function') {
+      openAuthModal();
+      return;
+    }
+    if (views && views.account) {
+      sessionStorage.setItem('activeView', 'account');
+      window.activeViewFunc = () => views.account('Profile');
+      views.account('Profile');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    return;
+  }
+
+  if (views && views[target]) {
+    sessionStorage.setItem('activeView', target);
+    window.activeViewFunc = () => views[target]();
+    views[target]();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.checkAppVersion) window.checkAppVersion();
+  }
+};
+
 window.buildPolarTerrorsPostChunks = ({ reportType = 'missing', includeAlts = false, includeBots = false, rows = null, maxBubble = 195 } = {}) => {
   const rowList = Array.isArray(rows) ? rows : Array.from(document.querySelectorAll('.pt-row'));
   const makeStats = () => ({ total: 0, done: 0, missing: 0, missingNames: [], doneNames: [] });
@@ -55021,6 +55079,7 @@ allLinks.forEach(link => {
       else window.activeViewFunc = () => views[target](filter);
       
       views[target](filter);
+      if (typeof window.setMobileBottomNavActive === 'function') window.setMobileBottomNavActive(target);
       if (window.checkAppVersion) window.checkAppVersion();
     }
   });
@@ -56345,7 +56404,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.28";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.29";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

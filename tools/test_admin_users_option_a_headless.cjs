@@ -83,6 +83,8 @@ function runStaticVerification() {
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert(indexHtml.includes('id="navAdminMenuBtn"'), 'index.html must include #navAdminMenuBtn in top navbar');
   assert(mainJs.includes('navAdminMenuBtn'), 'main.js must toggle #navAdminMenuBtn visibility');
+  assert(indexHtml.includes('id="mobileBottomNav"') && indexHtml.includes('id="mobileEventsSheet"'), 'index.html must include smartphone bottom nav and events sheet');
+  assert(mainJs.includes('window.mobileBottomNavGo =') && mainJs.includes('window.toggleMobileEventsSheet ='), 'main.js must define mobile bottom nav handlers');
 
   assert(styleCss.includes('.udb-shell'), 'style.css must define .udb-shell');
   assert(styleCss.includes('dialog.udb-drawer-dialog'), 'style.css must style dialog.udb-drawer-dialog');
@@ -776,6 +778,25 @@ async function runHeadlessVerification() {
     await page.mouse.click(40, 300);
     await page.waitForFunction(() => !document.getElementById('adminPlayerEditorDrawer')?.open, { timeout: 3000 });
     console.log('  ✅ Slide-Over Drawer (Edit, Role R5 guard, Linked Alts chips, Save, Esc, Backdrop dismiss) verified');
+
+    // Verify smartphone bottom nav is hidden on desktop (1280px) and visible on smartphone (375px)
+    await page.setViewport({ width: 1280, height: 900 });
+    const desktopMbnDisplay = await page.evaluate(() => getComputedStyle(document.getElementById('mobileBottomNav')).display);
+    assert.strictEqual(desktopMbnDisplay, 'none', '#mobileBottomNav must be hidden on 1280px desktop');
+
+    await page.setViewport({ width: 375, height: 812 });
+    const mobileMbnDisplay = await page.evaluate(() => getComputedStyle(document.getElementById('mobileBottomNav')).display);
+    assert.strictEqual(mobileMbnDisplay, 'grid', '#mobileBottomNav must be visible grid on 375px smartphone');
+    await page.click('#mbnEvents');
+    const sheetOpen = await page.evaluate(() => document.getElementById('mobileEventsSheet')?.classList.contains('is-open'));
+    assert.strictEqual(sheetOpen, true, 'Tapping #mbnEvents must open #mobileEventsSheet');
+    const ovMobileNav = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert(ovMobileNav <= 1, `Horizontal overflow with mobile bottom nav & events sheet at 375px: ${ovMobileNav}px`);
+    await page.click('#mobileEventsSheetBackdrop');
+    const sheetClosed = await page.evaluate(() => !document.getElementById('mobileEventsSheet')?.classList.contains('is-open'));
+    assert.strictEqual(sheetClosed, true, 'Tapping #mobileEventsSheetBackdrop must close #mobileEventsSheet');
+    await page.setViewport({ width: 1280, height: 900 });
+    console.log('  ✅ Smartphone fixed bottom nav & Events quick sheet verified across 375px/1280px');
 
     // ── 6. Verify 1-Click Sleep/Wake & Row ⋯ More Popover ──
     await page.click('tr.admin-user-row[data-gid="501002006"] button[onclick*="updateMemberStatus"]');

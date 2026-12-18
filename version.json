@@ -1,14 +1,15 @@
 {
-  "version": "3.4.28",
+  "version": "3.4.29",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.28",
+  "title": "What's New in v3.4.29",
   "notes": [
-    "Moved the Admin Menu button to the global top navbar for R4/R5 officers and cleaned up Account Hub for mobile (compact 4-tab bar, 1-line header, removed duplicate active Sync banner)."
+    "Added a native fixed bottom app tab bar and 1-tap Events & Ranks quick sheet for smartphones (<= 768px) while keeping the desktop navbar unchanged."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.28",
+    "version": "3.4.29",
     "latestChanges": [
+      "v3.4.29: Added smartphone fixed bottom app tab bar (Home, Chiefs, Events, Schedule, Hub) with 1-tap Events & Ranks quick sheet",
       "v3.4.28: Moved Admin Menu button to global top navbar and cleaned up Account Hub mobile layout",
       "v3.4.27: Added automatic Waiting for next event status for inactive events and 1-click Reset Attendance button for staff",
       "v3.4.26: Added tap-to-expand Events Checklist and Lifetime Attendance bars to Account Hub and Staff Edit Player drawer",

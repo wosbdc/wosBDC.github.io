@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.29] - 2026-12-18
+- 📱 **Mobile Navbar**: Added fixed bottom app tab bar.
+- 🏆 **Quick Events**: Added 1-tap Events & Ranks mobile sheet.
+
 ## [3.4.28] - 2026-12-18
 - 🛡️ **Navbar Admin**: Moved Admin Menu to top navbar.
 - 📱 **Account Hub**: Compact mobile tabs, removed duplicate banner.

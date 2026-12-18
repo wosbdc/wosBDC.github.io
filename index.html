@@ -40,7 +40,7 @@
               👁️ <span id="views-counter">...</span>
             </span>
             <span id="versionBadge" onclick="window.openChangelogModal && window.openChangelogModal()" title="Click to view Changelog" style="background: rgba(168, 85, 247, 0.2); color: #a855f7; padding: 2px 6px; border-radius: 10px; font-weight: bold; display:flex; align-items:center; gap:4px; cursor:pointer;">
-              v3.4.28
+              v3.4.29
             </span>
             <span id="navbar-user-indicator" onclick="if(window.views && window.views.account) window.views.account('Profile');" title="Click to open Account Hub" style="display:none; background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.4); color: #60a5fa; padding: 2px 8px; border-radius: 10px; font-weight: bold; align-items:center; gap:4px; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;">
             </span>
@@ -414,6 +414,55 @@
         </button>
       </div>
     </div>
+
+    <!-- Smartphone Events & Ranks Quick Sheet + Fixed Bottom App Tab Bar (<= 768px) -->
+    <div id="mobileEventsSheetBackdrop" class="mobile-events-backdrop" onclick="window.closeMobileEventsSheet && window.closeMobileEventsSheet()"></div>
+    <div id="mobileEventsSheet" class="mobile-events-sheet" role="dialog" aria-label="Events and Ranks">
+      <div class="mes-header">
+        <span>🏆 Events &amp; Ranks</span>
+        <button type="button" onclick="window.closeMobileEventsSheet && window.closeMobileEventsSheet()" aria-label="Close">✕</button>
+      </div>
+      <div class="mes-grid">
+        <button type="button" class="mes-tile" onclick="window.mobileBottomNavGo('championship')">
+          <span class="mes-icon">🏆</span><span>Championship</span>
+        </button>
+        <button type="button" class="mes-tile" onclick="window.mobileBottomNavGo('showdown')">
+          <span class="mes-icon">🔥</span><span>Showdown</span>
+        </button>
+        <button type="button" class="mes-tile" onclick="window.mobileBottomNavGo('mercenary')">
+          <span class="mes-icon">⚔️</span><span>Mercenary</span>
+        </button>
+        <button type="button" class="mes-tile" onclick="window.mobileBottomNavGo('leaderboards')">
+          <span class="mes-icon">📊</span><span>Leaderboards</span>
+        </button>
+        <button type="button" class="mes-tile mes-tile-wide" onclick="window.mobileBottomNavGo('staff')">
+          <span class="mes-icon">🛡️</span><span>Alliance Staff</span>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile navigation">
+      <button id="mbnHome" type="button" data-mbn="home" class="mbn-btn is-active" onclick="window.mobileBottomNavGo('home')">
+        <span class="mbn-icon">🏠</span>
+        <span class="mbn-label">Home</span>
+      </button>
+      <button id="mbnRoster" type="button" data-mbn="roster" class="mbn-btn" onclick="window.mobileBottomNavGo('roster')">
+        <span class="mbn-icon">👥</span>
+        <span class="mbn-label">Chiefs</span>
+      </button>
+      <button id="mbnEvents" type="button" data-mbn="events" class="mbn-btn" onclick="window.toggleMobileEventsSheet()">
+        <span class="mbn-icon">🏆</span>
+        <span class="mbn-label">Events</span>
+      </button>
+      <button id="mbnSchedule" type="button" data-mbn="schedule" class="mbn-btn" onclick="window.mobileBottomNavGo('schedule')">
+        <span class="mbn-icon">📅</span>
+        <span class="mbn-label">Schedule</span>
+      </button>
+      <button id="mbnHub" type="button" data-mbn="account" class="mbn-btn" onclick="window.mobileBottomNavGo('account')">
+        <span class="mbn-icon">👤</span>
+        <span class="mbn-label">Hub</span>
+      </button>
+    </nav>
 
     <script type="module" src="/main.js"></script>
 </body>
