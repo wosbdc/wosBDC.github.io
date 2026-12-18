@@ -43167,6 +43167,7 @@ const views = {
                     <span>🤖 Show Bots</span>
                   </label>
                   <button onclick="window.copyPtMissingList()" style="padding:6px 14px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-size:13px; font-weight:bold;">📋 Copy Missing List</button>
+                  <button id="ptPostPipelineBtn" type="button" onclick="window.openPolarTerrorsPostPipeline()" style="padding:6px 14px; border-radius:20px; border:1px solid rgba(56,189,248,0.45); background:linear-gradient(135deg, rgba(14,165,233,0.22), rgba(37,99,235,0.22)); color:#7dd3fc; cursor:pointer; font-size:13px; font-weight:bold;">📢 Post Pipeline</button>
                 </div>
               </div>
 
@@ -51508,6 +51509,363 @@ window.estimateGateKeeperChunks = (rawText) => {
   return { cleanText: sanitized, chunks: count };
 };
 
+window.buildPolarTerrorsPostChunks = ({ reportType = 'missing', includeAlts = false, includeBots = false, rows = null, maxBubble = 195 } = {}) => {
+  const rowList = Array.isArray(rows) ? rows : Array.from(document.querySelectorAll('.pt-row'));
+  const makeStats = () => ({ total: 0, done: 0, missing: 0, missingNames: [], doneNames: [] });
+  const stats = { mains: makeStats(), alts: makeStats(), bots: makeStats() };
+
+  rowList.forEach((r) => {
+    const isBot = r.getAttribute('data-is-bot') === '1';
+    const isAlt = r.getAttribute('data-is-alt') === '1';
+    const defVis = r.getAttribute('data-default-visible') === '1';
+    let group = null;
+    if (isBot) group = stats.bots;
+    else if (isAlt) group = stats.alts;
+    else if (defVis) group = stats.mains;
+    if (!group) return;
+
+    const rawName = r.getAttribute('data-chief-display') || r.querySelector('td')?.textContent || '';
+    const cleanName = String(rawName).replace(/^@+/, '').trim();
+    if (!cleanName) return;
+
+    const isDone = r.getAttribute('data-status') === 'done';
+    group.total += 1;
+    if (isDone) {
+      group.done += 1;
+      group.doneNames.push(cleanName);
+    } else {
+      group.missing += 1;
+      group.missingNames.push(cleanName);
+    }
+  });
+
+  const activeGroups = [stats.mains];
+  if (includeAlts) activeGroups.push(stats.alts);
+  if (includeBots) activeGroups.push(stats.bots);
+
+  const total = activeGroups.reduce((sum, g) => sum + g.total, 0);
+  const done = activeGroups.reduce((sum, g) => sum + g.done, 0);
+  const missing = activeGroups.reduce((sum, g) => sum + g.missing, 0);
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+  const sortAlpha = (arr) => [...arr].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  const missingNames = sortAlpha(activeGroups.flatMap(g => g.missingNames));
+  const doneNames = sortAlpha(activeGroups.flatMap(g => g.doneNames));
+
+  const packNameChunks = (prefixFn, names, footerLine) => {
+    if (names.length === 0) return [];
+    const groups = [];
+    let idx = 0;
+    while (idx < names.length) {
+      const partNo = groups.length + 1;
+      const prefix = prefixFn(partNo);
+      let cur = prefix;
+      let count = 0;
+      while (idx < names.length) {
+        const sep = count === 0 ? '' : ', ';
+        const cand = `${cur}${sep}${names[idx]}`;
+        if (Array.from(cand).length > maxBubble && count > 0) break;
+        cur = cand;
+        idx += 1;
+        count += 1;
+      }
+      groups.push(cur);
+    }
+    if (groups.length > 1) {
+      const totalParts = groups.length;
+      for (let i = 0; i < totalParts; i++) {
+        groups[i] = groups[i].replace(/\(\d+\/\?\)/, `(${i + 1}/${totalParts})`);
+      }
+    } else {
+      groups[0] = groups[0].replace(/\s*\(\d+\/\?\)/, '');
+    }
+    if (footerLine) {
+      const lastIdx = groups.length - 1;
+      const withFooter = `${groups[lastIdx]}\n${footerLine}`;
+      if (Array.from(withFooter).length <= maxBubble) {
+        groups[lastIdx] = withFooter;
+      } else {
+        groups.push(footerLine);
+      }
+    }
+    return groups;
+  };
+
+  let chunks = [];
+  if (reportType === 'summary') {
+    chunks = [`🐻‍❄️ [BDC] Polar Terrors Progress: ${done}/${total} (${pct}% Done) | ${missing} Missing. Keep pushing before reset!`];
+  } else if (reportType === 'done') {
+    if (doneNames.length === 0) {
+      chunks = [`🐻‍❄️ [BDC] Polar Terrors: 0/${total} completed so far. Let's get started!`];
+    } else {
+      const single = `🐻‍❄️ [BDC] Polar Terrors Shoutout (${pct}% Done)\nCompleted (${doneNames.length}): ${doneNames.join(', ')}\nGreat job team!`;
+      if (Array.from(single).length <= maxBubble) {
+        chunks = [single];
+      } else {
+        chunks = packNameChunks((p) => `🐻‍❄️ [BDC] Polar Done (${p}/?): `, doneNames, 'Great job team!');
+      }
+    }
+  } else {
+    if (missingNames.length === 0) {
+      chunks = [`🐻‍❄️ [BDC] Polar Terrors: 100% COMPLETE (${done}/${total})! Amazing teamwork! 🎉`];
+    } else {
+      const single = `🐻‍❄️ [BDC] Polar Terrors Reminder (${pct}% Done)\nMissing (${missingNames.length}): ${missingNames.join(', ')}\nFinish before reset!`;
+      if (Array.from(single).length <= maxBubble) {
+        chunks = [single];
+      } else {
+        chunks = packNameChunks((p) => `🐻‍❄️ [BDC] Polar Missing (${p}/?): `, missingNames, 'Finish Polar Terrors before reset!');
+      }
+    }
+  }
+
+  return {
+    text: chunks.join('\n\n'),
+    chunks,
+    stats,
+    scopeTotals: { total, done, missing, pct, missingNames, doneNames },
+    reportType,
+    includeAlts,
+    includeBots
+  };
+};
+
+window.openPolarTerrorsPostPipeline = () => {
+  document.getElementById('ptPostPipelineModal')?.remove();
+
+  const state = {
+    step: 1,
+    reportType: 'missing',
+    includeAlts: Boolean(window.ptShowAlts),
+    includeBots: Boolean(window.ptShowBots),
+    chunks: []
+  };
+
+  const initialData = window.buildPolarTerrorsPostChunks(state);
+  const { mains, alts, bots } = initialData.stats;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'ptPostPipelineModal';
+  overlay.style.cssText = 'position:fixed; inset:0; background:rgba(2,6,23,0.78); backdrop-filter:blur(6px); z-index:99998; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;';
+
+  overlay.innerHTML = `
+    <div role="dialog" aria-modal="true" aria-labelledby="ptPipelineTitle" style="width:100%; max-width:560px; max-height:92vh; overflow-y:auto; background:var(--card-bg, #0f172a); border:1px solid rgba(56,189,248,0.35); border-radius:16px; box-shadow:0 24px 60px rgba(0,0,0,0.55); color:var(--text-main, #f8fafc); display:flex; flex-direction:column;">
+      <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; background:linear-gradient(135deg, rgba(14,165,233,0.14), transparent);">
+        <div style="min-width:0;">
+          <h2 id="ptPipelineTitle" style="margin:0; font-size:16.5px; font-weight:800; display:flex; align-items:center; gap:8px;">
+            <span>🐻‍❄️</span><span>Polar Terrors — Post Pipeline</span>
+          </h2>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Auto-pulls Missing or Done chiefs straight from the tracker</div>
+        </div>
+        <button id="ptPipelineCloseX" type="button" aria-label="Close" style="background:none; border:none; color:var(--text-muted); font-size:24px; line-height:1; cursor:pointer; padding:2px 6px;">&times;</button>
+      </div>
+
+      <div style="padding:12px 20px 0; display:flex; align-items:center; gap:8px;">
+        <div id="ptStepIndicator1" style="flex:1; text-align:center; padding:7px 10px; border-radius:8px; font-size:12px; font-weight:700; border:1px solid rgba(56,189,248,0.5); background:rgba(56,189,248,0.16); color:#7dd3fc;">1. Audience &amp; Report</div>
+        <span style="color:var(--text-muted); font-size:13px;">→</span>
+        <div id="ptStepIndicator2" style="flex:1; text-align:center; padding:7px 10px; border-radius:8px; font-size:12px; font-weight:700; border:1px solid var(--border); background:transparent; color:var(--text-muted);">2. Send to GateKeeper</div>
+      </div>
+
+      <div id="ptPipelineStep1" style="padding:16px 20px; display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.4px; margin-bottom:8px;">Report Type</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="ptPipeTypeMissing" type="button" style="flex:1; min-width:120px; padding:8px 12px; border-radius:10px; font-size:12.5px; font-weight:700; cursor:pointer;">❌ Missing Callout</button>
+            <button id="ptPipeTypeDone" type="button" style="flex:1; min-width:120px; padding:8px 12px; border-radius:10px; font-size:12.5px; font-weight:700; cursor:pointer;">✅ Done Shoutout</button>
+            <button id="ptPipeTypeSummary" type="button" style="flex:1; min-width:120px; padding:8px 12px; border-radius:10px; font-size:12.5px; font-weight:700; cursor:pointer;">📊 Summary</button>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.4px; margin-bottom:8px;">Include Accounts</div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:10px; border:1px solid rgba(16,185,129,0.35); background:rgba(16,185,129,0.08);">
+              <div>
+                <div style="font-size:13px; font-weight:700;">👤 Mains — Always Included</div>
+                <div style="font-size:11.5px; color:var(--text-muted);">${mains.missing} Missing • ${mains.done} Done (${mains.total} total)</div>
+              </div>
+              <span style="padding:3px 10px; border-radius:999px; font-size:11px; font-weight:800; background:rgba(16,185,129,0.2); color:#34d399; border:1px solid rgba(16,185,129,0.4);">ON</span>
+            </div>
+
+            <label style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:rgba(255,255,255,0.02); cursor:pointer; user-select:none;">
+              <div>
+                <div style="font-size:13px; font-weight:700;">🎭 Include Alts</div>
+                <div style="font-size:11.5px; color:var(--text-muted);">${alts.missing} Missing • ${alts.done} Done (${alts.total} total)</div>
+              </div>
+              <input id="ptPipelineAltsToggle" type="checkbox" ${state.includeAlts ? 'checked' : ''} style="width:18px; height:18px; accent-color:#38bdf8; cursor:pointer;">
+            </label>
+
+            <label style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:rgba(255,255,255,0.02); cursor:pointer; user-select:none;">
+              <div>
+                <div style="font-size:13px; font-weight:700;">🤖 Include Bots</div>
+                <div style="font-size:11.5px; color:var(--text-muted);">${bots.missing} Missing • ${bots.done} Done (${bots.total} total)</div>
+              </div>
+              <input id="ptPipelineBotsToggle" type="checkbox" ${state.includeBots ? 'checked' : ''} style="width:18px; height:18px; accent-color:#38bdf8; cursor:pointer;">
+            </label>
+          </div>
+        </div>
+
+        <div id="ptPipelineSummaryStrip" style="padding:10px 12px; border-radius:10px; border:1px solid rgba(56,189,248,0.28); background:rgba(56,189,248,0.08); font-size:12.5px; font-weight:700; color:#bae6fd;"></div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:4px; flex-wrap:wrap;">
+          <button id="ptPipelineCancelBtn" type="button" style="padding:9px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:700; font-size:13px; cursor:pointer;">Cancel</button>
+          <button id="ptPipelineNextBtn" type="button" style="padding:9px 18px; border-radius:8px; border:none; background:linear-gradient(135deg, #0ea5e9, #2563eb); color:#fff; font-weight:700; font-size:13px; cursor:pointer; box-shadow:0 4px 12px rgba(14,165,233,0.3);">Next: Preview &amp; Send →</button>
+        </div>
+      </div>
+
+      <div id="ptPipelineStep2" style="padding:16px 20px; display:none; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <label for="ptPipelinePreviewText" style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.4px;">GateKeeper Chat Preview (Editable)</label>
+          <span id="ptPipelinePreviewMeta" style="font-size:11px; color:var(--text-muted); font-family:monospace;"></span>
+        </div>
+        <textarea id="ptPipelinePreviewText" rows="6" style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-family:inherit; font-size:13px; line-height:1.45; resize:vertical;"></textarea>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:4px; flex-wrap:wrap;">
+          <button id="ptPipelineBackBtn" type="button" style="padding:9px 14px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:700; font-size:13px; cursor:pointer;">← Back</button>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button id="ptPipelineCopyBtn" type="button" style="padding:9px 14px; border-radius:8px; border:1px solid var(--border); background:transparent; color:var(--text-main); font-weight:700; font-size:13px; cursor:pointer;">📋 Copy Text</button>
+            <button id="ptPipelineSendGkBtn" type="button" style="padding:9px 18px; border-radius:8px; border:none; background:linear-gradient(135deg, #10b981, #059669); color:#fff; font-weight:700; font-size:13px; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.3);">📢 Send to GateKeeper Chat</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const step1El = document.getElementById('ptPipelineStep1');
+  const step2El = document.getElementById('ptPipelineStep2');
+  const ind1 = document.getElementById('ptStepIndicator1');
+  const ind2 = document.getElementById('ptStepIndicator2');
+  const summaryEl = document.getElementById('ptPipelineSummaryStrip');
+  const taEl = document.getElementById('ptPipelinePreviewText');
+  const metaEl = document.getElementById('ptPipelinePreviewMeta');
+  const altsCb = document.getElementById('ptPipelineAltsToggle');
+  const botsCb = document.getElementById('ptPipelineBotsToggle');
+
+  const updateMeta = (txt, chunks) => {
+    if (!metaEl) return;
+    const len = Array.from(txt || '').length;
+    const partCount = Array.isArray(chunks) && chunks.length > 0 ? chunks.length : Math.max(1, Math.ceil(len / 195));
+    metaEl.textContent = partCount > 1 ? `${partCount} GateKeeper parts • ${len} chars` : `1 GateKeeper part • ${len} chars`;
+  };
+
+  const syncStep1UI = () => {
+    const typeBtns = {
+      missing: document.getElementById('ptPipeTypeMissing'),
+      done: document.getElementById('ptPipeTypeDone'),
+      summary: document.getElementById('ptPipeTypeSummary')
+    };
+    Object.entries(typeBtns).forEach(([k, btn]) => {
+      if (!btn) return;
+      const active = state.reportType === k;
+      btn.style.border = active ? '1px solid #38bdf8' : '1px solid var(--border)';
+      btn.style.background = active ? 'rgba(56,189,248,0.18)' : 'transparent';
+      btn.style.color = active ? '#7dd3fc' : 'var(--text-muted)';
+    });
+
+    const built = window.buildPolarTerrorsPostChunks(state);
+    state.chunks = built.chunks;
+    const { total, done, missing, pct } = built.scopeTotals;
+    const scopeParts = ['Mains'];
+    if (state.includeAlts) scopeParts.push('Alts');
+    if (state.includeBots) scopeParts.push('Bots');
+    if (summaryEl) {
+      if (state.reportType === 'done') {
+        summaryEl.textContent = `Auto-pulled (${scopeParts.join(' + ')}): ${done} Done / ${total} Chiefs (${pct}% Done)`;
+      } else if (state.reportType === 'summary') {
+        summaryEl.textContent = `Summary (${scopeParts.join(' + ')}): ${done}/${total} Done (${pct}%) • ${missing} Missing`;
+      } else {
+        summaryEl.textContent = `Auto-pulled (${scopeParts.join(' + ')}): ${missing} Missing Chiefs (${pct}% Done)`;
+      }
+    }
+  };
+
+  const goToStep = (n) => {
+    state.step = n;
+    const isStep1 = n === 1;
+    if (step1El) step1El.style.display = isStep1 ? 'flex' : 'none';
+    if (step2El) step2El.style.display = isStep1 ? 'none' : 'flex';
+    if (ind1) {
+      ind1.style.borderColor = isStep1 ? 'rgba(56,189,248,0.5)' : 'rgba(16,185,129,0.45)';
+      ind1.style.background = isStep1 ? 'rgba(56,189,248,0.16)' : 'rgba(16,185,129,0.12)';
+      ind1.style.color = isStep1 ? '#7dd3fc' : '#34d399';
+    }
+    if (ind2) {
+      ind2.style.borderColor = !isStep1 ? 'rgba(56,189,248,0.5)' : 'var(--border)';
+      ind2.style.background = !isStep1 ? 'rgba(56,189,248,0.16)' : 'transparent';
+      ind2.style.color = !isStep1 ? '#7dd3fc' : 'var(--text-muted)';
+    }
+    if (!isStep1) {
+      const built = window.buildPolarTerrorsPostChunks(state);
+      state.chunks = built.chunks;
+      if (taEl) taEl.value = built.text;
+      updateMeta(built.text, built.chunks);
+    }
+  };
+
+  const closePipeline = () => {
+    document.removeEventListener('keydown', onKeyDown);
+    overlay.remove();
+  };
+  const onKeyDown = (e) => { if (e.key === 'Escape') closePipeline(); };
+  document.addEventListener('keydown', onKeyDown);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) closePipeline(); });
+  document.getElementById('ptPipelineCloseX')?.addEventListener('click', closePipeline);
+  document.getElementById('ptPipelineCancelBtn')?.addEventListener('click', closePipeline);
+
+  document.getElementById('ptPipeTypeMissing')?.addEventListener('click', () => { state.reportType = 'missing'; syncStep1UI(); });
+  document.getElementById('ptPipeTypeDone')?.addEventListener('click', () => { state.reportType = 'done'; syncStep1UI(); });
+  document.getElementById('ptPipeTypeSummary')?.addEventListener('click', () => { state.reportType = 'summary'; syncStep1UI(); });
+
+  altsCb?.addEventListener('change', (e) => { state.includeAlts = Boolean(e.target.checked); syncStep1UI(); });
+  botsCb?.addEventListener('change', (e) => { state.includeBots = Boolean(e.target.checked); syncStep1UI(); });
+
+  document.getElementById('ptPipelineNextBtn')?.addEventListener('click', () => goToStep(2));
+  document.getElementById('ptPipelineBackBtn')?.addEventListener('click', () => goToStep(1));
+
+  taEl?.addEventListener('input', () => {
+    const edited = taEl.value;
+    const manualParts = edited.split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
+    state.chunks = manualParts;
+    updateMeta(edited, manualParts);
+  });
+
+  document.getElementById('ptPipelineCopyBtn')?.addEventListener('click', () => {
+    const txt = taEl ? taEl.value : '';
+    if (!txt.trim()) return;
+    const btn = document.getElementById('ptPipelineCopyBtn');
+    const markCopied = () => {
+      if (btn) btn.textContent = '✅ Copied!';
+      if (window.showToast) window.showToast('Copied Polar Terrors post to clipboard!', 'success');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(markCopied).catch(() => {});
+    }
+  });
+
+  document.getElementById('ptPipelineSendGkBtn')?.addEventListener('click', () => {
+    const edited = taEl ? taEl.value.trim() : '';
+    if (!edited) {
+      if (window.showToast) window.showToast('Message cannot be empty.', 'error');
+      return;
+    }
+    const built = window.buildPolarTerrorsPostChunks(state);
+    const useOriginalChunks = edited === built.text.trim() && built.chunks.length > 1;
+    const posts = useOriginalChunks ? built.chunks : null;
+    closePipeline();
+    if (typeof window.openSendToGateKeeperModal === 'function') {
+      window.openSendToGateKeeperModal({
+        title: 'Send Polar Terrors Post to Chat',
+        eventName: 'Polar Terrors',
+        text: edited,
+        posts,
+        defaultTagAll: true
+      });
+    }
+  });
+
+  syncStep1UI();
+};
+
 window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', eventName = 'Event Summary', text = '', posts = null, defaultTagAll = true } = {}) => {
   const activeUser = currentUser || window.currentUser;
   const isMgr = (typeof window.isAdminUser === 'function' && window.isAdminUser()) ||
@@ -55668,7 +56026,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.24";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.25";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

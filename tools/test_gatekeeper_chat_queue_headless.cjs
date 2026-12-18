@@ -80,6 +80,10 @@ function runStaticVerification() {
   assert(mainJs.includes('window.sendMercenaryRallyToChat ='), 'main.js must define window.sendMercenaryRallyToChat');
   assert(mainJs.includes('id="mercBroadcastTabBosses"') && mainJs.includes('id="mercBroadcastTabCallout"'), 'Mercenary Rally Report modal must include Boss Unlocks and Chief Callout tabs');
   assert(mainJs.includes('id="mercSendBroadcastChatBtn"'), 'Mercenary Rally Report modal must include #mercSendBroadcastChatBtn');
+  assert(mainJs.includes('window.buildPolarTerrorsPostChunks ='), 'main.js must define window.buildPolarTerrorsPostChunks');
+  assert(mainJs.includes('window.openPolarTerrorsPostPipeline ='), 'main.js must define window.openPolarTerrorsPostPipeline');
+  assert(mainJs.includes('id="ptPostPipelineBtn"'), 'Polar Terrors view must include #ptPostPipelineBtn');
+  assert(mainJs.includes('id="ptPipelineAltsToggle"') && mainJs.includes('id="ptPipelineBotsToggle"') && mainJs.includes('id="ptPipelineSendGkBtn"'), 'Polar Terrors pipeline modal must include Alts/Bots toggles and Send to GateKeeper button');
   console.log('  ✅ All static bindings & security rules verified!');
 }
 
@@ -547,6 +551,61 @@ async function runHeadlessVerification() {
     });
     assert.strictEqual(r2SeesMercChatBtn, false, 'Non-admin R2 member must NOT see #mercSendBroadcastChatBtn in Live Rally Report');
     console.log('  ✅ Mercenary Prestige Live Rally Report Send to Chat + R4/R5 manager gate passed!');
+
+    // 6. Polar Terrors 2-Step Express Post Pipeline (Mains / Alts / Bots -> GateKeeper)
+    await page.evaluate(() => {
+      window.ptShowAlts = false;
+      window.ptShowBots = false;
+      const app = document.getElementById('app') || document.body;
+      app.innerHTML = `
+        <button id="ptPostPipelineBtn" type="button" onclick="window.openPolarTerrorsPostPipeline()">📢 Post Pipeline</button>
+        <table><tbody>
+          <tr class="pt-row" data-chief-display="Goku" data-default-visible="1" data-is-alt="0" data-is-bot="0" data-status="missing"><td>Goku</td></tr>
+          <tr class="pt-row" data-chief-display="thadwarf" data-default-visible="1" data-is-alt="0" data-is-bot="0" data-status="done"><td>thadwarf</td></tr>
+          <tr class="pt-row" data-chief-display="Dwarf 2" data-default-visible="1" data-is-alt="1" data-is-bot="0" data-status="missing"><td>Dwarf 2</td></tr>
+          <tr class="pt-row" data-chief-display="Sugardaddy" data-default-visible="1" data-is-alt="0" data-is-bot="1" data-status="missing"><td>Sugardaddy</td></tr>
+        </tbody></table>
+      `;
+    });
+    await page.click('#ptPostPipelineBtn');
+    await page.waitForSelector('#ptPostPipelineModal', { visible: true, timeout: 3000 });
+
+    const s1Init = await page.$eval('#ptPipelineSummaryStrip', el => el.textContent.trim());
+    assert(s1Init.includes('Mains') && s1Init.includes('1 Missing Chiefs'), `Expected Mains-only 1 Missing, got "${s1Init}"`);
+
+    await page.click('#ptPipelineAltsToggle');
+    const s1Alts = await page.$eval('#ptPipelineSummaryStrip', el => el.textContent.trim());
+    assert(s1Alts.includes('Mains + Alts') && s1Alts.includes('2 Missing Chiefs'), `Expected Mains + Alts 2 Missing, got "${s1Alts}"`);
+
+    await page.click('#ptPipelineBotsToggle');
+    const s1Bots = await page.$eval('#ptPipelineSummaryStrip', el => el.textContent.trim());
+    assert(s1Bots.includes('Mains + Alts + Bots') && s1Bots.includes('3 Missing Chiefs'), `Expected Mains + Alts + Bots 3 Missing, got "${s1Bots}"`);
+
+    for (const vp of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }]) {
+      await page.setViewport(vp);
+      const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert(ov <= 1, `Horizontal overflow in #ptPostPipelineModal at ${vp.width}px: ${ov}px`);
+    }
+    await page.setViewport({ width: 1280, height: 900 });
+
+    await page.click('#ptPipelineNextBtn');
+    const step2Txt = await page.$eval('#ptPipelinePreviewText', el => el.value);
+    assert(step2Txt.includes('Goku') && step2Txt.includes('Dwarf 2') && step2Txt.includes('Sugardaddy'), `Step 2 preview must include Missing Main, Alt, and Bot: "${step2Txt}"`);
+    assert(!step2Txt.includes('thadwarf'), 'Done chief thadwarf must NOT be listed in Missing Callout');
+
+    await page.click('#ptPipelineBackBtn');
+    await page.click('#ptPipeTypeSummary');
+    await page.click('#ptPipelineNextBtn');
+    const sumTxt = await page.$eval('#ptPipelinePreviewText', el => el.value);
+    assert(sumTxt.includes('Polar Terrors Progress: 1/4'), `Summary mode must show 1/4 progress, got "${sumTxt}"`);
+
+    await page.click('#ptPipelineSendGkBtn');
+    await page.waitForSelector('dialog#gkSendChatDialog[open]', { timeout: 3000 });
+    const gkPtTxt = await page.$eval('#gkSendChatText', el => el.value);
+    assert.strictEqual(gkPtTxt, sumTxt, 'GateKeeper dialog must receive the exact Polar Terrors pipeline text');
+    await page.click('#gkSendDialogCloseX');
+    await page.waitForFunction(() => !document.getElementById('gkSendChatDialog'), { timeout: 2000 });
+    console.log('  ✅ Polar Terrors 2-Step Express Post Pipeline (Mains/Alts/Bots -> GateKeeper) passed!');
 
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);

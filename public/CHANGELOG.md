@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.25] - 2026-12-17
+- 🐻‍❄️ **Polar Terrors**: Added 2-step GateKeeper Post Pipeline.
+- 📢 **Audience Toggles**: Auto-pull Missing Mains, Alts, Bots.
+
 ## [3.4.24] - 2026-12-17
 - 💤 **Paused Banner**: Simplified live feed paused message.
 
