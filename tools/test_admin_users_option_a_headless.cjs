@@ -1168,7 +1168,7 @@ async function runHeadlessVerification() {
       window.updateNavbarUserIndicator(window.currentUser);
       return res;
     });
-    assert.strictEqual(mobHeaderGuest.titleText, 'WOS BDC', 'Guest mobile header must show WOS BDC');
+    assert.strictEqual(mobHeaderGuest.titleText, 'WOS', 'Guest mobile header must show WOS');
     assert.strictEqual(mobHeaderGuest.signInVisible, true, '#mobileHeaderSignInBtn must be visible for guests on 375px');
     assert.strictEqual(mobHeaderGuest.alertsHidden, true, '#adminAlertsNavBtn must be hidden for guests on 375px');
     assert.strictEqual(mobHeaderGuest.overflow375, false, 'Guest mobile header (375px) must have 0 horizontal overflow');
@@ -1203,6 +1203,41 @@ async function runHeadlessVerification() {
     assert.strictEqual(v3435Check.hasStrip && v3435Check.hasOnline && v3435Check.hasViews, true, `Settings live stats strip missing: ${JSON.stringify(v3435Check)}`);
     assert.strictEqual(v3435Check.hasTeardown && v3435Check.unsubCalled && v3435Check.unsubCleared, true, `teardownUserRealtimeSync failed: ${JSON.stringify(v3435Check)}`);
     console.log('  ✅ Settings live Online/Views pills & sign-out listener teardown verified');
+
+    // ── 13. Verify Home Hybrid V1 (My Checklist + 4-Event Live Pulse + News) ──
+    await page.setViewport({ width: 375, height: 812 });
+    await page.evaluate(async () => {
+      window.fetchSheet = async () => ([]);
+      window.fetchAccountAttendanceSnapshot = async () => ({
+        checklist: [
+          { key: 'showdown', label: 'Showdown', done: true, state: 'done', badgeText: '✅ Done' },
+          { key: 'mercenary', label: 'Mercenary', done: true, state: 'done', badgeText: '✅ Lv.25' },
+          { key: 'polar', label: 'Polar Terrors', done: false, state: 'waiting', badgeText: '⏳ Waiting' },
+          { key: 'championship', label: 'Championship', done: true, state: 'done', badgeText: '✅ Signed Up' }
+        ]
+      });
+      window.fetchMercenaryBossProgress = async () => ({ lv1: 15, lv2: 15, lv3: 13, lv4: 9, lv5: 7 });
+      window.fetchChampionshipMatchups = async () => ({ rounds: { r1: { ourFlags: 28, enemyAlliance: { flags: 21 } } } });
+      await window.views.home();
+    });
+    await page.waitForSelector('#homeMyChecklistBox', { visible: true, timeout: 5000 });
+    const homeCheck = await page.evaluate(() => ({
+      checklistTiles: document.querySelectorAll('#homeMyChecklistBox .home-check-tile').length,
+      pulseCards: document.querySelectorAll('#homeLivePulseBox .home-pulse-card').length,
+      hasChampPulse: (document.getElementById('homeLivePulseBox')?.innerText || '').includes('Championship'),
+      hasNewsBox: Boolean(document.getElementById('homeNewsBox') && document.getElementById('newsContentContainer')),
+      overflow375: document.documentElement.scrollWidth > window.innerWidth
+    }));
+    assert.strictEqual(homeCheck.checklistTiles, 4, `Home My Checklist must render 4 tiles: ${JSON.stringify(homeCheck)}`);
+    assert.strictEqual(homeCheck.pulseCards, 4, `Home Live Pulse must render 4 cards incl. Championship: ${JSON.stringify(homeCheck)}`);
+    assert.strictEqual(homeCheck.hasChampPulse, true, 'Home Live Pulse must include Alliance Championship card');
+    assert.strictEqual(homeCheck.hasNewsBox, true, 'Home must render #homeNewsBox and #newsContentContainer');
+    assert.strictEqual(homeCheck.overflow375, false, 'Home Hybrid V1 (375px) must have 0 horizontal overflow');
+    await page.setViewport({ width: 768, height: 1024 });
+    assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Home Hybrid V1 (768px) overflow');
+    await page.setViewport({ width: 1280, height: 800 });
+    assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Home Hybrid V1 (1280px) overflow');
+    console.log('  ✅ Home Hybrid V1 (My Checklist + 4-Event Live Pulse + News + 375/768/1280px) verified');
 
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);

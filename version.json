@@ -1,14 +1,15 @@
 {
-  "version": "3.4.37",
+  "version": "3.4.38",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.37",
+  "title": "What's New in v3.4.38",
   "notes": [
-    "Added clean vertical spacing between the Settings heading and the Online & Views status line above the divider."
+    "Redesigned the Home Page with Hybrid V1: My Event Checklist (2x2), Live Alliance Pulse (Showdown, Bear Trap Spears, Phaethon Bosses, Alliance Championship), and modern Alliance News cards. Simplified guest header title to WOS."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.37",
+    "version": "3.4.38",
     "latestChanges": [
+      "v3.4.38: Built Home Hybrid V1 (My Checklist + 4-Event Live Pulse + modern News cards) and updated guest header title to WOS",
       "v3.4.37: Added clean vertical spacing between Settings heading and Online • Views line",
       "v3.4.36: Moved Online & Views directly under Settings heading above divider as clean inline text",
       "v3.4.35: Fixed sign-out state cleanup (leaked listeners) and added live Online & Views pills under Settings",

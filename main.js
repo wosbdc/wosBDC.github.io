@@ -14472,7 +14472,7 @@ window.updateNavbarUserIndicator = (user = currentUser) => {
     };
     const setMobileGuestIdentity = () => {
         if (mobileAvatarEl) mobileAvatarEl.innerHTML = '❄️';
-        if (mobileTitleEl) mobileTitleEl.textContent = 'WOS BDC';
+        if (mobileTitleEl) mobileTitleEl.textContent = 'WOS';
     };
     if (!navIndicator) {
         setAdminNavVisible(Boolean(user && typeof window.isAdminUser === 'function' && window.isAdminUser(user)));
@@ -47129,16 +47129,26 @@ window.resetBearTrapEvent = async () => {
  },
 
   home: async () => {
-    if (!currentUser) return window.renderMembersOnlyGuard("WOS Alliance Dashboard & Schedule");
+    const activeUser = currentUser || window.currentUser;
+    if (!activeUser) return window.renderMembersOnlyGuard("WOS Alliance Dashboard & Schedule");
     // Restore navbar if it was hidden by full screen views
     const navbar = document.querySelector('.navbar');
     if (navbar) navbar.style.display = 'flex';
 
     renderLoading('Loading Home & News');
     try {
-      const [data, sheetWos] = await Promise.all([
+      const myGid = activeUser.gameId ? String(activeUser.gameId).trim() : '';
+      const myName = (myGid && window.idToNameMap && window.idToNameMap[myGid]) ? window.idToNameMap[myGid] : (activeUser.name || activeUser.chiefName || activeUser.displayName || 'Chief');
+
+      const [data, sheetWos, attSnap, sdLiveSnap, sdMetaSnap, btDonSnap, mercBossData, champMatchData] = await Promise.all([
         fetchSheet('News').catch(() => null),
-        fetchSheet('WhiteOut Survival').catch(() => null)
+        fetchSheet('WhiteOut Survival').catch(() => null),
+        (typeof window.fetchAccountAttendanceSnapshot === 'function' ? window.fetchAccountAttendanceSnapshot(myGid, myName).catch(() => null) : Promise.resolve(null)),
+        get(ref(db, 'showdown_live')).catch(() => null),
+        get(ref(db, 'showdown_meta')).catch(() => null),
+        get(ref(db, 'beartrap_donations')).catch(() => null),
+        (typeof window.fetchMercenaryBossProgress === 'function' ? window.fetchMercenaryBossProgress().catch(() => null) : Promise.resolve(null)),
+        (typeof window.fetchChampionshipMatchups === 'function' ? window.fetchChampionshipMatchups().catch(() => null) : Promise.resolve(null))
       ]);
       
       const allEvents = (typeof window.getUnifiedScheduleEvents === 'function') ? window.getUnifiedScheduleEvents() : [];
@@ -47147,42 +47157,204 @@ window.resetBearTrapEvent = async () => {
       let nextEv = allEvents.filter(e => e.start > now).sort((a,b) => a.start - b.start)[0];
       
       const renderNewsContent = () => {
-        let contentHtml = "";
-        
-        // Data starts at Row 4 (index 3) and Column C (index 2)
         const newsItems = [];
         if (data && data.length > 3) {
           for (let i = 3; i < data.length; i++) {
             let text = data[i][2]; // Column C
             if (text && text.toString().trim() !== "") {
-              // Format Google Forms links as a nice "Sign-up" button
               let formattedText = text.toString().replace(
                 /(https:\/\/docs\.google\.com\/forms[^\s]+|https:\/\/forms\.gle\/[^\s]+)/g, 
-                '<a href="$1" target="_blank" style="display:inline-block; margin-top:10px; background:var(--accent); color:#fff; padding:8px 16px; border-radius:20px; text-decoration:none; font-weight:bold; font-size:14px; box-shadow:0 2px 4px rgba(0,0,0,0.1);">🎁 Sign-up for Auto Redeem Gift Codes</a>'
+                '<a href="$1" target="_blank" style="display:inline-block; margin-top:8px; background:var(--accent); color:#fff; padding:7px 14px; border-radius:20px; text-decoration:none; font-weight:bold; font-size:13px;">🎁 Sign-up for Auto Redeem Gift Codes</a>'
               );
-              
-              // Format any other standard links normally
               formattedText = formattedText.replace(
                 /(?<!href=")(https?:\/\/[^\s]+)/g, 
                 '<a href="$1" target="_blank" style="color:var(--accent); text-decoration:underline; word-break:break-all;">$1</a>'
               );
-              
               newsItems.push(formattedText);
             }
           }
         }
-        
-        if(newsItems.length === 0) {
-          contentHtml = `<div class="loading">No news found.</div>`;
-        } else {
-          contentHtml += `<table style="table-layout:fixed; width:100%;"><thead><tr><th>Announcement</th></tr></thead><tbody>`;
-          for(let i=0; i<newsItems.length; i++){
-            contentHtml += `<tr><td style="white-space:normal; word-wrap:break-word;">${newsItems[i]}</td></tr>`;
-          }
-          contentHtml += `</tbody></table>`;
+        if (newsItems.length === 0) {
+          return `<div class="loading" style="padding:14px;">No alliance news posted yet.</div>`;
         }
-        return contentHtml;
+        return `<div class="home-news-list">${newsItems.map(n => `<div class="home-news-item">${n}</div>`).join('')}</div>`;
       };
+
+      // Build Section 1: My Event Checklist (2x2 tiles)
+      const checklistItems = [
+        { key: 'showdown', label: '🔥 Showdown', statusText: '⏳ Waiting', cls: '', nav: "views.showdown && views.showdown()" },
+        { key: 'mercenary', label: '⚔️ Mercenary', statusText: '⏳ Waiting', cls: '', nav: "views.mercenary && views.mercenary()" },
+        { key: 'polar', label: '🐻‍❄️ Polar Terrors', statusText: '⏳ Waiting', cls: '', nav: "views.account && views.account('Profile')" },
+        { key: 'championship', label: '🏆 Championship', statusText: '⏳ Waiting', cls: '', nav: "views.championship && views.championship()" }
+      ];
+      let doneCount = 0;
+      let waitingCount = 0;
+      if (attSnap && Array.isArray(attSnap.checklist)) {
+        checklistItems.forEach(item => {
+          const found = attSnap.checklist.find(c => String(c.key || '').toLowerCase().includes(item.key) || String(c.label || '').toLowerCase().includes(item.key));
+          if (found) {
+            if (found.state === 'waiting') {
+              item.statusText = '⏳ Waiting';
+              item.cls = '';
+              waitingCount++;
+            } else if (found.done) {
+              item.statusText = found.badgeText || '✅ Done';
+              item.cls = 'is-done';
+              doneCount++;
+            } else {
+              item.statusText = found.badgeText || '❌ Missing';
+              item.cls = 'is-missing';
+            }
+          } else {
+            waitingCount++;
+          }
+        });
+      } else {
+        waitingCount = 4;
+      }
+      const checklistBadge = waitingCount === 4 ? 'WAITING' : `${doneCount}/4 DONE`;
+      const myChecklistHtml = `
+        <section id="homeMyChecklistBox" class="card lb-section-box lb-accent-emerald">
+          <div class="lb-section-head">
+            <span class="lb-section-title">✅ My Event Checklist</span>
+            <span class="lb-section-badge">${checklistBadge}</span>
+          </div>
+          <div class="lb-section-body">
+            <div class="home-checklist-grid">
+              ${checklistItems.map(it => `
+                <button type="button" class="home-check-tile ${it.cls}" onclick="${it.nav}">
+                  <span class="home-check-title">${it.label}</span>
+                  <span class="home-check-status">${escapeHTML(it.statusText)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </section>
+      `;
+
+      // Build Section 2: Live Alliance Pulse (4 events incl. Alliance Championship)
+      let sdOur = 0, sdEnemy = 0, sdEnemyName = 'Enemy';
+      const sdLiveVal = (sdLiveSnap && sdLiveSnap.exists()) ? (sdLiveSnap.val() || {}) : {};
+      const sdMetaVal = (sdMetaSnap && sdMetaSnap.exists()) ? (sdMetaSnap.val() || {}) : {};
+      if (sdMetaVal.enemyAlliance) {
+        if (sdMetaVal.enemyAlliance.name) sdEnemyName = String(sdMetaVal.enemyAlliance.name);
+        const es = sdMetaVal.enemyAlliance.scores || {};
+        for (let i = 1; i <= 6; i++) sdEnemy += Number(es['d' + i] || 0);
+      }
+      Object.values(sdLiveVal).forEach(p => {
+        if (!p || typeof p !== 'object') return;
+        for (let i = 1; i <= 6; i++) sdOur += Number(p['d' + i] || 0);
+      });
+      const fmtShort = (n) => n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'K' : String(Math.round(n || 0)));
+      const sdHasScores = sdOur > 0 || sdEnemy > 0;
+      const sdPillText = !sdHasScores ? 'PENDING' : (sdOur >= sdEnemy ? 'WINNING' : 'BEHIND');
+      const sdPillCls = !sdHasScores ? '' : (sdOur >= sdEnemy ? 'is-win' : 'is-behind');
+      const sdMain = sdHasScores ? `BDC ${fmtShort(sdOur)} vs ${escapeHTML(sdEnemyName)} ${fmtShort(sdEnemy)}` : 'Waiting for Day 1 scores';
+
+      // Bear Trap #1 Spear Donor
+      let btTopName = '', btTopAmt = 0;
+      const btDonVal = (btDonSnap && btDonSnap.exists()) ? (btDonSnap.val() || {}) : {};
+      Object.values(btDonVal).forEach(d => {
+        if (!d || !d.name) return;
+        const cur = Number(d.current !== undefined ? d.current : 0);
+        if (cur > btTopAmt) { btTopAmt = cur; btTopName = String(d.name); }
+      });
+      const btMain = btTopAmt > 0 ? `🥇 #1 ${escapeHTML(btTopName)}` : 'No current cycle spears yet';
+      const btSub = btTopAmt > 0 ? `${btTopAmt.toLocaleString()} Spears this cycle` : 'Tap to view Spear Donations & Traps';
+
+      // Phaethon Bosses closest unlock
+      let bossLabel = 'Phaethon Bosses', bossPct = 0, bossText = 'Tap to view Boss Command Deck';
+      if (mercBossData && typeof mercBossData === 'object') {
+        const tiers = [
+          { k: 'lv1', name: 'Lv.1 Theodore', req: 15 },
+          { k: 'lv2', name: 'Lv.2 Zenobia', req: 15 },
+          { k: 'lv3', name: 'Lv.3 Helios', req: 15 },
+          { k: 'lv4', name: 'Lv.4 Callisto', req: 15 },
+          { k: 'lv5', name: 'Lv.5 Behemoth', req: 20 }
+        ];
+        const nextBoss = tiers.find(t => Number(mercBossData[t.k] || 0) < t.req) || tiers[tiers.length - 1];
+        const doneVal = Number(mercBossData[nextBoss.k] || 0);
+        bossLabel = nextBoss.name;
+        bossPct = Math.min(100, Math.round((doneVal / nextBoss.req) * 100));
+        bossText = `${doneVal}/${nextBoss.req} (${Math.max(0, nextBoss.req - doneVal)} more needed)`;
+      }
+
+      // Alliance Championship 5-Round Record, Flags & Next Match Timer (no signup counts)
+      const champSched = (champMatchData && typeof window.getChampionshipScheduleStatus === 'function')
+        ? await window.getChampionshipScheduleStatus(champMatchData).catch(() => null)
+        : null;
+      let cWins = 0, cLosses = 0, cDraws = 0, cOurFlags = 0, cEnemyFlags = 0;
+      const cRounds = (champMatchData && champMatchData.rounds) ? champMatchData.rounds : {};
+      for (let i = 1; i <= 5; i++) {
+        const r = cRounds['r' + i];
+        if (!r) continue;
+        const of = Number(r.ourFlags || 0);
+        const ef = Number((r.enemyAlliance && r.enemyAlliance.flags) || 0);
+        cOurFlags += of;
+        cEnemyFlags += ef;
+        if (of > 0 || ef > 0) {
+          if (of > ef) cWins++;
+          else if (ef > of) cLosses++;
+          else cDraws++;
+        }
+      }
+      const cHasData = cWins > 0 || cLosses > 0 || cDraws > 0 || cOurFlags > 0;
+      const cHasTimer = !cHasData && champSched && champSched.isOnCooldown && Number(champSched.targetStartMs || 0) > Date.now();
+      const cMain = cHasData
+        ? `${cWins} Won – ${cLosses} Lost${cDraws > 0 ? ` – ${cDraws} Tied` : ''}`
+        : '⏳ Waiting for next match';
+      const cSub = cHasData
+        ? `🚩 ${cOurFlags} vs ${cEnemyFlags} Flags`
+        : (cHasTimer
+          ? `Next match in <span id="homeChampCountdownTimer" data-target-ms="${champSched.targetStartMs}" style="color:#67e8f9; font-weight:800; font-family:monospace;">Calculating...</span>`
+          : 'Tap to view 5-Round Matchups');
+      const cPill = !cHasData ? 'WAITING' : (cWins > cLosses ? 'WINNING' : (cLosses > cWins ? 'BEHIND' : 'TIED'));
+      const cPillCls = !cHasData ? '' : (cWins > cLosses ? 'is-win' : (cLosses > cWins ? 'is-behind' : ''));
+
+      const livePulseHtml = `
+        <section id="homeLivePulseBox" class="card lb-section-box lb-accent-cyan">
+          <div class="lb-section-head">
+            <span class="lb-section-title">⚡ Live Alliance Pulse</span>
+            <span class="lb-section-badge">LIVE</span>
+          </div>
+          <div class="lb-section-body">
+            <div class="home-pulse-grid">
+              <button type="button" class="home-pulse-card" onclick="views.showdown && views.showdown()">
+                <div class="home-pulse-top">
+                  <span class="home-pulse-label">🔥 Showdown</span>
+                  <span class="home-pulse-pill ${sdPillCls}">${sdPillText}</span>
+                </div>
+                <div class="home-pulse-main">${sdMain}</div>
+                <div class="home-pulse-sub">Tap for Day 1–6 scores &amp; ranks</div>
+              </button>
+              <button type="button" class="home-pulse-card" onclick="views.leaderboards && views.leaderboards('Bear')">
+                <div class="home-pulse-top">
+                  <span class="home-pulse-label">🔱 Bear Trap Spears</span>
+                  <span class="home-pulse-pill ${btTopAmt > 0 ? 'is-win' : ''}">${btTopAmt > 0 ? 'LIVE' : 'CYCLE'}</span>
+                </div>
+                <div class="home-pulse-main">${btMain}</div>
+                <div class="home-pulse-sub">${btSub}</div>
+              </button>
+              <button type="button" class="home-pulse-card" onclick="views.mercenary && views.mercenary()">
+                <div class="home-pulse-top">
+                  <span class="home-pulse-label">⚔️ ${escapeHTML(bossLabel)}</span>
+                  <span class="home-pulse-pill">${bossPct}%</span>
+                </div>
+                <div class="home-pulse-main">${escapeHTML(bossText)}</div>
+                <div class="home-pulse-bar-track"><div class="home-pulse-bar-fill" style="width:${bossPct}%"></div></div>
+              </button>
+              <button type="button" class="home-pulse-card" onclick="views.championship && views.championship()">
+                <div class="home-pulse-top">
+                  <span class="home-pulse-label">🏆 Championship</span>
+                  <span class="home-pulse-pill ${cPillCls}">${cPill}</span>
+                </div>
+                <div class="home-pulse-main">${cMain}</div>
+                <div class="home-pulse-sub">${cSub}</div>
+              </button>
+            </div>
+          </div>
+        </section>
+      `;
 
       let countdownHtml = '';
       if (activeEv) {
@@ -47297,16 +47469,52 @@ window.resetBearTrapEvent = async () => {
         `;
       }
 
-      app.innerHTML = onboardingBannerHtml + countdownHtml + headerHtml + `
-        <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:25px; flex-wrap:wrap; gap:15px; border-bottom:1px solid var(--border); padding-bottom:15px;">
-            <div class="card-title" style="margin:0;">Recent Updates</div>
+      app.innerHTML = `<div class="home-hybrid-stack">${onboardingBannerHtml}${countdownHtml}${myChecklistHtml}${livePulseHtml}
+        <section id="homeNewsBox" class="card lb-section-box lb-accent-amber">
+          <div class="lb-section-head">
+            <span class="lb-section-title">📢 Alliance News</span>
+            <span class="lb-section-badge">UPDATES</span>
           </div>
-          <div id="newsContentContainer">
-            ${renderNewsContent()}
+          <div class="lb-section-body">
+            <div id="newsContentContainer">
+              ${renderNewsContent()}
+            </div>
           </div>
-        </div>
-      `;
+        </section>
+      </div>`;
+
+      // Live Ticking Championship Next-Match Countdown on Home Page
+      if (window._homeChampTimerInterval) {
+        clearInterval(window._homeChampTimerInterval);
+        window._homeChampTimerInterval = null;
+      }
+      const homeChampTimerEl = document.getElementById('homeChampCountdownTimer');
+      if (homeChampTimerEl) {
+        const targetMs = Number(homeChampTimerEl.getAttribute('data-target-ms') || 0);
+        const updateChampTimer = () => {
+          if (window.__WOS_AUTO_SLEEP__) return;
+          const el = document.getElementById('homeChampCountdownTimer');
+          if (!el) {
+            clearInterval(window._homeChampTimerInterval);
+            window._homeChampTimerInterval = null;
+            return;
+          }
+          const diff = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+          if (diff <= 0) {
+            el.textContent = 'Starting now!';
+            clearInterval(window._homeChampTimerInterval);
+            window._homeChampTimerInterval = null;
+            return;
+          }
+          const d = Math.floor(diff / 86400);
+          const h = Math.floor((diff % 86400) / 3600);
+          const m = Math.floor((diff % 3600) / 60);
+          const s = diff % 60;
+          el.textContent = d > 0 ? `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m` : `${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+        };
+        updateChampTimer();
+        window._homeChampTimerInterval = setInterval(updateChampTimer, 1000);
+      }
 
       // Live Ticking Countdown on Home Page
       if (activeEv || nextEv) {
@@ -56612,7 +56820,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.37";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.38";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
