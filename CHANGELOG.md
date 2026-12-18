@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.39] - 2026-12-18
+- ⚡ **Live Pulse**: Hides waiting events, shows only active.
+
 ## [3.4.38] - 2026-12-18
 - 🏠 **Home Page**: Added Checklist and 4-Event Live Pulse.
 - ❄️ **Guest Header**: Simplified title to WOS.

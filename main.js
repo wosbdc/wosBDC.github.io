@@ -47263,7 +47263,7 @@ window.resetBearTrapEvent = async () => {
       const btSub = btTopAmt > 0 ? `${btTopAmt.toLocaleString()} Spears this cycle` : 'Tap to view Spear Donations & Traps';
 
       // Phaethon Bosses closest unlock
-      let bossLabel = 'Phaethon Bosses', bossPct = 0, bossText = 'Tap to view Boss Command Deck';
+      let bossLabel = 'Phaethon Bosses', bossPct = 0, bossText = '', bossTotalDone = 0;
       if (mercBossData && typeof mercBossData === 'object') {
         const tiers = [
           { k: 'lv1', name: 'Lv.1 Theodore', req: 15 },
@@ -47272,6 +47272,7 @@ window.resetBearTrapEvent = async () => {
           { k: 'lv4', name: 'Lv.4 Callisto', req: 15 },
           { k: 'lv5', name: 'Lv.5 Behemoth', req: 20 }
         ];
+        bossTotalDone = tiers.reduce((sum, t) => sum + Number(mercBossData[t.k] || 0), 0);
         const nextBoss = tiers.find(t => Number(mercBossData[t.k] || 0) < t.req) || tiers[tiers.length - 1];
         const doneVal = Number(mercBossData[nextBoss.k] || 0);
         bossLabel = nextBoss.name;
@@ -47311,50 +47312,69 @@ window.resetBearTrapEvent = async () => {
       const cPill = !cHasData ? 'WAITING' : (cWins > cLosses ? 'WINNING' : (cLosses > cWins ? 'BEHIND' : 'TIED'));
       const cPillCls = !cHasData ? '' : (cWins > cLosses ? 'is-win' : (cLosses > cWins ? 'is-behind' : ''));
 
-      const livePulseHtml = `
+      const activePulseCards = [];
+      if (sdHasScores) {
+        activePulseCards.push(`
+          <button type="button" class="home-pulse-card" onclick="views.showdown && views.showdown()">
+            <div class="home-pulse-top">
+              <span class="home-pulse-label">🔥 Showdown</span>
+              <span class="home-pulse-pill ${sdPillCls}">${sdPillText}</span>
+            </div>
+            <div class="home-pulse-main">${sdMain}</div>
+            <div class="home-pulse-sub">Tap for Day 1–6 scores &amp; ranks</div>
+          </button>
+        `);
+      }
+      if (btTopAmt > 0) {
+        activePulseCards.push(`
+          <button type="button" class="home-pulse-card" onclick="views.leaderboards && views.leaderboards('Bear')">
+            <div class="home-pulse-top">
+              <span class="home-pulse-label">🔱 Bear Trap Spears</span>
+              <span class="home-pulse-pill is-win">LIVE</span>
+            </div>
+            <div class="home-pulse-main">${btMain}</div>
+            <div class="home-pulse-sub">${btSub}</div>
+          </button>
+        `);
+      }
+      if (bossTotalDone > 0) {
+        activePulseCards.push(`
+          <button type="button" class="home-pulse-card" onclick="views.mercenary && views.mercenary()">
+            <div class="home-pulse-top">
+              <span class="home-pulse-label">⚔️ ${escapeHTML(bossLabel)}</span>
+              <span class="home-pulse-pill">${bossPct}%</span>
+            </div>
+            <div class="home-pulse-main">${escapeHTML(bossText)}</div>
+            <div class="home-pulse-bar-track"><div class="home-pulse-bar-fill" style="width:${bossPct}%"></div></div>
+          </button>
+        `);
+      }
+      if (cHasData) {
+        activePulseCards.push(`
+          <button type="button" class="home-pulse-card" onclick="views.championship && views.championship()">
+            <div class="home-pulse-top">
+              <span class="home-pulse-label">🏆 Championship</span>
+              <span class="home-pulse-pill ${cPillCls}">${cPill}</span>
+            </div>
+            <div class="home-pulse-main">${cMain}</div>
+            <div class="home-pulse-sub">${cSub}</div>
+          </button>
+        `);
+      }
+
+      const livePulseHtml = activePulseCards.length > 0 ? `
         <section id="homeLivePulseBox" class="card lb-section-box lb-accent-cyan">
           <div class="lb-section-head">
             <span class="lb-section-title">⚡ Live Alliance Pulse</span>
-            <span class="lb-section-badge">LIVE</span>
+            <span class="lb-section-badge">${activePulseCards.length} LIVE</span>
           </div>
           <div class="lb-section-body">
-            <div class="home-pulse-grid">
-              <button type="button" class="home-pulse-card" onclick="views.showdown && views.showdown()">
-                <div class="home-pulse-top">
-                  <span class="home-pulse-label">🔥 Showdown</span>
-                  <span class="home-pulse-pill ${sdPillCls}">${sdPillText}</span>
-                </div>
-                <div class="home-pulse-main">${sdMain}</div>
-                <div class="home-pulse-sub">Tap for Day 1–6 scores &amp; ranks</div>
-              </button>
-              <button type="button" class="home-pulse-card" onclick="views.leaderboards && views.leaderboards('Bear')">
-                <div class="home-pulse-top">
-                  <span class="home-pulse-label">🔱 Bear Trap Spears</span>
-                  <span class="home-pulse-pill ${btTopAmt > 0 ? 'is-win' : ''}">${btTopAmt > 0 ? 'LIVE' : 'CYCLE'}</span>
-                </div>
-                <div class="home-pulse-main">${btMain}</div>
-                <div class="home-pulse-sub">${btSub}</div>
-              </button>
-              <button type="button" class="home-pulse-card" onclick="views.mercenary && views.mercenary()">
-                <div class="home-pulse-top">
-                  <span class="home-pulse-label">⚔️ ${escapeHTML(bossLabel)}</span>
-                  <span class="home-pulse-pill">${bossPct}%</span>
-                </div>
-                <div class="home-pulse-main">${escapeHTML(bossText)}</div>
-                <div class="home-pulse-bar-track"><div class="home-pulse-bar-fill" style="width:${bossPct}%"></div></div>
-              </button>
-              <button type="button" class="home-pulse-card" onclick="views.championship && views.championship()">
-                <div class="home-pulse-top">
-                  <span class="home-pulse-label">🏆 Championship</span>
-                  <span class="home-pulse-pill ${cPillCls}">${cPill}</span>
-                </div>
-                <div class="home-pulse-main">${cMain}</div>
-                <div class="home-pulse-sub">${cSub}</div>
-              </button>
+            <div class="home-pulse-grid" style="${activePulseCards.length === 1 ? 'grid-template-columns:1fr;' : ''}">
+              ${activePulseCards.join('')}
             </div>
           </div>
         </section>
-      `;
+      ` : '';
 
       let countdownHtml = '';
       if (activeEv) {
@@ -56820,7 +56840,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.38";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.39";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

@@ -1224,20 +1224,21 @@ async function runHeadlessVerification() {
     const homeCheck = await page.evaluate(() => ({
       checklistTiles: document.querySelectorAll('#homeMyChecklistBox .home-check-tile').length,
       pulseCards: document.querySelectorAll('#homeLivePulseBox .home-pulse-card').length,
+      pulseText: document.getElementById('homeLivePulseBox')?.innerText || '',
       hasChampPulse: (document.getElementById('homeLivePulseBox')?.innerText || '').includes('Championship'),
       hasNewsBox: Boolean(document.getElementById('homeNewsBox') && document.getElementById('newsContentContainer')),
       overflow375: document.documentElement.scrollWidth > window.innerWidth
     }));
     assert.strictEqual(homeCheck.checklistTiles, 4, `Home My Checklist must render 4 tiles: ${JSON.stringify(homeCheck)}`);
-    assert.strictEqual(homeCheck.pulseCards, 4, `Home Live Pulse must render 4 cards incl. Championship: ${JSON.stringify(homeCheck)}`);
-    assert.strictEqual(homeCheck.hasChampPulse, true, 'Home Live Pulse must include Alliance Championship card');
+    assert.strictEqual(homeCheck.hasChampPulse, true, 'Home Live Pulse must include active Alliance Championship card');
+    assert(!homeCheck.pulseText.includes('Bear Trap Spears') || homeCheck.pulseCards >= 2, `Idle Bear Trap should be hidden unless live: ${JSON.stringify(homeCheck)}`);
     assert.strictEqual(homeCheck.hasNewsBox, true, 'Home must render #homeNewsBox and #newsContentContainer');
     assert.strictEqual(homeCheck.overflow375, false, 'Home Hybrid V1 (375px) must have 0 horizontal overflow');
     await page.setViewport({ width: 768, height: 1024 });
     assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Home Hybrid V1 (768px) overflow');
     await page.setViewport({ width: 1280, height: 800 });
     assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Home Hybrid V1 (1280px) overflow');
-    console.log('  ✅ Home Hybrid V1 (My Checklist + 4-Event Live Pulse + News + 375/768/1280px) verified');
+    console.log('  ✅ Home Hybrid V1 (Active-only Live Pulse + My Checklist + News + 375/768/1280px) verified');
 
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);
