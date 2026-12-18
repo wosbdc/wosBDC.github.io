@@ -1184,7 +1184,7 @@ async function runHeadlessVerification() {
 
     // ── 12. Verify Live Online/Views in Settings & Sign-Out Teardown Cleanup ──
     const v3435Check = await page.evaluate(() => {
-      const strip = document.getElementById('sidebarLiveStatsStrip');
+      const strip = document.querySelector('#settingsSidebar .sidebar-header #sidebarLiveStatsStrip');
       const hasOnline = Boolean(document.getElementById('sidebar-online-counter'));
       const hasViews = Boolean(document.getElementById('sidebar-views-counter'));
       let unsubCalled = false;

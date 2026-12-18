@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.36] - 2026-12-18
+- 👁️ **Settings**: Moved Online/Views text right under heading.
+
 ## [3.4.35] - 2026-12-18
 - 🔐 **Sign Out**: Fixed header staying signed in.
 - 👁️ **Settings**: Added live Online and Views pills.
