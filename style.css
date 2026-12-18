@@ -473,11 +473,11 @@ tr:hover td {
   }
   
   .nav-controls .settings-btn {
-    display: none;
+    display: flex;
   }
   
   .mobile-menu-btn {
-    display: flex;
+    display: none !important;
   }
   
   .mobile-menu {
@@ -3537,6 +3537,10 @@ dialog.udb-drawer-dialog::backdrop {
 }
 
 @media (max-width: 768px) {
+  .mobile-menu {
+    display: none !important;
+  }
+
   body {
     padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
   }

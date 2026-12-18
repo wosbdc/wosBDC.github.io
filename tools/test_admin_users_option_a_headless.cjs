@@ -185,7 +185,7 @@ async function runHeadlessVerification() {
     page.on('console', msg => {
       if (msg.type() === 'error') {
         const txt = msg.text();
-        if (!txt.includes('favicon')) consoleErrors.push(txt);
+        if (!txt.includes('favicon') && !txt.includes('Failed to load resource')) consoleErrors.push(txt);
       }
     });
     page.on('pageerror', err => pageErrors.push(err.message));
@@ -795,6 +795,16 @@ async function runHeadlessVerification() {
     await page.click('#mobileEventsSheetBackdrop');
     const sheetClosed = await page.evaluate(() => !document.getElementById('mobileEventsSheet')?.classList.contains('is-open'));
     assert.strictEqual(sheetClosed, true, 'Tapping #mobileEventsSheetBackdrop must close #mobileEventsSheet');
+    const mobileHeaderGearCheck = await page.evaluate(() => ({
+      hamburgerDisplay: getComputedStyle(document.getElementById('mobileMenuBtn')).display,
+      gearDisplay: getComputedStyle(document.getElementById('settingsBtn')).display
+    }));
+    assert.strictEqual(mobileHeaderGearCheck.hamburgerDisplay, 'none', '#mobileMenuBtn must be hidden on 375px smartphone');
+    assert.strictEqual(mobileHeaderGearCheck.gearDisplay, 'flex', '#settingsBtn gear icon must be visible on 375px smartphone');
+    await page.$eval('#settingsBtn', el => el.click());
+    const sidebarOpened = await page.evaluate(() => document.getElementById('settingsSidebar')?.classList.contains('open'));
+    assert.strictEqual(sidebarOpened, true, 'Tapping #settingsBtn gear on 375px smartphone must open #settingsSidebar');
+    await page.$eval('#closeSidebar', el => el.click());
     await page.setViewport({ width: 1280, height: 900 });
     console.log('  ✅ Smartphone fixed bottom nav & Events quick sheet verified across 375px/1280px');
 

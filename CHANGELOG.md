@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.30] - 2026-12-18
+- ⚙️ **Mobile Header**: Replaced hamburger with Settings gear icon.
+
 ## [3.4.29] - 2026-12-18
 - 📱 **Mobile Navbar**: Added fixed bottom app tab bar.
 - 🏆 **Quick Events**: Added 1-tap Events & Ranks mobile sheet.

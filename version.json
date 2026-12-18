@@ -1,14 +1,15 @@
 {
-  "version": "3.4.29",
+  "version": "3.4.30",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.29",
+  "title": "What's New in v3.4.30",
   "notes": [
-    "Added a native fixed bottom app tab bar and 1-tap Events & Ranks quick sheet for smartphones (<= 768px) while keeping the desktop navbar unchanged."
+    "Replaced the mobile hamburger menu button with the Settings gear icon on <= 768px screens so tapping the gear opens the Settings sidebar directly."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.29",
+    "version": "3.4.30",
     "latestChanges": [
+      "v3.4.30: Replaced mobile hamburger button with direct Settings gear icon on <= 768px screens",
       "v3.4.29: Added smartphone fixed bottom app tab bar (Home, Chiefs, Events, Schedule, Hub) with 1-tap Events & Ranks quick sheet",
       "v3.4.28: Moved Admin Menu button to global top navbar and cleaned up Account Hub mobile layout",
       "v3.4.27: Added automatic Waiting for next event status for inactive events and 1-click Reset Attendance button for staff",
