@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.28] - 2026-12-18
+- 🛡️ **Navbar Admin**: Moved Admin Menu to top navbar.
+- 📱 **Account Hub**: Compact mobile tabs, removed duplicate banner.
+
 ## [3.4.27] - 2026-12-18
 - ⏳ **Events Checklist**: Inactive events show Waiting status.
 - 🔄 **Attendance Reset**: Added 1-click Lifetime Attendance reset button.

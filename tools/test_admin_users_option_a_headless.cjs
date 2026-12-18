@@ -80,6 +80,9 @@ function runStaticVerification() {
   assert(mainJs.includes('window.getLiveEventActivityMap ='), 'getLiveEventActivityMap helper must exist');
   assert(mainJs.includes('window.resetPlayerLifetimeAttendance ='), 'resetPlayerLifetimeAttendance handler must exist');
   assert(mainJs.includes('⏳ Waiting for next event'), 'Inactive events must render Waiting for next event state');
+  const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert(indexHtml.includes('id="navAdminMenuBtn"'), 'index.html must include #navAdminMenuBtn in top navbar');
+  assert(mainJs.includes('navAdminMenuBtn'), 'main.js must toggle #navAdminMenuBtn visibility');
 
   assert(styleCss.includes('.udb-shell'), 'style.css must define .udb-shell');
   assert(styleCss.includes('dialog.udb-drawer-dialog'), 'style.css must style dialog.udb-drawer-dialog');
@@ -706,6 +709,25 @@ async function runHeadlessVerification() {
     assert(drawerAttExp.attTxt.includes('Showdown Missed') && drawerAttExp.attTxt.includes('Bear Trap Missed'), 'Expanded Attendance must list all 5 missed counters');
     const resetBtnExists = await page.evaluate(() => Boolean(document.getElementById('udbDrawer_resetAttendanceBtn')));
     assert.strictEqual(resetBtnExists, true, 'Staff drawer expanded Lifetime Attendance must show #udbDrawer_resetAttendanceBtn');
+
+    const navAdminCheck = await page.evaluate(() => {
+      const origUser = window.currentUser;
+      const origIsAdmin = window.isAdminUser;
+      try {
+        window.isAdminUser = () => true;
+        window.updateNavbarUserIndicator({ name: 'BrianDCox', gameId: '318843189', isAdmin: true });
+        const adminVis = document.getElementById('navAdminMenuBtn')?.style.display;
+        window.isAdminUser = () => false;
+        window.updateNavbarUserIndicator({ name: 'RegularMember', gameId: '501002006', isAdmin: false });
+        const nonAdminVis = document.getElementById('navAdminMenuBtn')?.style.display;
+        return { adminVis, nonAdminVis };
+      } finally {
+        window.isAdminUser = origIsAdmin;
+        window.updateNavbarUserIndicator(origUser);
+      }
+    });
+    assert.strictEqual(navAdminCheck.adminVis, 'inline-flex', '#navAdminMenuBtn must be visible for R4/R5 admin');
+    assert.strictEqual(navAdminCheck.nonAdminVis, 'none', '#navAdminMenuBtn must be hidden for non-admin');
 
     await page.$eval('#udbEditChiefName', el => { el.value = 'DwarfKing'; });
     await page.select('#udbEditFurnace', 'FC 8');

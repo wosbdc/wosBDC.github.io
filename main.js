@@ -14442,11 +14442,21 @@ window.showWelcomePop = () => {};
 // Dedicated Chief Navbar Indicator Updater
 window.updateNavbarUserIndicator = (user = currentUser) => {
     const navIndicator = document.getElementById('navbar-user-indicator');
-    if (!navIndicator) return;
+    const navAdminBtn = document.getElementById('navAdminMenuBtn');
+    const mobileAdminBtn = document.getElementById('mobileAdminMenuBtn');
+    const setAdminNavVisible = (show) => {
+        if (navAdminBtn) navAdminBtn.style.display = show ? 'inline-flex' : 'none';
+        if (mobileAdminBtn) mobileAdminBtn.style.display = show ? 'block' : 'none';
+    };
+    if (!navIndicator) {
+        setAdminNavVisible(Boolean(user && typeof window.isAdminUser === 'function' && window.isAdminUser(user)));
+        return;
+    }
     
     if (!user) {
         navIndicator.style.display = 'none';
         navIndicator.innerHTML = '';
+        setAdminNavVisible(false);
         return;
     }
     
@@ -14476,6 +14486,7 @@ window.updateNavbarUserIndicator = (user = currentUser) => {
         navIndicator.style.color = '#ef4444';
         navIndicator.style.borderColor = 'rgba(239, 68, 68, 0.4)';
         navIndicator.style.background = 'rgba(239, 68, 68, 0.15)';
+        setAdminNavVisible(false);
     } else {
         const isStaff = (typeof window.isAdminUser === 'function') && window.isAdminUser(user);
         const icon = isStaff ? '👑' : '👤';
@@ -14484,6 +14495,7 @@ window.updateNavbarUserIndicator = (user = currentUser) => {
         navIndicator.style.color = '#60a5fa';
         navIndicator.style.borderColor = 'rgba(59, 130, 246, 0.4)';
         navIndicator.style.background = 'rgba(59, 130, 246, 0.18)';
+        setAdminNavVisible(isStaff);
     }
 };
 
@@ -45756,34 +45768,30 @@ window.resetBearTrapEvent = async () => {
     
     app.innerHTML = `
       <div id="accountHubView" class="card" style="max-width:750px; margin:0 auto; text-align:center;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
-          <button onclick="if(window.views && window.views.home) window.views.home();" style="background:rgba(255,255,255,0.06); border:1px solid var(--border); color:var(--text-muted); padding:6px 14px; border-radius:8px; font-size:12.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.2s;" onmouseover="this.style.color='#fff'; this.style.borderColor='var(--accent)';" onmouseout="this.style.color='var(--text-muted)'; this.style.borderColor='var(--border)';">
-            ← Back to Dashboard
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:8px; flex-wrap:nowrap;">
+          <button onclick="if(window.views && window.views.home) window.views.home();" style="background:rgba(255,255,255,0.06); border:1px solid var(--border); color:var(--text-muted); padding:6px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; flex-shrink:0; transition:all 0.2s;" onmouseover="this.style.color='#fff'; this.style.borderColor='var(--accent)';" onmouseout="this.style.color='var(--text-muted)'; this.style.borderColor='var(--border)';">
+            ← Back
           </button>
-          <h2 style="color:var(--text-main); margin:0; font-size:22px;">Account Hub</h2>
-          ${ (typeof window.isAdminUser === 'function' && window.isAdminUser(currentUser)) ? `
-            <button onclick="if(window.views && window.views.admin) window.views.admin();" style="background:linear-gradient(135deg, rgba(239,68,68,0.22), rgba(220,38,38,0.12)); border:1px solid rgba(239,68,68,0.45); color:#ef4444; padding:6px 14px; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.2s; box-shadow:0 2px 10px rgba(239,68,68,0.15);" onmouseover="this.style.background='rgba(239,68,68,0.3)';" onmouseout="this.style.background='linear-gradient(135deg, rgba(239,68,68,0.22), rgba(220,38,38,0.12))';">
-              Admin Menu
-            </button>
-          ` : `<div style="width:130px; display:none;" class="acc-header-spacer"></div>`}
+          <h2 style="color:var(--text-main); margin:0; font-size:19px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Account Hub</h2>
+          <div style="width:68px; flex-shrink:0;" aria-hidden="true"></div>
         </div>
         
-        <!-- Tab Navigation Bar: 4 Core Pillars + Secret Launcher (Zero Multi-Line Wrapping) -->
-        <div class="account-hub-tabs" style="display:flex; justify-content:center; gap:8px; margin-bottom:22px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px; overflow-x:auto; flex-wrap:nowrap; -webkit-overflow-scrolling:touch; scrollbar-width:none; width:100%;">
-          <button id="accTabBtnProfile" style="flex-shrink:0; padding:8px 16px; border-radius:10px; font-weight:bold; font-size:13px; cursor:pointer; background:var(--accent); color:#fff; border:none; transition:0.2s; box-shadow:0 4px 12px rgba(14,165,233,0.3); white-space:nowrap;">
+        <!-- Compact Mobile-First Tab Navigation Bar (Fits 375px with zero horizontal scroll) -->
+        <div class="account-hub-tabs" style="display:grid; grid-template-columns:repeat(${isFrostAdmin ? 5 : 4}, minmax(0, 1fr)); gap:6px; margin-bottom:18px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px; width:100%; box-sizing:border-box;">
+          <button id="accTabBtnProfile" style="padding:8px 6px; border-radius:10px; font-weight:bold; font-size:12px; cursor:pointer; background:var(--accent); color:#fff; border:none; transition:0.2s; box-shadow:0 4px 12px rgba(14,165,233,0.3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
             🆔 Profile
           </button>
-          <button id="accTabBtnCharacters" style="flex-shrink:0; padding:8px 16px; border-radius:10px; font-weight:bold; font-size:13px; cursor:pointer; background:var(--bg-main); color:var(--text-muted); border:1px solid var(--border); transition:0.2s; white-space:nowrap;">
-            👥 Characters (${totalCharactersCount})
+          <button id="accTabBtnCharacters" style="padding:8px 6px; border-radius:10px; font-weight:bold; font-size:12px; cursor:pointer; background:var(--bg-main); color:var(--text-muted); border:1px solid var(--border); transition:0.2s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            👥 Alts (${totalCharactersCount})
           </button>
-          <button id="accTabBtnRankings" style="flex-shrink:0; padding:8px 16px; border-radius:10px; font-weight:bold; font-size:13px; cursor:pointer; background:var(--bg-main); color:var(--text-muted); border:1px solid var(--border); transition:0.2s; white-space:nowrap;">
-            🏆 Combat & Records
+          <button id="accTabBtnRankings" style="padding:8px 6px; border-radius:10px; font-weight:bold; font-size:12px; cursor:pointer; background:var(--bg-main); color:var(--text-muted); border:1px solid var(--border); transition:0.2s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            🏆 Combat
           </button>
-          <button id="accTabBtnPerks" style="flex-shrink:0; padding:8px 16px; border-radius:10px; font-weight:bold; font-size:13px; cursor:pointer; background:var(--bg-main); color:var(--text-muted); border:1px solid var(--border); transition:0.2s; white-space:nowrap;">
+          <button id="accTabBtnPerks" style="padding:8px 6px; border-radius:10px; font-weight:bold; font-size:12px; cursor:pointer; background:var(--bg-main); color:var(--text-muted); border:1px solid var(--border); transition:0.2s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
             🎁 Perks
           </button>
           ${ isFrostAdmin ? `
-            <button id="accTabBtnFrost" style="flex-shrink:0; padding:8px 14px; border-radius:10px; font-weight:bold; font-size:15px; cursor:pointer; background:rgba(56,189,248,0.12); color:#38bdf8; border:1px solid rgba(56,189,248,0.4); transition:0.2s; white-space:nowrap;" title="🥶">
+            <button id="accTabBtnFrost" style="padding:8px 6px; border-radius:10px; font-weight:bold; font-size:14px; cursor:pointer; background:rgba(56,189,248,0.12); color:#38bdf8; border:1px solid rgba(56,189,248,0.4); transition:0.2s; white-space:nowrap;" title="🥶">
               🥶
             </button>
           ` : ''}
@@ -45791,9 +45799,8 @@ window.resetBearTrapEvent = async () => {
 
         <!-- Section 1: Account Profile Tab -->
         <div id="accTabSectionProfile">
-          <!-- Game Server Sync Status Banner -->
-          <div style="max-width:400px; margin:0 auto 16px auto; text-align:left;">
-            ${ tokenStatus.status !== 'active' ? `
+          ${ tokenStatus.status !== 'active' ? `
+          <div style="max-width:400px; margin:0 auto 14px auto; text-align:left;">
               <div style="background:linear-gradient(135deg, rgba(245,158,11,0.12), rgba(239,68,68,0.08)); border:1px solid rgba(245,158,11,0.4); border-radius:12px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; box-shadow:0 4px 15px rgba(0,0,0,0.3);">
                 <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:180px;">
                   <span style="font-size:22px; flex-shrink:0;">⚠️</span>
@@ -45806,16 +45813,8 @@ window.resetBearTrapEvent = async () => {
                   🔑 Setup Sync
                 </button>
               </div>
-            ` : `
-              <div style="background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(6,182,212,0.05)); border:1px solid rgba(16,185,129,0.3); border-radius:12px; padding:9px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                <div style="display:flex; align-items:center; gap:8px;">
-                  <span style="font-size:16px;">🟢</span>
-                  <span style="font-size:12px; color:#10b981; font-weight:600;">Game Server Sync Active (Refreshes Daily)</span>
-                </div>
-                <span style="font-size:11px; color:var(--text-muted);">${tokenStatus.daysLeft}d left</span>
-              </div>
-            `}
           </div>
+          ` : '' }
 
           <!-- Premium ID Card -->
           <div class="id-card-container" style="position:relative; box-sizing:border-box; width:100%; max-width:400px; margin:0 auto 30px auto; background:linear-gradient(135deg, rgba(30,41,59,0.9), rgba(15,23,42,0.95)); border:1px solid rgba(56,189,248,0.3); border-radius:16px; box-shadow:0 10px 40px rgba(0,0,0,0.5), inset 0 0 20px rgba(56,189,248,0.1); overflow:hidden; backdrop-filter:blur(10px); text-align:left;">
@@ -56346,7 +56345,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.27";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.28";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
