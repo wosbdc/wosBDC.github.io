@@ -1123,6 +1123,65 @@ async function runHeadlessVerification() {
     assert.strictEqual(overflow1280, false, 'Championship Leaderboard (1280px) must have 0 horizontal overflow');
     console.log('  ✅ Unified Events + Leaderboards (A+B Hybrid + Boxed Headers + Mobile Rank Cards + 375/768/1280px audit) verified');
 
+    // ── 11. Verify Option C Avatar-First Native App Mobile Header (Signed-In, Guest & Desktop) ──
+    await page.setViewport({ width: 375, height: 812 });
+    const mobHeaderSignedIn = await page.evaluate(() => {
+      window.updateNavbarUserIndicator(window.currentUser);
+      const nav = document.querySelector('.navbar');
+      const oldBrand = document.querySelector('.nav-brand');
+      const newBrand = document.getElementById('mobileAppHeaderBrand');
+      const signInBtn = document.getElementById('mobileHeaderSignInBtn');
+      const adminBtn = document.getElementById('navAdminMenuBtn');
+      const alertsBtn = document.getElementById('adminAlertsNavBtn');
+      const settingsBtn = document.getElementById('settingsBtn');
+      return {
+        navHeight: nav ? Math.round(nav.getBoundingClientRect().height) : 0,
+        oldBrandHidden: oldBrand ? getComputedStyle(oldBrand).display === 'none' : false,
+        newBrandVisible: newBrand ? getComputedStyle(newBrand).display !== 'none' : false,
+        titleText: document.getElementById('mobileHeaderTitle')?.textContent.trim() || '',
+        signInHidden: signInBtn ? getComputedStyle(signInBtn).display === 'none' : false,
+        adminVisible: adminBtn ? getComputedStyle(adminBtn).display !== 'none' : false,
+        alertsVisible: alertsBtn ? getComputedStyle(alertsBtn).display !== 'none' : false,
+        settingsVisible: settingsBtn ? getComputedStyle(settingsBtn).display !== 'none' : false,
+        overflow375: document.documentElement.scrollWidth > window.innerWidth
+      };
+    });
+    assert.strictEqual(mobHeaderSignedIn.oldBrandHidden, true, '.nav-brand must be hidden on 375px mobile');
+    assert.strictEqual(mobHeaderSignedIn.newBrandVisible, true, '#mobileAppHeaderBrand must be visible on 375px mobile');
+    assert(mobHeaderSignedIn.titleText.length > 0 && mobHeaderSignedIn.titleText !== 'WOS BDC', `Signed-in mobile header must show Chief name, got: ${mobHeaderSignedIn.titleText}`);
+    assert.strictEqual(mobHeaderSignedIn.signInHidden, true, '#mobileHeaderSignInBtn must be hidden when signed in');
+    assert.strictEqual(mobHeaderSignedIn.alertsVisible, true, '#adminAlertsNavBtn must be visible when signed in');
+    assert.strictEqual(mobHeaderSignedIn.settingsVisible, true, '#settingsBtn must be visible on mobile');
+    assert(mobHeaderSignedIn.navHeight <= 72, `Option C mobile header must be compact (<=72px), got ${mobHeaderSignedIn.navHeight}px`);
+    assert.strictEqual(mobHeaderSignedIn.overflow375, false, 'Signed-in mobile header (375px) must have 0 horizontal overflow');
+
+    const mobHeaderGuest = await page.evaluate(() => {
+      window.updateNavbarUserIndicator(null);
+      const signInBtn = document.getElementById('mobileHeaderSignInBtn');
+      const alertsBtn = document.getElementById('adminAlertsNavBtn');
+      const res = {
+        titleText: document.getElementById('mobileHeaderTitle')?.textContent.trim() || '',
+        signInVisible: signInBtn ? getComputedStyle(signInBtn).display !== 'none' : false,
+        alertsHidden: alertsBtn ? getComputedStyle(alertsBtn).display === 'none' : false,
+        overflow375: document.documentElement.scrollWidth > window.innerWidth
+      };
+      window.updateNavbarUserIndicator(window.currentUser);
+      return res;
+    });
+    assert.strictEqual(mobHeaderGuest.titleText, 'WOS BDC', 'Guest mobile header must show WOS BDC');
+    assert.strictEqual(mobHeaderGuest.signInVisible, true, '#mobileHeaderSignInBtn must be visible for guests on 375px');
+    assert.strictEqual(mobHeaderGuest.alertsHidden, true, '#adminAlertsNavBtn must be hidden for guests on 375px');
+    assert.strictEqual(mobHeaderGuest.overflow375, false, 'Guest mobile header (375px) must have 0 horizontal overflow');
+
+    await page.setViewport({ width: 1280, height: 800 });
+    const desktopHeaderCheck = await page.evaluate(() => ({
+      oldBrandVisible: getComputedStyle(document.querySelector('.nav-brand')).display !== 'none',
+      newBrandHidden: getComputedStyle(document.getElementById('mobileAppHeaderBrand')).display === 'none'
+    }));
+    assert.strictEqual(desktopHeaderCheck.oldBrandVisible, true, 'Desktop .nav-brand must remain visible at 1280px');
+    assert.strictEqual(desktopHeaderCheck.newBrandHidden, true, '#mobileAppHeaderBrand must stay hidden at 1280px');
+    console.log('  ✅ Option C Avatar-First Mobile Header (Signed-In, Guest & Desktop) verified');
+
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);
     assert.strictEqual(httpErrors.length, 0, `HTTP errors detected: ${httpErrors.join(' | ')}`);

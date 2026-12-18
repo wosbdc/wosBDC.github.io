@@ -40,11 +40,21 @@
               👁️ <span id="views-counter">...</span>
             </span>
             <span id="versionBadge" onclick="window.openChangelogModal && window.openChangelogModal()" title="Click to view Changelog" style="background: rgba(168, 85, 247, 0.2); color: #a855f7; padding: 2px 6px; border-radius: 10px; font-weight: bold; display:flex; align-items:center; gap:4px; cursor:pointer;">
-              v3.4.33
+              v3.4.34
             </span>
             <span id="navbar-user-indicator" onclick="if(window.views && window.views.account) window.views.account('Profile');" title="Click to open Account Hub" style="display:none; background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.4); color: #60a5fa; padding: 2px 8px; border-radius: 10px; font-weight: bold; align-items:center; gap:4px; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;">
             </span>
           </div>
+        </div>
+
+        <div id="mobileAppHeaderBrand" class="mobile-app-header-brand">
+          <button id="mobileHeaderIdentityBtn" type="button" class="mah-identity-btn" onclick="window.handleMobileHeaderIdentityClick && window.handleMobileHeaderIdentityClick()" title="Account Hub">
+            <span id="mobileHeaderAvatar" class="mah-avatar">❄️</span>
+            <span class="mah-text-col">
+              <span id="mobileHeaderTitle" class="mah-title">WOS BDC</span>
+              <span id="mobileHeaderSub" class="mah-sub" onclick="event.stopPropagation(); window.openChangelogModal && window.openChangelogModal()">BDC Alliance • v3.4.34</span>
+            </span>
+          </button>
         </div>
         
         <div class="mobile-menu" id="mobileMenu">
@@ -72,7 +82,8 @@
         </div>
         
         <div class="nav-controls">
-          <button id="navAdminMenuBtn" type="button" onclick="if(window.views && window.views.admin) window.views.admin();" title="Admin Menu" style="display:none; align-items:center; justify-content:center; gap:4px; padding:5px 10px; border-radius:8px; background:linear-gradient(135deg, rgba(239,68,68,0.22), rgba(220,38,38,0.12)); border:1px solid rgba(239,68,68,0.45); color:#f87171; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">🛡️ Admin</button>
+          <button id="mobileHeaderSignInBtn" type="button" class="mah-signin-btn" onclick="if(typeof openAuthModal === 'function') openAuthModal();" title="Sign In">🔑 Sign In</button>
+          <button id="navAdminMenuBtn" type="button" onclick="if(window.views && window.views.admin) window.views.admin();" title="Admin Menu" style="display:none; align-items:center; justify-content:center; gap:4px; padding:5px 10px; border-radius:8px; background:linear-gradient(135deg, rgba(239,68,68,0.22), rgba(220,38,38,0.12)); border:1px solid rgba(239,68,68,0.45); color:#f87171; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">🛡️ <span class="nav-admin-label">Admin</span></button>
           <button id="adminAlertsNavBtn" onclick="window.openAllianceAlertsModal && window.openAllianceAlertsModal()" class="alerts-nav-btn" style="display:flex; position:relative; background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.4); color:#06b6d4; cursor:pointer;" title="Alliance Alerts & Notifications">🔔</button>
           <button id="mobileMenuBtn" class="mobile-menu-btn">☰</button>
           <button id="settingsBtn" class="settings-btn" title="Settings">⚙️</button>

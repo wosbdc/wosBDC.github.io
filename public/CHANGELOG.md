@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.34] - 2026-12-18
+- 📱 **Mobile Header**: Added avatar-first single-row app bar.
+- 🔑 **Guest View**: Shows WOS BDC and Sign In button.
+
 ## [3.4.33] - 2026-12-18
 - 🔥 **Showdown Mobile**: Added expandable Day 1-6 score boxes.
 - 🛡️ **Account Hub**: Removed Primary card and Make Primary.

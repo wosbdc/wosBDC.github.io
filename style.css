@@ -4034,6 +4034,154 @@ details.sd-player-card[open] .sd-chevron-arrow {
   font-weight: 800;
 }
 
+/* Option C — Avatar-First Native App Mobile Header */
+.mobile-app-header-brand {
+  display: none;
+}
+
+.mah-signin-btn {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .navbar {
+    padding: env(safe-area-inset-top, 0px) 0 0 0 !important;
+  }
+
+  .nav-inner {
+    padding: 8px 12px !important;
+    gap: 8px;
+  }
+
+  .nav-brand {
+    display: none !important;
+  }
+
+  .mobile-app-header-brand {
+    display: flex !important;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .mah-identity-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    border: none;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .mah-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 2px solid rgba(56, 189, 248, 0.55);
+    background: rgba(30, 41, 59, 0.9);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .mah-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  body.user-signed-in .mah-avatar {
+    border-color: #eab308;
+    box-shadow: 0 0 10px rgba(234, 179, 8, 0.35);
+  }
+
+  .mah-text-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+  }
+
+  .mah-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mah-sub {
+    font-size: 11px;
+    font-weight: 700;
+    color: #a855f7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .nav-admin-label {
+    display: none !important;
+  }
+
+  #navAdminMenuBtn {
+    width: 36px;
+    height: 36px;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    font-size: 16px !important;
+  }
+
+  #adminAlertsNavBtn,
+  #settingsBtn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  body:not(.user-signed-in) .mah-signin-btn {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #06b6d4, #3b82f6);
+    color: #fff;
+    border: none;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  body:not(.user-signed-in) #adminAlertsNavBtn {
+    display: none !important;
+  }
+
+  body.user-signed-in .mah-signin-btn {
+    display: none !important;
+  }
+}
+
 
 
 

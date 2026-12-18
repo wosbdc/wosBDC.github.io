@@ -14440,16 +14440,35 @@ onValue(ref(db, 'config/maintenanceMode'), (snapshot) => {
 window.showWelcomePop = () => {};
 
 // Dedicated Chief Navbar Indicator Updater
+window.handleMobileHeaderIdentityClick = () => {
+    const activeUser = currentUser || window.currentUser;
+    if (activeUser && window.views && typeof window.views.account === 'function') {
+        if (typeof window.setMobileBottomNavActive === 'function') window.setMobileBottomNavActive('account');
+        window.views.account('Profile');
+    } else if (window.views && typeof window.views.home === 'function') {
+        if (typeof window.setMobileBottomNavActive === 'function') window.setMobileBottomNavActive('home');
+        window.views.home();
+    }
+};
+
 window.updateNavbarUserIndicator = (user = currentUser) => {
     const navIndicator = document.getElementById('navbar-user-indicator');
     const navAdminBtn = document.getElementById('navAdminMenuBtn');
     const mobileAdminBtn = document.getElementById('mobileAdminMenuBtn');
+    const mobileAvatarEl = document.getElementById('mobileHeaderAvatar');
+    const mobileTitleEl = document.getElementById('mobileHeaderTitle');
+    document.body.classList.toggle('user-signed-in', Boolean(user));
     const setAdminNavVisible = (show) => {
         if (navAdminBtn) navAdminBtn.style.display = show ? 'inline-flex' : 'none';
         if (mobileAdminBtn) mobileAdminBtn.style.display = show ? 'block' : 'none';
     };
+    const setMobileGuestIdentity = () => {
+        if (mobileAvatarEl) mobileAvatarEl.innerHTML = '❄️';
+        if (mobileTitleEl) mobileTitleEl.textContent = 'WOS BDC';
+    };
     if (!navIndicator) {
         setAdminNavVisible(Boolean(user && typeof window.isAdminUser === 'function' && window.isAdminUser(user)));
+        if (!user) setMobileGuestIdentity();
         return;
     }
     
@@ -14457,6 +14476,7 @@ window.updateNavbarUserIndicator = (user = currentUser) => {
         navIndicator.style.display = 'none';
         navIndicator.innerHTML = '';
         setAdminNavVisible(false);
+        setMobileGuestIdentity();
         return;
     }
     
@@ -14479,6 +14499,16 @@ window.updateNavbarUserIndicator = (user = currentUser) => {
     } else {
         name = 'Chief';
     }
+
+    const avatarSrc = user.avatar_image || (typeof window.getAvatarUrl === 'function' ? window.getAvatarUrl(gId, name, 'eab308') : '');
+    if (mobileAvatarEl) {
+        if (avatarSrc) {
+            const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=eab308&color=000&bold=true&size=128`;
+            mobileAvatarEl.innerHTML = `<img src="${window.escapeHTML(avatarSrc)}" alt="${window.escapeHTML(name)}" onerror="this.onerror=null; this.src='${fallbackUrl}';">`;
+        } else {
+            mobileAvatarEl.innerHTML = '👑';
+        }
+    }
     
     if (isSpoofing) {
         navIndicator.innerHTML = `🎭 Spoofing: ${window.escapeHTML(name)}`;
@@ -14486,6 +14516,7 @@ window.updateNavbarUserIndicator = (user = currentUser) => {
         navIndicator.style.color = '#ef4444';
         navIndicator.style.borderColor = 'rgba(239, 68, 68, 0.4)';
         navIndicator.style.background = 'rgba(239, 68, 68, 0.15)';
+        if (mobileTitleEl) mobileTitleEl.textContent = `🎭 ${name}`;
         setAdminNavVisible(false);
     } else {
         const isStaff = (typeof window.isAdminUser === 'function') && window.isAdminUser(user);
@@ -14495,6 +14526,7 @@ window.updateNavbarUserIndicator = (user = currentUser) => {
         navIndicator.style.color = '#60a5fa';
         navIndicator.style.borderColor = 'rgba(59, 130, 246, 0.4)';
         navIndicator.style.background = 'rgba(59, 130, 246, 0.18)';
+        if (mobileTitleEl) mobileTitleEl.textContent = `${icon} ${name}`;
         setAdminNavVisible(isStaff);
     }
 };
@@ -56538,7 +56570,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.33";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.34";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
