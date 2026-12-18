@@ -1,14 +1,15 @@
 {
-  "version": "3.4.25",
-  "releaseDate": "2026-12-17",
+  "version": "3.4.26",
+  "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.25",
+  "title": "What's New in v3.4.26",
   "notes": [
-    "Added the 2-Step Polar Terrors Express Post Pipeline modal to auto-pull Missing or Done Mains, Alts, and Bots and send directly to GateKeeper Chat."
+    "Added mobile-first tap-to-expand Events Checklist and Lifetime Attendance Record bars to Account Hub > Combat & Records (for every Main & Alt) and the Staff Edit Player drawer."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.25",
+    "version": "3.4.26",
     "latestChanges": [
+      "v3.4.26: Added tap-to-expand Events Checklist and Lifetime Attendance bars to Account Hub and Staff Edit Player drawer",
       "v3.4.25: Added Polar Terrors 2-Step Express Post Pipeline (Audience & Report -> Send to GateKeeper) with Mains/Alts/Bots toggles",
       "v3.4.24: Simplified Auto-Sleep paused banner to 'Live feed has been paused to save bandwidth'",
       "v3.4.23: Disabled mousemove wake in Auto-Sleep Bandwidth Shield to block mouse jigglers and updated banner text to tap or click",

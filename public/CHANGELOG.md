@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.26] - 2026-12-18
+- 📊 **Account Hub**: Added expandable Checklist & Lifetime Attendance.
+- 🛡️ **Staff Drawer**: Added attendance bars in Edit Player.
+
 ## [3.4.25] - 2026-12-17
 - 🐻‍❄️ **Polar Terrors**: Added 2-step GateKeeper Post Pipeline.
 - 📢 **Audience Toggles**: Auto-pull Missing Mains, Alts, Bots.

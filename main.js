@@ -35358,6 +35358,8 @@ const views = {
                 </div>
               </div>
 
+              <div id="udbDrawerAttendanceWrap" style="display:flex; flex-direction:column; gap:8px;"></div>
+
               <div id="udbEditAltsSection" style="padding:12px; border-radius:12px; background:var(--bg-main); border:1px solid var(--border); display:flex; flex-direction:column; gap:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                   <span id="udbAltsSectionTitle" style="font-size:12px; font-weight:800; color:var(--text-main);">Linked Alts</span>
@@ -35666,6 +35668,21 @@ const views = {
             else if (!rec.gameId) roleLockHint.textContent = 'Game ID required';
             else if (!actorIsR5) roleLockHint.textContent = 'R5 required to edit roles';
             else roleLockHint.textContent = '';
+        }
+
+        const drawerAttWrap = document.getElementById('udbDrawerAttendanceWrap');
+        if (drawerAttWrap) {
+            const reqToken = `${Date.now()}_${Math.random()}`;
+            drawerAttWrap.dataset.reqToken = reqToken;
+            drawerAttWrap.innerHTML = `<div style="padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg-main); font-size:12px; color:var(--text-muted);">📊 Loading attendance &amp; events...</div>`;
+            if (typeof window.fetchAccountAttendanceSnapshot === 'function' && typeof window.renderCompactAttendanceAccordionHtml === 'function') {
+                window.fetchAccountAttendanceSnapshot(rec.gameId, rec.name).then((snap) => {
+                    if (!drawerAttWrap.isConnected || drawerAttWrap.dataset.reqToken !== reqToken) return;
+                    drawerAttWrap.innerHTML = window.renderCompactAttendanceAccordionHtml(snap, 'udbDrawer');
+                }).catch(() => {
+                    if (drawerAttWrap.isConnected && drawerAttWrap.dataset.reqToken === reqToken) drawerAttWrap.innerHTML = '';
+                });
+            }
         }
 
         // Linked Alts vs Alt Owner controls
@@ -46184,6 +46201,22 @@ window.resetBearTrapEvent = async () => {
         }
 
         const targetChief = (chiefNameTarget || currentChiefName || 'Chief').toString().trim();
+        let targetGid = '';
+        if (targetChief.toLowerCase() === (currentChiefName || '').toLowerCase().trim() && currentUser?.gameId) {
+          targetGid = String(currentUser.gameId).trim();
+        } else if (links && Array.isArray(links)) {
+          const matchedGid = links.find(gid => ((idToNameMap && idToNameMap[gid]) || '').toLowerCase().trim() === targetChief.toLowerCase());
+          if (matchedGid) targetGid = String(matchedGid).trim();
+        }
+        if (!targetGid && window.nameToIdMap && window.nameToIdMap[targetChief.toLowerCase()]) {
+          targetGid = String(window.nameToIdMap[targetChief.toLowerCase()]).trim();
+        }
+        const attendanceSnap = (typeof window.fetchAccountAttendanceSnapshot === 'function')
+          ? await window.fetchAccountAttendanceSnapshot(targetGid, targetChief).catch(() => null)
+          : null;
+        const attendanceAccordionHtml = (attendanceSnap && typeof window.renderCompactAttendanceAccordionHtml === 'function')
+          ? window.renderCompactAttendanceAccordionHtml(attendanceSnap, 'accHub')
+          : '';
         const liveStatsRes = (typeof window.computeLiveFirebasePlayerStats === 'function')
           ? window.computeLiveFirebasePlayerStats(targetChief, fbWins || {}, fbDonations || {}, lbRawData || [])
           : {};
@@ -46424,6 +46457,10 @@ window.resetBearTrapEvent = async () => {
             <select id="accRankingsAccountSelect" style="padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:13px; cursor:pointer;">
               ${accountOptionsHtml}
             </select>
+          </div>
+
+          <div id="accHubAttendanceWrap" style="margin-bottom:18px;">
+            ${attendanceAccordionHtml}
           </div>
 
           <!-- Hero Medal Showcase Cards -->
@@ -51509,6 +51546,142 @@ window.estimateGateKeeperChunks = (rawText) => {
   return { cleanText: sanitized, chunks: count };
 };
 
+window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
+  let gIdStr = gameId ? String(gameId).trim() : '';
+  const cleanName = String(chiefName || '').trim();
+  if (!gIdStr && cleanName) {
+    if (typeof nameToIdMap !== 'undefined' && nameToIdMap[cleanName]) {
+      gIdStr = String(nameToIdMap[cleanName]).trim();
+    } else if (window.nameToIdMap && window.nameToIdMap[cleanName.toLowerCase()]) {
+      gIdStr = String(window.nameToIdMap[cleanName.toLowerCase()]).trim();
+    }
+  }
+
+  let actData = {};
+  let statsData = {};
+  if (gIdStr) {
+    try {
+      const [actSnap, statsSnap] = await Promise.all([
+        get(ref(db, `activity_live/${gIdStr}`)).catch(() => null),
+        get(ref(db, `player_event_stats/${gIdStr}`)).catch(() => null)
+      ]);
+      if (actSnap && actSnap.exists && actSnap.exists()) actData = actSnap.val() || {};
+      if (statsSnap && statsSnap.exists && statsSnap.exists()) statsData = statsSnap.val() || {};
+    } catch (e) {
+      console.warn('fetchAccountAttendanceSnapshot error:', e);
+    }
+  }
+
+  const isT = (v) => v === true || v === 'true' || v === 'yes' || v === 'YES' || v === 1;
+  const sdMissed = actData.showdownMissedDays !== undefined ? (Number(actData.showdownMissedDays) || 0) : null;
+  const sdOk = sdMissed === null ? true : sdMissed === 0;
+  const champOk = isT(actData.championship);
+  const mercOk = isT(actData.mercenary);
+  const polarOk = isT(actData.polarTerrors);
+  const btOk = isT(actData.bearTrap ?? actData.beartrap);
+
+  const checklist = [
+    { key: 'showdown', icon: '🔥', label: 'Showdown', ok: sdOk, badge: sdMissed === null ? '✅ 0 Missed' : (sdMissed === 0 ? '✅ 0 Missed' : `❌ ${sdMissed} Missed`) },
+    { key: 'championship', icon: '🏆', label: 'Championship', ok: champOk, badge: champOk ? '✅ Done' : '❌ Missing' },
+    { key: 'mercenary', icon: '⚔️', label: 'Mercenary', ok: mercOk, badge: mercOk ? '✅ Done' : '❌ Missing' },
+    { key: 'polar', icon: '🐻‍❄️', label: 'Polar Terrors', ok: polarOk, badge: polarOk ? '✅ Done' : '❌ Missing' },
+    { key: 'beartrap', icon: '🐻', label: 'Bear Trap', ok: btOk, badge: btOk ? '✅ Done' : '❌ Missing' }
+  ];
+
+  const doneCount = checklist.filter(item => item.ok).length;
+  const totalEvents = checklist.length;
+  const missingCount = totalEvents - doneCount;
+
+  const mShowdown = Number(statsData.missedShowdown) || 0;
+  const mChamp = Number(statsData.missedChampionship) || 0;
+  const mMerc = Number(statsData.missedMercenary) || 0;
+  const mPolar = Number(statsData.missedPolarTerrors) || 0;
+  const mBear = Number(statsData.missedBearTrap) || 0;
+  const totalMisses = statsData.totalMisses !== undefined
+    ? (Number(statsData.totalMisses) || 0)
+    : (mShowdown + mChamp + mMerc + mPolar + mBear);
+
+  return {
+    gameId: gIdStr,
+    chiefName: cleanName,
+    checklist,
+    doneCount,
+    totalEvents,
+    missingCount,
+    lifetime: { mShowdown, mChamp, mMerc, mPolar, mBear, totalMisses }
+  };
+};
+
+window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att') => {
+  const s = snap || { checklist: [], doneCount: 0, totalEvents: 5, missingCount: 5, lifetime: { mShowdown: 0, mChamp: 0, mMerc: 0, mPolar: 0, mBear: 0, totalMisses: 0 } };
+  const esc = window.escapeHTML || ((v) => String(v || ''));
+  const done = Number(s.doneCount) || 0;
+  const total = Number(s.totalEvents) || 5;
+  const missing = Math.max(0, total - done);
+  const lt = s.lifetime || {};
+  const totalMisses = Number(lt.totalMisses) || 0;
+
+  const chkColor = missing === 0 ? '#10b981' : '#f59e0b';
+  const chkBg = missing === 0 ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)';
+  const chkBorder = missing === 0 ? 'rgba(16,185,129,0.35)' : 'rgba(245,158,11,0.35)';
+  const chkSummaryText = missing === 0 ? `✅ ${done}/${total} Done` : `${done}/${total} Done • ${missing} Missing`;
+
+  const ltColor = totalMisses === 0 ? '#10b981' : '#ef4444';
+  const ltBg = totalMisses === 0 ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)';
+  const ltBorder = totalMisses === 0 ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)';
+  const ltSummaryText = totalMisses === 0 ? '⭐ Perfect (0 Misses)' : `⚠️ ${totalMisses} Miss${totalMisses === 1 ? '' : 'es'}`;
+
+  const checklistRows = (s.checklist || []).map(item => `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
+      <span style="font-size:12.5px; font-weight:600; color:var(--text-main); white-space:nowrap;">${item.icon} ${esc(item.label)}</span>
+      <span style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:${item.ok ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)'}; color:${item.ok ? '#10b981' : '#ef4444'}; border:1px solid ${item.ok ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}; white-space:nowrap;">${esc(item.badge)}</span>
+    </div>
+  `).join('');
+
+  const lifetimeRows = [
+    { label: '🔥 Showdown Missed', val: lt.mShowdown || 0 },
+    { label: '🏆 Champ Missed', val: lt.mChamp || 0 },
+    { label: '⚔️ Merc Missed', val: lt.mMerc || 0 },
+    { label: '🐻‍❄️ Polar Missed', val: lt.mPolar || 0 },
+    { label: '🐻 Bear Trap Missed', val: lt.mBear || 0 }
+  ].map(r => `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
+      <span style="font-size:12.5px; font-weight:600; color:var(--text-main);">${r.label}</span>
+      <span style="font-size:13px; font-weight:800; color:${r.val > 0 ? '#ef4444' : '#10b981'};">${r.val}</span>
+    </div>
+  `).join('');
+
+  return `
+    <div style="display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box;">
+      <details id="${esc(prefix)}_checklistDetails" style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; overflow:hidden;">
+        <summary style="list-style:none; cursor:pointer; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; user-select:none;">
+          <span style="font-size:13px; font-weight:700; color:var(--text-main); display:flex; align-items:center; gap:6px;">📅 Events Checklist</span>
+          <span style="display:inline-flex; align-items:center; gap:6px;">
+            <span style="font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; background:${chkBg}; color:${chkColor}; border:1px solid ${chkBorder}; white-space:nowrap;">${chkSummaryText}</span>
+            <span style="font-size:12px; color:var(--text-muted);">▾</span>
+          </span>
+        </summary>
+        <div style="padding:0 10px 10px 10px; display:flex; flex-direction:column; gap:6px; border-top:1px solid rgba(255,255,255,0.06); padding-top:8px;">
+          ${checklistRows}
+        </div>
+      </details>
+
+      <details id="${esc(prefix)}_attendanceDetails" style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; overflow:hidden;">
+        <summary style="list-style:none; cursor:pointer; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; user-select:none;">
+          <span style="font-size:13px; font-weight:700; color:var(--text-main); display:flex; align-items:center; gap:6px;">📊 Lifetime Attendance</span>
+          <span style="display:inline-flex; align-items:center; gap:6px;">
+            <span style="font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; background:${ltBg}; color:${ltColor}; border:1px solid ${ltBorder}; white-space:nowrap;">${ltSummaryText}</span>
+            <span style="font-size:12px; color:var(--text-muted);">▾</span>
+          </span>
+        </summary>
+        <div style="padding:0 10px 10px 10px; display:flex; flex-direction:column; gap:6px; border-top:1px solid rgba(255,255,255,0.06); padding-top:8px;">
+          ${lifetimeRows}
+        </div>
+      </details>
+    </div>
+  `;
+};
+
 window.buildPolarTerrorsPostChunks = ({ reportType = 'missing', includeAlts = false, includeBots = false, rows = null, maxBubble = 195 } = {}) => {
   const rowList = Array.isArray(rows) ? rows : Array.from(document.querySelectorAll('.pt-row'));
   const makeStats = () => ({ total: 0, done: 0, missing: 0, missingNames: [], doneNames: [] });
@@ -56026,7 +56199,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.25";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.26";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

@@ -73,6 +73,10 @@ function runStaticVerification() {
   assert(mainJs.includes('window.executeTableBulkCopySyncReminder'), 'Bulk Copy Sync Reminder action must exist');
   assert(mainJs.includes('window.executeTableBulkDelete'), 'Bulk Delete action must exist');
   assert(mainJs.includes('data-tab="staff"'), 'Staff population pill must exist');
+  assert(mainJs.includes('window.fetchAccountAttendanceSnapshot ='), 'Shared fetchAccountAttendanceSnapshot helper must exist');
+  assert(mainJs.includes('window.renderCompactAttendanceAccordionHtml ='), 'Shared renderCompactAttendanceAccordionHtml helper must exist');
+  assert(mainJs.includes('id="accHubAttendanceWrap"'), 'Account Hub Combat & Records must include #accHubAttendanceWrap');
+  assert(mainJs.includes('id="udbDrawerAttendanceWrap"'), 'Staff Edit Player drawer must include #udbDrawerAttendanceWrap');
 
   assert(styleCss.includes('.udb-shell'), 'style.css must define .udb-shell');
   assert(styleCss.includes('dialog.udb-drawer-dialog'), 'style.css must style dialog.udb-drawer-dialog');
@@ -673,6 +677,29 @@ async function runHeadlessVerification() {
     // Edit Dwarfdaddy (Chief Name -> DwarfKing, Furnace -> FC8, Status -> Sleeping, Role -> Member, Unlink DwarfFarm, Add MiniDwarf)
     await page.click('tr.admin-user-row[data-gid="203918442"] button[onclick*="openAdminPlayerEditorDrawer"]');
     await page.waitForSelector('#adminPlayerEditorDrawer[open]', { visible: true, timeout: 4000 });
+    await page.waitForSelector('#udbDrawer_checklistDetails', { visible: true, timeout: 4000 });
+    const drawerAttInit = await page.evaluate(() => ({
+      chkOpen: document.getElementById('udbDrawer_checklistDetails')?.open,
+      attOpen: document.getElementById('udbDrawer_attendanceDetails')?.open,
+      chkTxt: document.getElementById('udbDrawer_checklistDetails')?.textContent || '',
+      attTxt: document.getElementById('udbDrawer_attendanceDetails')?.textContent || ''
+    }));
+    assert.strictEqual(drawerAttInit.chkOpen, false, 'Staff drawer Events Checklist must start collapsed');
+    assert.strictEqual(drawerAttInit.attOpen, false, 'Staff drawer Lifetime Attendance must start collapsed');
+    assert(drawerAttInit.chkTxt.includes('Events Checklist'), 'Staff drawer must render Events Checklist summary');
+    assert(drawerAttInit.attTxt.includes('Lifetime Attendance'), 'Staff drawer must render Lifetime Attendance summary');
+    await page.click('#udbDrawer_checklistDetails > summary');
+    await page.click('#udbDrawer_attendanceDetails > summary');
+    const drawerAttExp = await page.evaluate(() => ({
+      chkOpen: document.getElementById('udbDrawer_checklistDetails')?.open,
+      attOpen: document.getElementById('udbDrawer_attendanceDetails')?.open,
+      chkTxt: document.getElementById('udbDrawer_checklistDetails')?.textContent || '',
+      attTxt: document.getElementById('udbDrawer_attendanceDetails')?.textContent || ''
+    }));
+    assert.strictEqual(drawerAttExp.chkOpen, true, 'Tapping Events Checklist summary must expand it');
+    assert.strictEqual(drawerAttExp.attOpen, true, 'Tapping Lifetime Attendance summary must expand it');
+    assert(drawerAttExp.chkTxt.includes('Polar Terrors') && drawerAttExp.chkTxt.includes('Bear Trap'), 'Expanded Checklist must list all 5 events');
+    assert(drawerAttExp.attTxt.includes('Showdown Missed') && drawerAttExp.attTxt.includes('Bear Trap Missed'), 'Expanded Attendance must list all 5 missed counters');
 
     await page.$eval('#udbEditChiefName', el => { el.value = 'DwarfKing'; });
     await page.select('#udbEditFurnace', 'FC 8');
