@@ -53043,7 +53043,7 @@ window.getLiveEventActivityMap = async (forceRefresh = false) => {
     return window._liveEventActivityMapCache.map;
   }
 
-  const map = { showdown: false, championship: false, mercenary: false, polar: true, beartrap: false };
+  const map = { showdown: false, championship: false, mercenary: false, polar: true, beartrap: true };
   try {
     if (typeof window.getUnifiedScheduleEvents === 'function') {
       const schedEvents = window.getUnifiedScheduleEvents() || [];
@@ -53072,11 +53072,27 @@ window.getLiveEventActivityMap = async (forceRefresh = false) => {
         if (isT(rec.championship)) map.championship = true;
         if (isT(rec.mercenary)) map.mercenary = true;
         if (isT(rec.bearTrap ?? rec.beartrap)) map.beartrap = true;
-        if (Number(rec.showdownMissedDays) > 0) map.showdown = true;
-        if (map.championship && map.mercenary && map.beartrap && map.showdown) break;
+        if (map.championship && map.mercenary && map.beartrap) break;
       }
     }
   } catch (_) {}
+
+  if (!map.showdown) {
+    try {
+      const sdLiveSnap = await get(ref(db, 'showdown_live')).catch(() => null);
+      if (sdLiveSnap && sdLiveSnap.exists && sdLiveSnap.exists()) {
+        const sdLiveObj = sdLiveSnap.val() || {};
+        for (const rec of Object.values(sdLiveObj)) {
+          if (!rec || typeof rec !== 'object') continue;
+          const hasAnyScore = [1, 2, 3, 4, 5, 6].some(d => (Number(rec['d' + d]) || 0) > 0);
+          if (hasAnyScore) {
+            map.showdown = true;
+            break;
+          }
+        }
+      }
+    } catch (_) {}
+  }
 
   window._liveEventActivityMapCache = { ts: nowMs, map };
   return map;
@@ -53095,18 +53111,21 @@ window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
 
   let actData = {};
   let statsData = {};
+  let btDonData = {};
   const liveMap = await (typeof window.getLiveEventActivityMap === 'function'
-    ? window.getLiveEventActivityMap().catch(() => ({ polar: true }))
-    : Promise.resolve({ polar: true }));
+    ? window.getLiveEventActivityMap().catch(() => ({ polar: true, beartrap: true }))
+    : Promise.resolve({ polar: true, beartrap: true }));
 
   if (gIdStr) {
     try {
-      const [actSnap, statsSnap] = await Promise.all([
+      const [actSnap, statsSnap, btDonSnap] = await Promise.all([
         get(ref(db, `activity_live/${gIdStr}`)).catch(() => null),
-        get(ref(db, `player_event_stats/${gIdStr}`)).catch(() => null)
+        get(ref(db, `player_event_stats/${gIdStr}`)).catch(() => null),
+        get(ref(db, `beartrap_donations/${gIdStr}`)).catch(() => null)
       ]);
       if (actSnap && actSnap.exists && actSnap.exists()) actData = actSnap.val() || {};
       if (statsSnap && statsSnap.exists && statsSnap.exists()) statsData = statsSnap.val() || {};
+      if (btDonSnap && btDonSnap.exists && btDonSnap.exists()) btDonData = btDonSnap.val() || {};
     } catch (e) {
       console.warn('fetchAccountAttendanceSnapshot error:', e);
     }
@@ -53123,22 +53142,24 @@ window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
     return { key, icon, label, state: 'missing', ok: false, badge: '❌ Missing' };
   };
 
-  const showdownItem = sdLive
-    ? (sdMissed === null || sdMissed === 0
+  const showdownItem = !sdLive
+    ? { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'waiting', ok: false, badge: '⏳ Waiting for next event' }
+    : (sdMissed === null || sdMissed === 0
         ? { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'done', ok: true, badge: '✅ 0 Missed' }
-        : { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'missing', ok: false, badge: `❌ ${sdMissed} Missed` })
-    : (sdMissed !== null && sdMissed > 0
-        ? { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'missing', ok: false, badge: `❌ ${sdMissed} Missed` }
-        : (sdOk && actData.showdownMissedDays !== undefined
-            ? { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'done', ok: true, badge: '✅ 0 Missed' }
-            : { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'waiting', ok: false, badge: '⏳ Waiting for next event' }));
+        : { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'missing', ok: false, badge: `❌ ${sdMissed} Missed` });
+
+  const btCurrent = Number(btDonData.current ?? btDonData.amount) || 0;
+  const btDone = isT(actData.bearTrap ?? actData.beartrap) || btCurrent > 0;
+  const bearTrapItem = btDone
+    ? { key: 'beartrap', icon: '🐻', label: 'Bear Trap', state: 'done', ok: true, badge: btCurrent > 0 ? `✅ ${btCurrent} 🔱` : '✅ Done' }
+    : { key: 'beartrap', icon: '🐻', label: 'Bear Trap', state: 'missing', ok: false, badge: '❌ Missing' };
 
   const checklist = [
     showdownItem,
     makeItem('championship', '🏆', 'Championship', isT(actData.championship), Boolean(liveMap.championship)),
     makeItem('mercenary', '⚔️', 'Mercenary', isT(actData.mercenary), Boolean(liveMap.mercenary)),
     makeItem('polar', '🐻‍❄️', 'Polar Terrors', isT(actData.polarTerrors), true),
-    makeItem('beartrap', '🐻', 'Bear Trap', isT(actData.bearTrap ?? actData.beartrap), Boolean(liveMap.beartrap))
+    bearTrapItem
   ];
 
   const doneCount = checklist.filter(item => item.state === 'done').length;

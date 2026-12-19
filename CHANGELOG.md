@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.55] - 2026-12-18
+- ⏳ Fixed Showdown checklist showing waiting when inactive
+- 🔍 Checked live Showdown scores instead of stale flags
+- 🐻 Tracked Bear Trap spear donations continuously between resets
+
 ## [3.4.54] - 2026-12-18
 - 🎨 Unified Phone, Tablet, and Desktop into App-Shell
 - 🧭 Added floating glass bottom dock on desktop screens

@@ -129,6 +129,18 @@ function startServer() {
     assert.strictEqual(sdRes.byGid['100005'], undefined, 'Hidden non-opted-in alt must be excluded');
     console.log('  ✅ computeShowdownMissedDaysMap verified (0, 2, 6 missed days + sleeping/alt exclusions)');
 
+    // 4. Verify inactive Showdown returns Waiting for next event even if stale showdownMissedDays exists
+    const sdWaitingRes = await page.evaluate(async () => {
+      const origLiveMap = window.getLiveEventActivityMap;
+      window.getLiveEventActivityMap = async () => ({ showdown: false, championship: false, mercenary: false, polar: true, beartrap: false });
+      const snap = await window.fetchAccountAttendanceSnapshot('999999999', 'TestChief');
+      window.getLiveEventActivityMap = origLiveMap;
+      return snap.checklist.find(i => i.key === 'showdown');
+    });
+    assert.strictEqual(sdWaitingRes?.state, 'waiting', `Inactive Showdown state must be waiting, got ${sdWaitingRes?.state}`);
+    assert.strictEqual(sdWaitingRes?.badge, '⏳ Waiting for next event', `Inactive Showdown badge must be Waiting for next event, got ${sdWaitingRes?.badge}`);
+    console.log('  ✅ Inactive Showdown checklist returns Waiting for next event');
+
     assert.strictEqual(pageErrors.length, 0, `Page errors: ${pageErrors.join(' | ')}`);
     assert.strictEqual(badLocalResponses.length, 0, `Bad local responses: ${badLocalResponses.join(' | ')}`);
     console.log('🎉 ALL TABLET NAV & SHOWDOWN MISSED DAYS HEADLESS TESTS PASSED 100%!');
