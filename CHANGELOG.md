@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [3.4.51] - 2026-12-18
+- 🏆 Added live Polar Terror Leaderboard card and view
+- 🥇 Highlighted top medals, streaks, and First-of-the-Day badge
+- 🐻‍❄️ Added Polar Terrors empty state and responsive cards
+- 📱 Remodeled Polar Terrors Tracker for ultra-compact mobile layout
+- 🎛️ Added compact filter popover, tools menu, and chips
+- 📋 Showed lifetime Polar Terrors misses from attendance records
+
 ## [3.4.50] - 2026-12-18
 - ✅ Synced Home Event Checklist statuses with Account Hub
 

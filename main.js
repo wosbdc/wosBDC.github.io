@@ -6529,6 +6529,282 @@ window.togglePolarTerrorsStatus = async (gameId, forceStatus = null) => {
     }
 };
 
+// Polar Terror Leaderboard (Live Firebase /polarterrors_leaderboard)
+window.getUtcDateString = (d = new Date()) => d.toISOString().slice(0, 10);
+
+window.subscribePolarTerrorsLeaderboard = (onData) => {
+    const lbRef = ref(db, 'polarterrors_leaderboard');
+    return onValue(lbRef, (snap) => {
+        if (typeof onData === 'function') {
+            onData(snap && snap.exists() ? (snap.val() || {}) : {});
+        }
+    }, (err) => {
+        console.warn("Polar Terrors Leaderboard read error:", err);
+        if (typeof onData === 'function') onData({});
+    });
+};
+
+window.parsePolarTerrorsLeaderboardData = (rawObj) => {
+    const todayUTC = window.getUtcDateString();
+    const rootObj = (rawObj && typeof rawObj === 'object') ? rawObj : {};
+    const meta = (rootObj._meta && typeof rootObj._meta === 'object') ? rootObj._meta : {};
+    const firstByDate = (meta.firstFinisherByDate && typeof meta.firstFinisherByDate === 'object') ? meta.firstFinisherByDate : {};
+    const firstFinisherToday = (firstByDate[todayUTC] && typeof firstByDate[todayUTC] === 'object') ? firstByDate[todayUTC] : null;
+    const firstGid = (firstFinisherToday && firstFinisherToday.gameId !== undefined && firstFinisherToday.gameId !== null)
+        ? String(firstFinisherToday.gameId).trim()
+        : '';
+    const firstNameNorm = (firstFinisherToday && firstFinisherToday.name)
+        ? String(firstFinisherToday.name).trim().toLowerCase()
+        : '';
+
+    const entries = [];
+    Object.entries(rootObj).forEach(([key, entry]) => {
+        if (!key || key === '_meta' || key.startsWith('_')) return;
+        if (!entry || typeof entry !== 'object') return;
+
+        const gid = (entry.gameId !== undefined && entry.gameId !== null && String(entry.gameId).trim() !== '')
+            ? String(entry.gameId).trim()
+            : String(key).trim();
+        const rawName = entry.name || entry.chiefName || '';
+        const displayName = (typeof window.resolveChiefName === 'function')
+            ? window.resolveChiefName(rawName, gid, key, entry.chiefName)
+            : (String(rawName || '').trim() || (gid ? `Chief ${gid}` : 'Chief'));
+
+        const isFirstToday = Boolean(
+            firstFinisherToday && (
+                (firstGid && gid && firstGid === gid) ||
+                (!firstGid && firstNameNorm && displayName.toLowerCase().trim() === firstNameNorm)
+            )
+        );
+
+        entries.push({
+            gameId: gid,
+            name: displayName,
+            totalCompleted: Number(entry.totalCompleted) || 0,
+            firstPlaceCount: Number(entry.firstPlaceCount) || 0,
+            currentStreak: Number(entry.currentStreak) || 0,
+            bestStreak: Number(entry.bestStreak) || 0,
+            lastCompletedDate: entry.lastCompletedDate ? String(entry.lastCompletedDate) : '',
+            lastUpdated: Number(entry.lastUpdated) || 0,
+            isFirstToday
+        });
+    });
+
+    entries.sort((a, b) => {
+        if (b.totalCompleted !== a.totalCompleted) return b.totalCompleted - a.totalCompleted;
+        if (b.firstPlaceCount !== a.firstPlaceCount) return b.firstPlaceCount - a.firstPlaceCount;
+        if (b.bestStreak !== a.bestStreak) return b.bestStreak - a.bestStreak;
+        if (b.currentStreak !== a.currentStreak) return b.currentStreak - a.currentStreak;
+        return (a.name || '').localeCompare(b.name || '');
+    });
+
+    return { entries, firstFinisherToday, todayUTC };
+};
+
+window.formatPolarRankDisplay = (rankNum) => {
+    if (rankNum === 1) return '🥇 1';
+    if (rankNum === 2) return '🥈 2';
+    if (rankNum === 3) return '🥉 3';
+    return `#${rankNum}`;
+};
+
+window.renderPolarTerrorsLeaderboardCardHtml = (opts = {}) => {
+    const marginTop = opts && opts.compactTop ? '0' : '20px';
+    return `
+      <section id="ptLeaderboardCard" class="card lb-section-box lb-accent-cyan pt-lb-card" style="margin-top:${marginTop};">
+        <div class="lb-section-head">
+          <span id="ptLeaderboardTitle" class="lb-section-title">🏆 Polar Terror Leaderboard</span>
+          <span id="ptLeaderboardLiveBadge" class="lb-section-badge">LIVE</span>
+        </div>
+        <div class="lb-section-body">
+          <div class="pt-lb-toolbar">
+            <div class="pt-lb-meta-group">
+              <span id="ptLeaderboardRankedPill" class="pt-lb-meta-pill">0 Chiefs Ranked</span>
+              <span id="ptLeaderboardFirstTodayBanner" class="pt-lb-first-pill" style="display:none;"></span>
+            </div>
+            <input type="text" id="ptLeaderboardSearch" class="pt-lb-search" placeholder="🔍 Search chief..." oninput="window.filterPolarTerrorsLeaderboard()" aria-label="Search Polar Terror Leaderboard">
+          </div>
+          <div id="ptLeaderboardContent">
+            <div class="pt-lb-empty" id="ptLeaderboardEmptyState">
+              <div class="pt-lb-empty-icon">🐻‍❄️</div>
+              <div class="pt-lb-empty-title">Loading Polar Terror Leaderboard...</div>
+              <div class="pt-lb-empty-sub">Connecting to live Firebase rankings.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+};
+
+window.updatePolarTerrorsLeaderboardDom = (rawObj) => {
+    window._ptLeaderboardLastRaw = (rawObj && typeof rawObj === 'object') ? rawObj : {};
+    const contentEl = document.getElementById('ptLeaderboardContent');
+    if (!contentEl) return;
+
+    const { entries, firstFinisherToday, todayUTC } = window.parsePolarTerrorsLeaderboardData(window._ptLeaderboardLastRaw);
+    const liveBadge = document.getElementById('ptLeaderboardLiveBadge');
+    const rankedPill = document.getElementById('ptLeaderboardRankedPill');
+    const firstBanner = document.getElementById('ptLeaderboardFirstTodayBanner');
+    const searchInput = document.getElementById('ptLeaderboardSearch');
+    const query = (searchInput && searchInput.value ? searchInput.value : '').toLowerCase().trim();
+
+    if (liveBadge) liveBadge.textContent = `LIVE • ${entries.length}`;
+    if (rankedPill) rankedPill.textContent = `${entries.length} ${entries.length === 1 ? 'Chief' : 'Chiefs'} Ranked`;
+
+    if (firstBanner) {
+        if (firstFinisherToday && (firstFinisherToday.name || firstFinisherToday.gameId)) {
+            const ftGid = firstFinisherToday.gameId ? String(firstFinisherToday.gameId).trim() : '';
+            const ftName = (typeof window.resolveChiefName === 'function')
+                ? window.resolveChiefName(firstFinisherToday.name, ftGid, ftGid, firstFinisherToday.name)
+                : String(firstFinisherToday.name || ftGid || 'Chief');
+            firstBanner.style.display = 'inline-flex';
+            firstBanner.textContent = `🌅 First Today (${todayUTC}): ${ftName}`;
+        } else {
+            firstBanner.style.display = 'none';
+            firstBanner.textContent = '';
+        }
+    }
+
+    if (entries.length === 0) {
+        contentEl.innerHTML = `
+          <div class="pt-lb-empty" id="ptLeaderboardEmptyState">
+            <div class="pt-lb-empty-icon">🐻‍❄️</div>
+            <div class="pt-lb-empty-title">No Polar Terror completions recorded yet</div>
+            <div class="pt-lb-empty-sub">Rankings update live as chiefs complete Polar Terror rallies.</div>
+          </div>
+        `;
+        return;
+    }
+
+    const rankedEntries = entries.map((entry, idx) => ({ ...entry, rank: idx + 1 }));
+    const filteredEntries = query
+        ? rankedEntries.filter(e => e.name.toLowerCase().includes(query) || e.gameId.toLowerCase().includes(query))
+        : rankedEntries;
+
+    if (filteredEntries.length === 0) {
+        contentEl.innerHTML = `
+          <div class="pt-lb-empty" id="ptLeaderboardEmptyState">
+            <div class="pt-lb-empty-icon">🔍</div>
+            <div class="pt-lb-empty-title">No chiefs match "${escapeHTML(query)}"</div>
+            <div class="pt-lb-empty-sub">Try clearing the search box to view all ${entries.length} ranked chiefs.</div>
+          </div>
+        `;
+        return;
+    }
+
+    const buildFirstBadge = (entry) => entry.isFirstToday
+        ? `<span class="pt-lb-first-badge" title="First finisher today (${escapeHTML(todayUTC)} UTC)">🌅 First of the Day</span>`
+        : '';
+
+    const mobileCardsHtml = filteredEntries.map(entry => {
+        const rankLabel = window.formatPolarRankDisplay(entry.rank);
+        const topCls = entry.rank <= 3 ? ` pt-lb-top-${entry.rank}` : '';
+        return `
+          <article class="pt-lb-mobile-card${topCls}" data-gid="${escapeHTML(entry.gameId)}" data-rank="${entry.rank}">
+            <div class="pt-lb-mobile-head">
+              <div class="pt-lb-mobile-left">
+                <span class="lb-mobile-rank-pos pt-lb-rank-pos">${rankLabel}</span>
+                <div class="pt-lb-mobile-identity">
+                  <span class="pt-lb-chief-name">${escapeHTML(entry.name)}</span>
+                  ${buildFirstBadge(entry)}
+                </div>
+              </div>
+            </div>
+            <div class="pt-lb-mobile-stats">
+              <div class="pt-lb-stat-box">
+                <span class="pt-lb-stat-lbl">Completed</span>
+                <span class="pt-lb-stat-val pt-lb-stat-accent">${entry.totalCompleted.toLocaleString()}</span>
+              </div>
+              <div class="pt-lb-stat-box">
+                <span class="pt-lb-stat-lbl">1st Place</span>
+                <span class="pt-lb-stat-val">${entry.firstPlaceCount.toLocaleString()}</span>
+              </div>
+              <div class="pt-lb-stat-box">
+                <span class="pt-lb-stat-lbl">Current</span>
+                <span class="pt-lb-stat-val">${entry.currentStreak > 0 ? '🔥 ' : ''}${entry.currentStreak.toLocaleString()}</span>
+              </div>
+              <div class="pt-lb-stat-box">
+                <span class="pt-lb-stat-lbl">Best</span>
+                <span class="pt-lb-stat-val">${entry.bestStreak > 0 ? '⭐ ' : ''}${entry.bestStreak.toLocaleString()}</span>
+              </div>
+            </div>
+          </article>
+        `;
+    }).join('');
+
+    const desktopRowsHtml = filteredEntries.map(entry => {
+        const rankLabel = window.formatPolarRankDisplay(entry.rank);
+        const topCls = entry.rank <= 3 ? ` pt-lb-top-${entry.rank}` : '';
+        return `
+          <tr class="pt-lb-row${topCls}" data-gid="${escapeHTML(entry.gameId)}" data-rank="${entry.rank}">
+            <td class="pt-lb-rank-cell"><span class="pt-lb-rank-pill">${rankLabel}</span></td>
+            <th scope="row" class="pt-lb-chief-cell">
+              <div class="pt-lb-chief-wrap">
+                <span class="pt-lb-chief-name">${escapeHTML(entry.name)}</span>
+                ${buildFirstBadge(entry)}
+              </div>
+            </th>
+            <td class="pt-lb-num pt-lb-num-primary">${entry.totalCompleted.toLocaleString()}</td>
+            <td class="pt-lb-num">${entry.firstPlaceCount.toLocaleString()}</td>
+            <td class="pt-lb-num">${entry.currentStreak > 0 ? '🔥 ' : ''}${entry.currentStreak.toLocaleString()}</td>
+            <td class="pt-lb-num">${entry.bestStreak > 0 ? '⭐ ' : ''}${entry.bestStreak.toLocaleString()}</td>
+          </tr>
+        `;
+    }).join('');
+
+    contentEl.innerHTML = `
+      <div class="lb-mobile-rank-list" id="ptLeaderboardMobileList">${mobileCardsHtml}</div>
+      <div tabindex="0" role="region" aria-labelledby="ptLeaderboardTitle" id="ptLeaderboardDesktopWrap" class="card-table-scroll lb-desktop-table-wrap">
+        <table class="pt-lb-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Chief Name</th>
+              <th class="pt-lb-th-num">Total Completed</th>
+              <th class="pt-lb-th-num">1st Place</th>
+              <th class="pt-lb-th-num">Current Streak</th>
+              <th class="pt-lb-th-num">Best Streak</th>
+            </tr>
+          </thead>
+          <tbody id="ptLeaderboardTableBody">
+            ${desktopRowsHtml}
+          </tbody>
+        </table>
+      </div>
+    `;
+};
+
+window.filterPolarTerrorsLeaderboard = () => {
+    if (window._ptLeaderboardLastRaw !== undefined) {
+        window.updatePolarTerrorsLeaderboardDom(window._ptLeaderboardLastRaw);
+    }
+};
+
+window.unmountPolarTerrorsLeaderboardLive = () => {
+    if (typeof window._ptLeaderboardUnsub === 'function') {
+        try { window._ptLeaderboardUnsub(); } catch (_) {}
+    }
+    window._ptLeaderboardUnsub = null;
+};
+
+window.mountPolarTerrorsLeaderboardLive = () => {
+    window.unmountPolarTerrorsLeaderboardLive();
+    const cardEl = document.getElementById('ptLeaderboardCard');
+    if (!cardEl) return;
+
+    const unsub = window.subscribePolarTerrorsLeaderboard((rawVal) => {
+        if (!document.getElementById('ptLeaderboardCard')) {
+            window.unmountPolarTerrorsLeaderboardLive();
+            return;
+        }
+        window.updatePolarTerrorsLeaderboardDom(rawVal || {});
+    });
+
+    if (typeof unsub === 'function') {
+        window._ptLeaderboardUnsub = unsub;
+    }
+};
+
 // Defensive Firebase Key Sanitizer for player_event_stats & event dictionaries
 window.sanitizeStatsObject = (stats) => {
     if (!stats || typeof stats !== 'object') return {};
@@ -9505,6 +9781,9 @@ window.teardownUserRealtimeSync = () => {
     try { window._userRealtimeUnsub(); } catch (_) {}
   }
   window._userRealtimeUnsub = null;
+  if (!document.getElementById('ptLeaderboardCard') && typeof window.unmountPolarTerrorsLeaderboardLive === 'function') {
+    window.unmountPolarTerrorsLeaderboardLive();
+  }
 };
 
 window.setupUserRealtimeSync = (uid) => {
@@ -16017,6 +16296,9 @@ window.showToast = (message, type = 'success', sticky = null) => {
 
 
 const renderLoading = (message) => {
+  if (typeof window.unmountPolarTerrorsLeaderboardLive === 'function') {
+    window.unmountPolarTerrorsLeaderboardLive();
+  }
   app.innerHTML = `<div class="card"><div class="loading">⏳ ${message}...</div></div>`;
 };
 
@@ -43560,10 +43842,11 @@ const views = {
 
     try {
         window.polarTerrorsCache = null;
-        const [polarData, rosterData, altSets] = await Promise.all([
+        const [polarData, rosterData, altSets, statsObj] = await Promise.all([
             window.fetchPolarTerrorsData(),
             window.fetchRoster().catch(() => ({})),
-            window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null)
+            window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null),
+            window.fetchPlayerEventStats ? window.fetchPlayerEventStats().catch(() => ({})) : Promise.resolve({})
         ]);
         window._ptLastRosterData = rosterData;
         window._ptLastAltSets = altSets;
@@ -43636,97 +43919,99 @@ const views = {
         let percentDone = totalCount > 0 ? Math.round((yesCount / totalCount) * 100) : 0;
 
         let html = `
-        <div style="background:var(--bg-main); min-height:100vh; font-family:var(--font-family); color:var(--text-main);">
-          <div style="background:linear-gradient(135deg, #0ea5e9, #0284c7); padding:20px; box-shadow:0 2px 10px rgba(0,0,0,0.1); display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:100; flex-wrap:wrap; gap:12px;">
-            <div style="display:flex; align-items:center; gap:15px;">
-              <button onclick="if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()" style="background:rgba(255,255,255,0.2); border:none; color:#fff; cursor:pointer; font-size:14px; font-weight:bold; padding:8px 14px; border-radius:8px; transition:0.2s;">⬅️ Back to Admin</button>
-              <h2 style="margin:0; color:#fff; font-size:1.3em;">🐻‍❄️ Polar Terrors Tracker</h2>
+        <div class="pt-admin-page">
+          <div class="pt-compact-header">
+            <div class="pt-header-left">
+              <button type="button" class="pt-back-btn" aria-label="Back to Admin" onclick="if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()">⬅️</button>
+              <h2 class="pt-header-title">🐻‍❄️ Polar Terrors</h2>
             </div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <button onclick="window.showEventArchiveRestoreModal('polar_terrors')" style="background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.4); color:#fff; cursor:pointer; font-size:13px; padding:8px 14px; border-radius:8px; font-weight:bold; transition:0.2s;">
-                ↩️ Restore Archive
-              </button>
-              <button onclick="window.archiveAndResetPolarTerrorsCycle()" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(239,68,68,0.3); transition:0.2s;">
-                🔄 Archive & Reset Cycle
-              </button>
+            <div class="pt-header-right">
+              <div class="pt-progress-pill" title="Done / Total • Completion Rate">
+                <span id="pt-yes-count" style="color:#10b981;">${yesCount}</span>/<span id="pt-total-count">${totalCount}</span> • <span id="pt-percent" style="color:#38bdf8;">${percentDone}%</span><span id="pt-no-count" style="display:none;">${noCount}</span>
+              </div>
+              <button type="button" id="ptToolsMenuBtn" class="pt-tools-btn" aria-label="Tools menu" aria-expanded="false" onclick="window.togglePtToolsMenu(event)">⋯</button>
+              <div id="ptToolsMenu" class="pt-tools-menu" role="menu">
+                <button type="button" class="pt-tools-item" role="menuitem" onclick="window.closePtToolsMenu(); document.getElementById('ptLeaderboardCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })">🏆 Jump to Leaderboard</button>
+                <button type="button" class="pt-tools-item" role="menuitem" onclick="window.closePtToolsMenu(); window.copyPtMissingList()">📋 Copy Missing List</button>
+                <button type="button" class="pt-tools-item" role="menuitem" onclick="window.closePtToolsMenu(); window.showEventArchiveRestoreModal('polar_terrors')">↩️ Restore Archive</button>
+                <button type="button" class="pt-tools-item danger" role="menuitem" onclick="window.closePtToolsMenu(); window.archiveAndResetPolarTerrorsCycle()">🔄 Archive & Reset Cycle</button>
+              </div>
             </div>
           </div>
 
-          <div style="padding:20px; max-width:1600px; margin:0 auto;">
+          <div class="pt-admin-body">
+            <div class="pt-control-bar">
+              <input type="text" id="ptSearch" class="pt-search-input" placeholder="🔍 Search chief..." onkeyup="window.filterPolarTerrorsTable()">
+              <button type="button" id="ptFilterToggleBtn" class="pt-filter-trigger" aria-expanded="false" onclick="window.togglePtFilterPopover()">🎛️ Filter</button>
+              <button id="ptPostPipelineBtn" type="button" class="pt-post-btn" onclick="window.openPolarTerrorsPostPipeline()">📢 Post</button>
+            </div>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:15px; margin-bottom:20px;">
-              <div class="card" style="text-align:center;">
-                <div style="font-size:13px; color:var(--text-muted); margin-bottom:5px;">Done (YES)</div>
-                <div style="font-size:24px; font-weight:bold; color:var(--success);" id="pt-yes-count">${yesCount}</div>
+            <div id="ptFilterPopover" class="pt-filter-popover">
+              <div class="pt-popover-group-label">Status Filter</div>
+              <div class="pt-popover-row">
+                <button type="button" id="ptFilterAll" onclick="window.setPtFilter('all')" style="padding:6px 14px; border-radius:20px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; font-size:12.5px; font-weight:bold;">ALL</button>
+                <button type="button" id="ptFilterMissing" onclick="window.setPtFilter('missing')" style="padding:6px 14px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-size:12.5px; font-weight:bold;">❌ Missing</button>
+                <button type="button" id="ptFilterDone" onclick="window.setPtFilter('done')" style="padding:6px 14px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-size:12.5px; font-weight:bold;">✅ Done</button>
               </div>
-              <div class="card" style="text-align:center;">
-                <div style="font-size:13px; color:var(--text-muted); margin-bottom:5px;">Missing (NO)</div>
-                <div style="font-size:24px; font-weight:bold; color:var(--danger);" id="pt-no-count">${noCount}</div>
-              </div>
-              <div class="card" style="text-align:center;">
-                <div style="font-size:13px; color:var(--text-muted); margin-bottom:5px;">Completion Rate</div>
-                <div style="font-size:24px; font-weight:bold; color:var(--accent);" id="pt-percent">${percentDone}%</div>
+              <div class="pt-popover-group-label">Roster Scope</div>
+              <div class="pt-popover-row">
+                <label id="ptShowAltsLabel" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:12.5px; font-weight:bold; color:${window.ptShowAlts ? '#38bdf8' : 'var(--text-muted)'}; background:${window.ptShowAlts ? 'rgba(56,189,248,0.14)' : 'transparent'}; padding:6px 12px; border-radius:20px; border:1px solid ${window.ptShowAlts ? 'rgba(56,189,248,0.45)' : 'var(--border)'}; user-select:none; transition:0.2s;">
+                  <input type="checkbox" id="ptShowAltsToggle" ${window.ptShowAlts ? 'checked' : ''} onchange="window.togglePtShowAlts(this.checked)" style="width:14px; height:14px; accent-color:#38bdf8; cursor:pointer;">
+                  <span>🎭 Show Alts</span>
+                </label>
+                <label id="ptShowBotsLabel" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:12.5px; font-weight:bold; color:${window.ptShowBots ? '#38bdf8' : 'var(--text-muted)'}; background:${window.ptShowBots ? 'rgba(56,189,248,0.14)' : 'transparent'}; padding:6px 12px; border-radius:20px; border:1px solid ${window.ptShowBots ? 'rgba(56,189,248,0.45)' : 'var(--border)'}; user-select:none; transition:0.2s;">
+                  <input type="checkbox" id="ptShowBotsToggle" ${window.ptShowBots ? 'checked' : ''} onchange="window.togglePtShowBots(this.checked)" style="width:14px; height:14px; accent-color:#38bdf8; cursor:pointer;">
+                  <span>🤖 Show Bots</span>
+                </label>
               </div>
             </div>
 
-            <div class="card">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
-                <h3 id="ptRosterCountTitle" style="margin:0; font-size:1.1em;">Roster Status (${totalCount})</h3>
-                <input type="text" id="ptSearch" placeholder="🔍 Search name..." onkeyup="window.filterPolarTerrorsTable()" style="padding:8px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:14px; width:200px;">
-              </div>
-              <div id="ptHiddenMemberPrompt" style="display:none; margin-bottom:12px;"></div>
+            <div id="ptActiveFilterChips" class="pt-active-chips">
+              <span id="ptRosterCountTitle" class="pt-chip">Roster Status (${totalCount})</span>
+              <span class="pt-chip pt-chip-missing" id="ptMissingChip">❌ ${noCount} Missing</span>
+            </div>
 
-              <div style="display:flex; gap:8px; margin-bottom:15px; flex-wrap:wrap; align-items:center;">
-                <button id="ptFilterAll" onclick="window.setPtFilter('all')" style="padding:6px 14px; border-radius:20px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; font-size:13px; font-weight:bold;">ALL</button>
-                <button id="ptFilterMissing" onclick="window.setPtFilter('missing')" style="padding:6px 14px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-size:13px; font-weight:bold;">❌ MISSING ONLY</button>
-                <button id="ptFilterDone" onclick="window.setPtFilter('done')" style="padding:6px 14px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-size:13px; font-weight:bold;">✅ DONE ONLY</button>
-                <div style="display:flex; gap:8px; align-items:center; margin-left:auto; flex-wrap:wrap;">
-                  <label id="ptShowAltsLabel" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; font-weight:bold; color:${window.ptShowAlts ? '#38bdf8' : 'var(--text-muted)'}; background:${window.ptShowAlts ? 'rgba(56,189,248,0.14)' : 'transparent'}; padding:6px 12px; border-radius:20px; border:1px solid ${window.ptShowAlts ? 'rgba(56,189,248,0.45)' : 'var(--border)'}; user-select:none; transition:0.2s;">
-                    <input type="checkbox" id="ptShowAltsToggle" ${window.ptShowAlts ? 'checked' : ''} onchange="window.togglePtShowAlts(this.checked)" style="width:14px; height:14px; accent-color:#38bdf8; cursor:pointer;">
-                    <span>🎭 Show Alts</span>
-                  </label>
-                  <label id="ptShowBotsLabel" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; font-weight:bold; color:${window.ptShowBots ? '#38bdf8' : 'var(--text-muted)'}; background:${window.ptShowBots ? 'rgba(56,189,248,0.14)' : 'transparent'}; padding:6px 12px; border-radius:20px; border:1px solid ${window.ptShowBots ? 'rgba(56,189,248,0.45)' : 'var(--border)'}; user-select:none; transition:0.2s;">
-                    <input type="checkbox" id="ptShowBotsToggle" ${window.ptShowBots ? 'checked' : ''} onchange="window.togglePtShowBots(this.checked)" style="width:14px; height:14px; accent-color:#38bdf8; cursor:pointer;">
-                    <span>🤖 Show Bots</span>
-                  </label>
-                  <button onclick="window.copyPtMissingList()" style="padding:6px 14px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-size:13px; font-weight:bold;">📋 Copy Missing List</button>
-                  <button id="ptPostPipelineBtn" type="button" onclick="window.openPolarTerrorsPostPipeline()" style="padding:6px 14px; border-radius:20px; border:1px solid rgba(56,189,248,0.45); background:linear-gradient(135deg, rgba(14,165,233,0.22), rgba(37,99,235,0.22)); color:#7dd3fc; cursor:pointer; font-size:13px; font-weight:bold;">📢 Post Pipeline</button>
-                </div>
-              </div>
+            <div id="ptHiddenMemberPrompt" style="display:none; margin-bottom:10px;"></div>
 
-              <div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:collapse; min-width:300px;">
-                  <thead>
-                    <tr style="background:var(--bg-main); border-bottom:2px solid var(--border);">
-                      <th style="padding:12px; text-align:left; font-weight:bold; color:var(--text-muted); font-size:13px; text-transform:uppercase;">Chief Name</th>
-                      <th style="padding:12px; text-align:center; font-weight:bold; color:var(--text-muted); font-size:13px; text-transform:uppercase;">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody id="ptTableBody">
-                    ${rosterList.map(p => {
-                       let gIdStr = (p.gameId && p.gameId.toString().trim()) ? p.gameId.toString().trim() : (p.tokenStatus?.gameId ? String(p.tokenStatus.gameId).trim() : (window.nameToIdMap?.[(p.name || '').toLowerCase()] || p.name || ''));
-                       let record = window.getEventRecord(polarData, p);
-                       let isDone = record ? Boolean(record.signedUp) : false;
-                       let badgeBg = isDone ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)';
-                       let badgeColor = isDone ? '#10b981' : '#ef4444';
-                       let badgeBorder = isDone ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)';
-                       let badgeText = isDone ? '✅ Done' : '❌ Missing';
-                       let rowInScope = isPtItemInScope(p._isAlt, p._isBot, p._defaultVisible);
-                       let typeBadge = p._isBot
-                           ? `<span style="margin-left:6px; font-size:10.5px; font-weight:700; padding:2px 6px; border-radius:10px; background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.35);">🤖 BOT</span>`
-                           : (p._isAlt ? `<span style="margin-left:6px; font-size:10.5px; font-weight:700; padding:2px 6px; border-radius:10px; background:rgba(168,85,247,0.14); color:#c084fc; border:1px solid rgba(168,85,247,0.35);">🎭 ALT</span>` : '');
-                       return `
-                       <tr class="pt-row" data-name="${escapeHTML(p.name.toLowerCase())}" data-chief-display="${escapeHTML(p.name)}" data-gid="${escapeHTML(gIdStr)}" data-default-visible="${p._defaultVisible ? '1' : '0'}" data-is-alt="${p._isAlt ? '1' : '0'}" data-is-bot="${p._isBot ? '1' : '0'}" data-status="${isDone ? 'done' : 'missing'}" style="border-bottom:1px solid var(--border);${rowInScope ? '' : ' display:none;'}">
-                         <td style="padding:12px; font-weight:bold; color:var(--text-main);">${escapeHTML(p.name)}${typeBadge}</td>
-                         <td style="padding:12px; text-align:center;">
-                           <button onclick="window.onPtToggleSingle('${gIdStr}', this)" style="background:${badgeBg}; color:${badgeColor}; border:1px solid ${badgeBorder}; padding:6px 16px; border-radius:20px; cursor:pointer; font-weight:bold; font-size:13px; min-width:85px; transition:all 0.2s ease;">${badgeText}</button>
-                         </td>
-                       </tr>
-                       `;
-                    }).join('')}
-                  </tbody>
-                </table>
-              </div>
+            <div class="pt-list-card">
+              <table class="pt-table">
+                <thead>
+                  <tr>
+                    <th style="text-align:left;">Chief Name</th>
+                    <th style="text-align:center;">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="ptTableBody">
+                  ${rosterList.map(p => {
+                     let gIdStr = (p.gameId && p.gameId.toString().trim()) ? p.gameId.toString().trim() : (p.tokenStatus?.gameId ? String(p.tokenStatus.gameId).trim() : (window.nameToIdMap?.[(p.name || '').toLowerCase()] || p.name || ''));
+                     let record = window.getEventRecord(polarData, p);
+                     let isDone = record ? Boolean(record.signedUp) : false;
+                     let badgeBg = isDone ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)';
+                     let badgeColor = isDone ? '#10b981' : '#ef4444';
+                     let badgeBorder = isDone ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)';
+                     let badgeText = isDone ? '✅ Done' : '❌ Missing';
+                     let rowInScope = isPtItemInScope(p._isAlt, p._isBot, p._defaultVisible);
+                     let typeBadge = p._isBot
+                         ? `<span style="margin-left:6px; font-size:10.5px; font-weight:700; padding:2px 6px; border-radius:10px; background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.35);">🤖 BOT</span>`
+                         : (p._isAlt ? `<span style="margin-left:6px; font-size:10.5px; font-weight:700; padding:2px 6px; border-radius:10px; background:rgba(168,85,247,0.14); color:#c084fc; border:1px solid rgba(168,85,247,0.35);">🎭 ALT</span>` : '');
+                     const pStats = (statsObj && gIdStr && statsObj[gIdStr]) ? statsObj[gIdStr] : null;
+                     const ptMisses = pStats ? (Number(pStats.missedPolarTerrors) || 0) : 0;
+                     const missBadge = ptMisses > 0
+                         ? `<span class="pt-miss-tag" title="Lifetime missed Polar Terrors cycles in Attendance Record">⚠️ ${ptMisses} missed</span>`
+                         : '';
+                     return `
+                     <tr class="pt-row" data-name="${escapeHTML(p.name.toLowerCase())}" data-chief-display="${escapeHTML(p.name)}" data-gid="${escapeHTML(gIdStr)}" data-default-visible="${p._defaultVisible ? '1' : '0'}" data-is-alt="${p._isAlt ? '1' : '0'}" data-is-bot="${p._isBot ? '1' : '0'}" data-status="${isDone ? 'done' : 'missing'}" style="border-bottom:1px solid rgba(148,163,184,0.14);${rowInScope ? '' : ' display:none;'}">
+                       <td class="pt-chief-cell">${escapeHTML(p.name)}${typeBadge}${missBadge}</td>
+                       <td style="text-align:center;">
+                         <button type="button" class="pt-status-pill" onclick="window.onPtToggleSingle('${gIdStr}', this)" style="background:${badgeBg}; color:${badgeColor}; border:1px solid ${badgeBorder};">${badgeText}</button>
+                       </td>
+                     </tr>
+                     `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+            ${window.renderPolarTerrorsLeaderboardCardHtml ? window.renderPolarTerrorsLeaderboardCardHtml() : ''}
           </div>
         </div>
         `;
@@ -43735,9 +44020,102 @@ const views = {
         if (isAlreadyMounted && savedScrollY > 0) {
             window.scrollTo({ top: savedScrollY, behavior: 'instant' });
         }
+        if (typeof window.mountPolarTerrorsLeaderboardLive === 'function') {
+            window.mountPolarTerrorsLeaderboardLive();
+        }
 
         window.ptRosterList = rosterList;
         window.currentPtFilter = 'all';
+
+        window.closePtToolsMenu = () => {
+            const menu = document.getElementById('ptToolsMenu');
+            const btn = document.getElementById('ptToolsMenuBtn');
+            if (menu) menu.classList.remove('open');
+            if (btn) {
+                btn.classList.remove('open');
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        };
+
+        window.togglePtToolsMenu = (ev) => {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            const menu = document.getElementById('ptToolsMenu');
+            const btn = document.getElementById('ptToolsMenuBtn');
+            if (!menu) return;
+            const willOpen = !menu.classList.contains('open');
+            menu.classList.toggle('open', willOpen);
+            if (btn) {
+                btn.classList.toggle('open', willOpen);
+                btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            }
+        };
+
+        if (window._ptOutsideClickHandler) {
+            document.removeEventListener('click', window._ptOutsideClickHandler);
+        }
+        window._ptOutsideClickHandler = (ev) => {
+            const menu = document.getElementById('ptToolsMenu');
+            const btn = document.getElementById('ptToolsMenuBtn');
+            if (!menu || !menu.classList.contains('open')) return;
+            if (!menu.contains(ev.target) && (!btn || !btn.contains(ev.target))) {
+                window.closePtToolsMenu();
+            }
+        };
+        document.addEventListener('click', window._ptOutsideClickHandler);
+
+        window.togglePtFilterPopover = () => {
+            const pop = document.getElementById('ptFilterPopover');
+            const btn = document.getElementById('ptFilterToggleBtn');
+            if (!pop) return;
+            const willOpen = !pop.classList.contains('open');
+            pop.classList.toggle('open', willOpen);
+            if (btn) {
+                btn.classList.toggle('open', willOpen);
+                btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            }
+        };
+
+        window.renderPtActiveFilterChips = (totalInScopeOverride = null, noCountOverride = null) => {
+            const wrap = document.getElementById('ptActiveFilterChips');
+            if (!wrap) return;
+            const totalInScope = totalInScopeOverride !== null
+                ? totalInScopeOverride
+                : Number(document.getElementById('pt-total-count')?.textContent || 0);
+            const noCnt = noCountOverride !== null
+                ? noCountOverride
+                : Number(document.getElementById('pt-no-count')?.textContent || 0);
+            const curFilter = window.currentPtFilter || 'all';
+            const showAlts = Boolean(window.ptShowAlts);
+            const showBots = Boolean(window.ptShowBots);
+
+            const parts = [];
+            parts.push(`<span id="ptRosterCountTitle" class="pt-chip">Roster Status (${totalInScope})</span>`);
+            if (noCnt > 0) {
+                parts.push(`<span class="pt-chip pt-chip-missing" id="ptMissingChip">❌ ${noCnt} Missing</span>`);
+            }
+            if (curFilter === 'missing') {
+                parts.push(`<button type="button" class="pt-chip pt-chip-active" onclick="window.setPtFilter('all')">Missing Only ✕</button>`);
+            } else if (curFilter === 'done') {
+                parts.push(`<button type="button" class="pt-chip pt-chip-active" onclick="window.setPtFilter('all')">Done Only ✕</button>`);
+            }
+            if (showAlts) {
+                parts.push(`<button type="button" class="pt-chip pt-chip-active" onclick="const t=document.getElementById('ptShowAltsToggle'); if(t){t.checked=false;} window.togglePtShowAlts(false)">🎭 Alts ON ✕</button>`);
+            }
+            if (showBots) {
+                parts.push(`<button type="button" class="pt-chip pt-chip-active" onclick="const t=document.getElementById('ptShowBotsToggle'); if(t){t.checked=false;} window.togglePtShowBots(false)">🤖 Bots ON ✕</button>`);
+            }
+            if (curFilter !== 'all' || showAlts || showBots) {
+                parts.push(`<button type="button" class="pt-chip pt-chip-clear" onclick="const a=document.getElementById('ptShowAltsToggle'); if(a)a.checked=false; const b=document.getElementById('ptShowBotsToggle'); if(b)b.checked=false; window.ptShowAlts=false; window.ptShowBots=false; window.togglePtShowAlts(false); window.togglePtShowBots(false); window.setPtFilter('all')">Reset</button>`);
+            }
+            wrap.innerHTML = parts.join('');
+
+            const filterBtn = document.getElementById('ptFilterToggleBtn');
+            if (filterBtn) {
+                const activeCount = (curFilter !== 'all' ? 1 : 0) + (showAlts ? 1 : 0) + (showBots ? 1 : 0);
+                filterBtn.classList.toggle('has-active', activeCount > 0);
+                filterBtn.textContent = activeCount > 0 ? `🎛️ Filter (${activeCount})` : '🎛️ Filter';
+            }
+        };
 
         window.setPtFilter = (filter) => {
             window.currentPtFilter = filter;
@@ -43749,6 +44127,7 @@ const views = {
                 btnEl.style.color = key === filter ? '#fff' : 'var(--text-muted)';
             });
             window.filterPolarTerrorsTable();
+            window.renderPtActiveFilterChips();
         };
 
         const isPtRowElInScope = (r) => {
@@ -43769,13 +44148,20 @@ const views = {
             });
             const yesEl = document.getElementById('pt-yes-count');
             const noEl = document.getElementById('pt-no-count');
+            const totalEl = document.getElementById('pt-total-count');
             const pctEl = document.getElementById('pt-percent');
             const titleEl = document.getElementById('ptRosterCountTitle');
             if (yesEl) yesEl.textContent = newYes;
             if (noEl) noEl.textContent = newNo;
+            if (totalEl) totalEl.textContent = totalInScope;
             if (pctEl) pctEl.textContent = totalInScope > 0 ? Math.round((newYes / totalInScope) * 100) + '%' : '0%';
             if (titleEl) titleEl.textContent = `Roster Status (${totalInScope})`;
+            if (typeof window.renderPtActiveFilterChips === 'function') {
+                window.renderPtActiveFilterChips(totalInScope, newNo);
+            }
         };
+
+        window.renderPtActiveFilterChips(totalCount, noCount);
 
         window.togglePtShowAlts = (checked) => {
             window.ptShowAlts = Boolean(checked);
@@ -47624,7 +48010,7 @@ window.resetBearTrapEvent = async () => {
         { key: 'showdown', label: '🔥 Showdown', statusText: '⏳ Waiting', cls: '', nav: "views.showdown && views.showdown()" },
         { key: 'championship', label: '🏆 Championship', statusText: '⏳ Waiting', cls: '', nav: "views.championship && views.championship()" },
         { key: 'mercenary', label: '⚔️ Mercenary', statusText: '⏳ Waiting', cls: '', nav: "views.mercenary && views.mercenary()" },
-        { key: 'polar', label: '🐻‍❄️ Polar Terrors', statusText: '⏳ Waiting', cls: '', nav: "views.account && views.account('Profile')" },
+        { key: 'polar', label: '🐻‍❄️ Polar Terrors', statusText: '⏳ Waiting', cls: '', nav: "views.polarTerrors && views.polarTerrors()" },
         { key: 'beartrap', label: '🐻 Bear Trap', statusText: '⏳ Waiting', cls: '', nav: "views.bearTrap && views.bearTrap()" }
       ];
       let doneCount = 0;
@@ -50758,6 +51144,39 @@ window.resetBearTrapEvent = async () => {
         app.innerHTML = mercHeader + html;
     } catch(e) { renderError(e.message); }
   },
+  polarTerrors: async () => {
+    const activeUser = currentUser || window.currentUser;
+    if (!activeUser) return window.renderMembersOnlyGuard("Polar Terrors");
+    const app = document.getElementById('app');
+    if (!app) return;
+
+    const navbar = document.querySelector('.navbar');
+    if (navbar) navbar.style.display = 'flex';
+    if (typeof window.setMobileBottomNavActive === 'function') {
+      window.setMobileBottomNavActive('polarTerrors');
+    }
+
+    const isManager = window.getAdminLevel(activeUser) === 'R5' || window.getAdminLevel(activeUser) === 'R4';
+    const subActionHtml = isManager ? `
+      <div style="display:flex; justify-content:flex-end; margin-top:4px;">
+        <button type="button" onclick="views.polarTerrorsAdmin && views.polarTerrorsAdmin()" style="background:rgba(14,165,233,0.16); border:1px solid rgba(56,189,248,0.4); color:#7dd3fc; padding:6px 12px; border-radius:9px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+          ⚙️ Polar Terrors Tracker
+        </button>
+      </div>
+    ` : '';
+
+    const ptHeader = window.renderUnifiedEventHeaderHtml
+      ? window.renderUnifiedEventHeaderHtml('polarterrors', 'leaderboard', subActionHtml)
+      : '';
+    const lbCard = window.renderPolarTerrorsLeaderboardCardHtml
+      ? window.renderPolarTerrorsLeaderboardCardHtml({ compactTop: true })
+      : '';
+
+    app.innerHTML = `${ptHeader}<div class="pt-lb-public-wrap">${lbCard}</div>`;
+    if (typeof window.mountPolarTerrorsLeaderboardLive === 'function') {
+      window.mountPolarTerrorsLeaderboardLive();
+    }
+  },
   giftcodes: async () => {
     if (window.views && window.views.account) {
       return views.account('Perks');
@@ -52682,7 +53101,7 @@ window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att', options = {
 };
 
 window.setMobileBottomNavActive = (tabKey) => {
-  const mapped = ['beartrap', 'championship', 'showdown', 'mercenary', 'leaderboards', 'staff'].includes(tabKey) ? 'events' : tabKey;
+  const mapped = ['beartrap', 'championship', 'showdown', 'mercenary', 'polarterrors', 'leaderboards', 'staff'].includes(String(tabKey || '').toLowerCase()) ? 'events' : tabKey;
   document.querySelectorAll('#mobileBottomNav .mbn-btn').forEach((btn) => {
     btn.classList.toggle('is-active', btn.getAttribute('data-mbn') === mapped);
   });
@@ -52707,6 +53126,7 @@ window.renderUnifiedEventHeaderHtml = (activeEvent = 'beartrap', activeMode = 'l
           <option value="showdown" ${ev === 'showdown' ? 'selected' : ''}>🔥 Showdown</option>
           <option value="championship" ${ev === 'championship' ? 'selected' : ''}>🏆 Alliance Championship</option>
           <option value="mercenary" ${ev === 'mercenary' ? 'selected' : ''}>⚔️ Mercenary Prestige</option>
+          <option value="polarterrors" ${ev === 'polarterrors' ? 'selected' : ''}>🐻‍❄️ Polar Terrors</option>
         </select>
       </div>
       ${modeTabsHtml}
@@ -52726,6 +53146,8 @@ window.switchUnifiedEvent = (evKey) => {
     views.championship();
   } else if (ev === 'mercenary' && typeof views.mercenary === 'function') {
     views.mercenary();
+  } else if (ev === 'polarterrors' && typeof views.polarTerrors === 'function') {
+    views.polarTerrors();
   }
 };
 
@@ -57327,7 +57749,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.50";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.51";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

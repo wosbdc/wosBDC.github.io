@@ -271,6 +271,7 @@ async function runHeadlessBrowserTests() {
 
     await page.evaluate(async () => {
       window.fetchPolarTerrorsData = async () => ({});
+      window.fetchPlayerEventStats = async () => ({ '111111111': { missedPolarTerrors: 2 } });
       await window.views.polarTerrorsAdmin();
     });
     await page.waitForSelector('#ptTableBody', { timeout: 5000 });
