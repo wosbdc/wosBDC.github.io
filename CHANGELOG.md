@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.45] - 2026-12-18
+- ⚡ Sped up Showdown BotHub auto-sync to 5 seconds
+- 💾 Green Save buttons and tab close now auto-sync BotHub
+- 🧹 Simplified Showdown Admin toolbar to 3 clean buttons
+
 ## [3.4.44] - 2026-12-18
 - 🧹 Cleaned Showdown Admin toolbar into 3 buttons plus Tools
 - 🤖 Added 30-second smart auto-sync to WOS Bot Hub

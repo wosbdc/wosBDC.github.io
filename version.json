@@ -1,14 +1,15 @@
 {
-  "version": "3.4.44",
+  "version": "3.4.45",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.44",
+  "title": "What's New in v3.4.45",
   "notes": [
-    "Cleaned up the Showdown Admin toolbar (Missed Days, Sync BotHub, Vault, and Tools menu with Post Hub & Reset Event), added 30-second smart auto-sync to WOS Bot Hub Pro, and added a live BotHub Sync status pill."
+    "Sped up Showdown BotHub auto-sync to 5 seconds, added instant sync on the green Save buttons and tab/app close (keepalive), and simplified the Showdown Admin toolbar to 3 clean buttons (Missed Days, Vault, Tools)."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.44",
+    "version": "3.4.45",
     "latestChanges": [
+      "v3.4.45: Sped up Showdown BotHub auto-sync to 5s, added keepalive close-flush and instant sync on green Save buttons, and simplified toolbar to 3 buttons",
       "v3.4.44: Cleaned Showdown Admin toolbar (3 core + Tools menu), added 30s smart BotHub auto-sync, and live BotHub Sync status pill",
       "v3.4.43: Replaced native Showdown Vault dropdown with Option A selector card, All-Time/By Event tabs, and mobile Bottom Sheet with Victory/Defeat badges",
       "v3.4.42: Sorted Showdown Vault archives newest-to-oldest, removed calendar emoji from Vault dropdown/headers, and fixed Restore to Live closing modal",

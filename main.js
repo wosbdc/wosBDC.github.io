@@ -24133,12 +24133,51 @@ window.closeSdAdminToolsMenu = () => {
     if (menu) menu.classList.remove('is-open');
 };
 
-window.scheduleAutoBotHubShowdownSync = (delayMs = 30000) => {
+window.flushAutoBotHubKeepalive = () => {
+    if (!window._sdAutoBotHubPending) return;
+    if (window._sdAutoBotHubTimer) { clearTimeout(window._sdAutoBotHubTimer); window._sdAutoBotHubTimer = null; }
+    window._sdAutoBotHubPending = false;
+    try {
+        const activeUser = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser || {};
+        const liveData = (window._currentSdLiveData && typeof window._currentSdLiveData === 'object') ? window._currentSdLiveData : {};
+        let activeDay = 1;
+        for (let di = 6; di >= 1; di--) {
+            if (Object.values(liveData).some(s => s && Number(s['d' + di] || 0) > 0)) {
+                activeDay = di;
+                break;
+            }
+        }
+        const payload = {
+            requestId: `sd_${Date.now()}`,
+            day: activeDay,
+            requestedBy: activeUser.chiefName || activeUser.name || 'Admin',
+            requestedAt: Date.now(),
+            status: 'pending'
+        };
+        fetch('https://wos-dashboard-38d4c-default-rtdb.firebaseio.com/showdown_meta/sync_request.json?auth=n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            keepalive: true
+        }).catch(() => {});
+    } catch (e) {}
+};
+
+window.scheduleAutoBotHubShowdownSync = (delayMs = 5000) => {
     const activeUser = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
     const isOfficer = (typeof window.isAdminUser === 'function' && window.isAdminUser(activeUser)) ||
                       (typeof window.getAdminLevel === 'function' && ['R5', 'R4'].includes(window.getAdminLevel(activeUser))) ||
                       Boolean(activeUser && activeUser.isAdmin);
     if (!isOfficer) return;
+    if (!window._sdBotHubKeepaliveBound) {
+        window._sdBotHubKeepaliveBound = true;
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') window.flushAutoBotHubKeepalive();
+        });
+        window.addEventListener('pagehide', () => {
+            window.flushAutoBotHubKeepalive();
+        });
+    }
     if (window._sdAutoBotHubTimer) clearTimeout(window._sdAutoBotHubTimer);
     window._sdAutoBotHubPending = true;
     const secs = Math.max(1, Math.round(delayMs / 1000));
@@ -24148,8 +24187,8 @@ window.scheduleAutoBotHubShowdownSync = (delayMs = 30000) => {
     }, delayMs);
 };
 
-window.flushAutoBotHubShowdownSync = () => {
-    if (!window._sdAutoBotHubPending) return;
+window.flushAutoBotHubShowdownSync = (forceImmediate = false) => {
+    if (!forceImmediate && !window._sdAutoBotHubPending) return;
     if (window._sdAutoBotHubTimer) { clearTimeout(window._sdAutoBotHubTimer); window._sdAutoBotHubTimer = null; }
     window._sdAutoBotHubPending = false;
     window.updateSdBotHubStatusPill('syncing', '🔄 Syncing BotHub...');
@@ -41691,7 +41730,6 @@ const views = {
                 </div>
                 <div class="sd-admin-toolbar">
                    <button type="button" class="sd-admin-btn is-cyan" onclick="window.showMissedDaysReportModal(this)">📋 Missed Days</button>
-                   <button type="button" id="btnTriggerBotHubSdSync" class="sd-admin-btn is-teal" onclick="window.triggerBotHubShowdownSync(this)" title="Queue remote Showdown sync on BDC-SERVER BotHub Pro">🤖 Sync BotHub</button>
                    <button type="button" class="sd-admin-btn is-violet" onclick="window.openShowdownArchiveVaultModal('all', true)">📂 Vault</button>
                    <div class="sd-admin-tools-wrap">
                      <button type="button" id="btnSdAdminToolsToggle" class="sd-admin-btn is-slate" onclick="window.toggleSdAdminToolsMenu(event)">⋯ Tools ▾</button>
@@ -41701,6 +41739,13 @@ const views = {
                          <div>
                            <div class="sd-admin-tools-title">Post Hub</div>
                            <div class="sd-admin-tools-sub">Discord & GateKeeper</div>
+                         </div>
+                       </button>
+                       <button type="button" id="btnTriggerBotHubSdSync" class="sd-admin-tools-item" onclick="window.closeSdAdminToolsMenu(); window.triggerBotHubShowdownSync(this)" title="Queue remote Showdown sync on BDC-SERVER BotHub Pro">
+                         <span style="font-size:16px;">🤖</span>
+                         <div>
+                           <div class="sd-admin-tools-title">Force Sync BotHub</div>
+                           <div class="sd-admin-tools-sub">Push latest scores now</div>
                          </div>
                        </button>
                        <button type="button" class="sd-admin-tools-item is-danger" onclick="window.closeSdAdminToolsMenu(); window.showResetEventModal()">
@@ -41968,8 +42013,10 @@ const views = {
              }
 
              window.recalcShowdownSummaryTable();
-             if (typeof window.scheduleAutoBotHubShowdownSync === 'function') {
-                window.scheduleAutoBotHubShowdownSync(30000);
+             if (!isAutoSave && typeof window.flushAutoBotHubShowdownSync === 'function') {
+                window.flushAutoBotHubShowdownSync(true);
+             } else if (typeof window.scheduleAutoBotHubShowdownSync === 'function') {
+                window.scheduleAutoBotHubShowdownSync(5000);
              }
           } catch(e) {
              console.error("Showdown score save error:", e);
@@ -42070,8 +42117,10 @@ const views = {
              const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
              window.setSdStatus('sdEnemyAutoSaveStatus', `✅ Enemy settings saved (${nowTime})`, '#10b981');
              window.setSdStatus('sdMetaLiveIndicator', `✅ Saved to Firebase (${nowTime})`, '#10b981');
-             if (typeof window.scheduleAutoBotHubShowdownSync === 'function') {
-                window.scheduleAutoBotHubShowdownSync(30000);
+             if (!isAutoSave && typeof window.flushAutoBotHubShowdownSync === 'function') {
+                window.flushAutoBotHubShowdownSync(true);
+             } else if (typeof window.scheduleAutoBotHubShowdownSync === 'function') {
+                window.scheduleAutoBotHubShowdownSync(5000);
              }
 
              if (!isAutoSave) {
@@ -57291,7 +57340,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.44";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.45";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

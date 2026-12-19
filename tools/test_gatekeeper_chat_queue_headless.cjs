@@ -366,6 +366,8 @@ async function runHeadlessVerification() {
       };
       await views.showdownAdmin();
     });
+    await page.waitForSelector('#btnSdAdminToolsToggle', { visible: true, timeout: 5000 });
+    await page.click('#btnSdAdminToolsToggle');
     await page.waitForSelector('#btnTriggerBotHubSdSync', { visible: true, timeout: 5000 });
     await page.evaluate(() => {
       document.querySelectorAll('.toast, #toast-container > *').forEach(el => el.remove());
