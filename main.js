@@ -2155,9 +2155,37 @@ window.updateAdminBulkActionToolbar = () => {
         toolbar.classList.add('is-visible');
         const countEl = document.getElementById('adminBulkSelectedCount');
         if (countEl) countEl.textContent = `${selectedCount} selected`;
+        const editBtn = document.getElementById('adminBulkEditSingleBtn');
+        if (editBtn) editBtn.style.display = (selectedCount === 1) ? 'inline-flex' : 'none';
     } else {
         toolbar.classList.remove('is-visible');
         toolbar.style.display = 'none';
+        const menu = document.getElementById('adminBulkActionsMenu');
+        if (menu) menu.classList.remove('open');
+    }
+};
+
+window.toggleAdminBulkActionsMenu = (ev) => {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    const menu = document.getElementById('adminBulkActionsMenu');
+    if (!menu) return;
+    menu.classList.toggle('open');
+};
+
+window.closeAdminBulkActionsMenu = () => {
+    const menu = document.getElementById('adminBulkActionsMenu');
+    if (menu) menu.classList.remove('open');
+};
+
+window.executeTableBulkEditSingle = () => {
+    const checked = Array.from(document.querySelectorAll('.admin-user-select-checkbox:checked'));
+    if (checked.length !== 1) return;
+    const row = checked[0].closest('tr.admin-user-row');
+    if (!row) return;
+    window.closeAdminBulkActionsMenu();
+    const editBtn = row.querySelector('td:nth-child(6) button');
+    if (editBtn && typeof editBtn.click === 'function') {
+        editBtn.click();
     }
 };
 
@@ -36137,6 +36165,13 @@ const views = {
             `;
         }
 
+        const isActiveMem = (rec.membershipStatus || 'active') === 'active';
+        itemsHtml += `
+          <button type="button" class="udb-popover-item" id="udbMoreToggleSleepBtn">
+            <span>${isActiveMem ? '😴' : '⏰'}</span> <span>${isActiveMem ? 'Set Sleeping' : 'Wake Up (Active)'}</span>
+          </button>
+        `;
+
         if (rec.isAlt && rec.ownerUid && rec.gameId) {
             itemsHtml += `
               <button type="button" class="udb-popover-item" id="udbMoreToggleAltEventsBtn">
@@ -36201,6 +36236,12 @@ const views = {
         });
         wire('udbMoreCopySyncBtn', () => window.copyTokenReminderMessage(rec.name, rec.gameId));
         wire('udbMoreCopyClaimBtn', () => window.copyPlayerClaimLink(rec.gameId, rec.name));
+        wire('udbMoreToggleSleepBtn', () => {
+            const curActive = (rec.membershipStatus || 'active') === 'active';
+            const nextStatus = curActive ? 'sleeping' : 'active';
+            const reason = curActive ? 'Put on break / sleeping by admin' : 'Woken up by admin';
+            window.updateMemberStatus(rec.name, rec.gameId, rec.isAlt ? rec.ownerUid : (rec.uid || null), nextStatus, reason, Boolean(rec.isAlt));
+        });
         wire('udbMoreToggleAltEventsBtn', () => {
             const pill = document.querySelector(`[data-alt-events-pill="${rec.gameId}"]`);
             if (typeof window.toggleAltEventVisibility === 'function') {
@@ -36916,7 +36957,7 @@ const views = {
         }
     };
 
-    window.currentAdminUserPopulationTab = 'mains';
+    window.currentAdminUserPopulationTab = 'active';
     window._adminUserPage = 1;
     window._adminUserPageSize = (typeof window !== 'undefined' && window.innerWidth <= 768) ? 15 : 25;
 
@@ -36937,6 +36978,18 @@ const views = {
         }
     };
 
+    window.toggleUdbFilterPopover = () => {
+        const pop = document.getElementById('udbFilterPopover');
+        const btn = document.getElementById('udbFilterPopoverBtn');
+        if (!pop) return;
+        const willOpen = !pop.classList.contains('open');
+        pop.classList.toggle('open', willOpen);
+        if (btn) {
+            btn.classList.toggle('open', willOpen);
+            btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        }
+    };
+
     window.setAdminUserPopulationTab = (tabName, btnEl) => {
         window.currentAdminUserPopulationTab = tabName;
         window._adminUserPage = 1;
@@ -36951,6 +37004,9 @@ const views = {
             if (tabName === 'active') {
                 targetBtn.style.background = '#10b981';
                 targetBtn.style.color = '#fff';
+            } else if (tabName === 'inactive') {
+                targetBtn.style.background = '#f59e0b';
+                targetBtn.style.color = '#0f172a';
             } else if (tabName === 'sleeping') {
                 targetBtn.style.background = '#6366f1';
                 targetBtn.style.color = '#fff';
@@ -36978,6 +37034,40 @@ const views = {
             } else {
                 targetBtn.style.background = 'var(--accent)';
                 targetBtn.style.color = '#fff';
+            }
+        }
+        const secondaryLabels = {
+            sleeping: '😴 Sleeping',
+            left: '🚪 Left',
+            banned: '🚫 Banned',
+            mains: '⭐ Mains',
+            alts: '🎭 Alts',
+            claimed: '✅ Claimed',
+            unclaimed: '⚠️ Unclaimed',
+            staff: '👑 Staff'
+        };
+        const isSecondary = Boolean(secondaryLabels[tabName]);
+        const filterBtn = document.getElementById('udbFilterPopoverBtn');
+        const activeBar = document.getElementById('udbActiveFilterBar');
+        const pop = document.getElementById('udbFilterPopover');
+        if (filterBtn) {
+            filterBtn.classList.toggle('has-active', isSecondary);
+            filterBtn.textContent = isSecondary ? '🎛️ Filter (1)' : '🎛️ Filter';
+        }
+        if (activeBar) {
+            if (isSecondary) {
+                activeBar.innerHTML = `<button type="button" class="udb-active-filter-chip" onclick="window.setAdminUserPopulationTab('active')">Filter: ${secondaryLabels[tabName]} ✕</button>`;
+                activeBar.classList.add('has-chip');
+            } else {
+                activeBar.innerHTML = '';
+                activeBar.classList.remove('has-chip');
+            }
+        }
+        if (pop && pop.classList.contains('open')) {
+            pop.classList.remove('open');
+            if (filterBtn) {
+                filterBtn.classList.remove('open');
+                filterBtn.setAttribute('aria-expanded', 'false');
             }
         }
         window.filterAdminUsersList(false);
@@ -37021,7 +37111,7 @@ const views = {
             window._lastAdminUserSearchVal = searchVal;
         }
 
-        const activeTab = window.currentAdminUserPopulationTab || 'mains';
+        const activeTab = window.currentAdminUserPopulationTab || 'active';
         const tokenFilter = document.getElementById('adminUserTokenFilter')?.value || 'all';
         const attrFilter = document.getElementById('adminUserAttrFilter')?.value || 'all';
 
@@ -37075,12 +37165,13 @@ const views = {
             const ownerUid = row.getAttribute('data-owner-uid');
             const isAltCollapsed = isAltRow && ownerUid && window._collapsedAltOwnerUids && window._collapsedAltOwnerUids.has(ownerUid);
             const isExplicitAltTab = (activeTab === 'alts');
-            const isStatusTab = (activeTab === 'banned' || activeTab === 'left') || (activeTab === 'sleeping');
+            const isStatusTab = (activeTab === 'inactive' || activeTab === 'banned' || activeTab === 'left' || activeTab === 'sleeping');
             const isStatusAttr = (attrFilter === 'banned_members' || attrFilter === 'left_members') || (attrFilter === 'sleeping_members');
             const isSpecificSearchMatch = Boolean(searchVal && (name.includes(searchVal) || gid.includes(searchVal)));
 
             let matchesTab = true;
-            if (activeTab === 'active') matchesTab = (memStatus === 'active');
+            if (activeTab === 'active') matchesTab = (!isAlt && memStatus === 'active') || (isAlt && (!isAltCollapsed || isSpecificSearchMatch));
+            else if (activeTab === 'inactive') matchesTab = (memStatus === 'sleeping' || memStatus === 'left' || memStatus === 'banned');
             else if (activeTab === 'sleeping') matchesTab = (memStatus === 'sleeping');
             else if (activeTab === 'left') matchesTab = (memStatus === 'left');
             else if (activeTab === 'banned') matchesTab = (memStatus === 'banned');
@@ -37231,6 +37322,9 @@ const views = {
 
         const btnActive = document.querySelector('.admin-user-filter-tab[data-tab="active"]');
         if (btnActive) btnActive.textContent = `🟢 Active (${countActive})`;
+
+        const btnInactive = document.querySelector('.admin-user-filter-tab[data-tab="inactive"]');
+        if (btnInactive) btnInactive.textContent = `⏸️ Inactive (${countSleeping + countLeft + countBanned})`;
 
         const btnSleeping = document.querySelector('.admin-user-filter-tab[data-tab="sleeping"]');
         if (btnSleeping) btnSleeping.textContent = `😴 Sleeping (${countSleeping})`;
@@ -40369,7 +40463,7 @@ const views = {
                 return hasAlt && !window._collapsedAltOwnerUids.has(uid);
               });
 
-              const curPopTab = window.currentAdminUserPopulationTab || 'mains';
+              const curPopTab = window.currentAdminUserPopulationTab || 'active';
 
               return `
                 <!-- Compact Unified Header -->
@@ -40438,61 +40532,83 @@ const views = {
 
                 <!-- Compact Filter Strip & Search Toolbar -->
                 <section class="udb-toolbar-card">
-                  <div class="udb-pill-strip" role="tablist" aria-label="Player population filters">
-                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'all' ? 'active' : ''}" data-tab="all" onclick="window.setAdminUserPopulationTab('all', this)">
-                      👥 All (${totalMembersCount})
-                    </button>
-                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'active' ? 'active' : ''}" data-tab="active" onclick="window.setAdminUserPopulationTab('active', this)">
-                      🟢 Active (${activeMembersCount})
-                    </button>
-                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'sleeping' ? 'active' : ''}" data-tab="sleeping" onclick="window.setAdminUserPopulationTab('sleeping', this)">
-                      😴 Sleeping (${sleepingMembersCount})
-                    </button>
-                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'left' ? 'active' : ''}" data-tab="left" onclick="window.setAdminUserPopulationTab('left', this)">
-                      🚪 Left (${leftMembersCount})
-                    </button>
-                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'banned' ? 'active' : ''}" data-tab="banned" onclick="window.setAdminUserPopulationTab('banned', this)">
-                      🚫 Banned (${bannedMembersCount})
-                    </button>
-                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'mains' ? 'active' : ''}" data-tab="mains" onclick="window.setAdminUserPopulationTab('mains', this)" style="${curPopTab === 'mains' ? 'background:#3b82f6; color:#fff;' : ''}">
-                      ⭐ Mains (${totalMainsCount})
-                    </button>
-                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'alts' ? 'active' : ''}" data-tab="alts" onclick="window.setAdminUserPopulationTab('alts', this)">
-                      🎭 Alts (${totalAltsCount})
-                    </button>
-                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'claimed' ? 'active' : ''}" data-tab="claimed" onclick="window.setAdminUserPopulationTab('claimed', this)">
-                      ✅ Claimed (${totalClaimedCount})
-                    </button>
-                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'unclaimed' ? 'active' : ''}" data-tab="unclaimed" onclick="window.setAdminUserPopulationTab('unclaimed', this)">
-                      ⚠️ Unclaimed (${unclaimedCount})
-                    </button>
-                    <button type="button" class="admin-user-filter-tab ${curPopTab === 'staff' ? 'active' : ''}" data-tab="staff" onclick="window.setAdminUserPopulationTab('staff', this)">
-                      👑 Staff (${staffCount})
-                    </button>
+                  <div class="udb-seg-bar">
+                    <div class="udb-seg-switch" role="tablist" aria-label="Player population filters">
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'active' ? 'active' : ''}" data-tab="active" onclick="window.setAdminUserPopulationTab('active', this)">
+                        🟢 Active (${activeMembersCount})
+                      </button>
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'inactive' ? 'active' : ''}" data-tab="inactive" onclick="window.setAdminUserPopulationTab('inactive', this)">
+                        ⏸️ Inactive (${sleepingMembersCount + leftMembersCount + bannedMembersCount})
+                      </button>
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'all' ? 'active' : ''}" data-tab="all" onclick="window.setAdminUserPopulationTab('all', this)">
+                        👥 All (${totalMembersCount})
+                      </button>
+                    </div>
+                    <button type="button" id="udbFilterPopoverBtn" class="udb-filter-trigger" aria-expanded="false" onclick="window.toggleUdbFilterPopover()">🎛️ Filter</button>
                   </div>
 
-                  <div class="udb-filters-grid">
+                  <div id="udbActiveFilterBar" class="udb-active-filter-bar"></div>
+
+                  <div id="udbFilterPopover" class="udb-filter-popover">
+                    <div class="udb-pop-group-label">Inactive Type</div>
+                    <div class="udb-pop-pills">
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'sleeping' ? 'active' : ''}" data-tab="sleeping" onclick="window.setAdminUserPopulationTab('sleeping', this)">
+                        😴 Sleeping (${sleepingMembersCount})
+                      </button>
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'left' ? 'active' : ''}" data-tab="left" onclick="window.setAdminUserPopulationTab('left', this)">
+                        🚪 Left (${leftMembersCount})
+                      </button>
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'banned' ? 'active' : ''}" data-tab="banned" onclick="window.setAdminUserPopulationTab('banned', this)">
+                        🚫 Banned (${bannedMembersCount})
+                      </button>
+                    </div>
+                    <div class="udb-pop-group-label">Account Type</div>
+                    <div class="udb-pop-pills">
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'mains' ? 'active' : ''}" data-tab="mains" onclick="window.setAdminUserPopulationTab('mains', this)">
+                        ⭐ Mains (${totalMainsCount})
+                      </button>
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'alts' ? 'active' : ''}" data-tab="alts" onclick="window.setAdminUserPopulationTab('alts', this)">
+                        🎭 Alts (${totalAltsCount})
+                      </button>
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'staff' ? 'active' : ''}" data-tab="staff" onclick="window.setAdminUserPopulationTab('staff', this)">
+                        👑 Staff (${staffCount})
+                      </button>
+                    </div>
+                    <div class="udb-pop-group-label">Claim Status</div>
+                    <div class="udb-pop-pills">
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'claimed' ? 'active' : ''}" data-tab="claimed" onclick="window.setAdminUserPopulationTab('claimed', this)">
+                        ✅ Claimed (${totalClaimedCount})
+                      </button>
+                      <button type="button" class="admin-user-filter-tab ${curPopTab === 'unclaimed' ? 'active' : ''}" data-tab="unclaimed" onclick="window.setAdminUserPopulationTab('unclaimed', this)">
+                        ⚠️ Unclaimed (${unclaimedCount})
+                      </button>
+                    </div>
+                    <div class="udb-pop-group-label">More Filters</div>
+                    <div class="udb-pop-selects">
+                      <select id="adminUserTokenFilter" onchange="window.filterAdminUsersList(true)" aria-label="Filter by 30d Sync" class="udb-select">
+                        <option value="all">🛡️ 30d Sync: All (${totalMembersCount})</option>
+                        <option value="active">🟢 Sync: Healthy (${tokenActiveCount})</option>
+                        <option value="expiring">🟠 Expiring Soon (${tokenExpiringCount})</option>
+                        <option value="expired">🔴 Expired (${tokenExpiredCount})</option>
+                        <option value="unverified">⚪ Unverified (${tokenUnverifiedCount})</option>
+                      </select>
+
+                      <select id="adminUserAttrFilter" onchange="window.filterAdminUsersList(true)" aria-label="Filter by features" class="udb-select">
+                        <option value="all">🏷️ Features: All (${totalMembersCount})</option>
+                        <option value="push_on">🔔 Push: Enabled (${pushEnabledCount})</option>
+                        <option value="push_off">🔕 Push: Disabled (${pushDisabledCount})</option>
+                        <option value="enrolled">🎁 Gift Codes (${giftCodesCount})</option>
+                        <option value="new">🆕 New Signups (${newSignupsCount})</option>
+                        <option value="alts">👥 Accounts with Alts (${hasAltsCount})</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="udb-filters-grid udb-filters-compact">
                     <div class="udb-search-wrap">
                       <input type="text" id="adminUserSearchInput" oninput="window.filterAdminUsersList(true)" placeholder="🔍 Search Name, Game ID, Email, or Alt..." class="udb-input" />
                       <button type="button" onclick="let i=document.getElementById('adminUserSearchInput'); if(i){i.value=''; window.filterAdminUsersList(true); i.focus();}" class="udb-search-clear" aria-label="Clear search">✕</button>
                     </div>
-
-                    <select id="adminUserTokenFilter" onchange="window.filterAdminUsersList(true)" aria-label="Filter by 30d Sync" class="udb-select">
-                      <option value="all">🛡️ 30d Sync: All (${totalMembersCount})</option>
-                      <option value="active">🟢 Sync: Healthy (${tokenActiveCount})</option>
-                      <option value="expiring">🟠 Expiring Soon (${tokenExpiringCount})</option>
-                      <option value="expired">🔴 Expired (${tokenExpiredCount})</option>
-                      <option value="unverified">⚪ Unverified (${tokenUnverifiedCount})</option>
-                    </select>
-
-                    <select id="adminUserAttrFilter" onchange="window.filterAdminUsersList(true)" aria-label="Filter by features" class="udb-select">
-                      <option value="all">🏷️ Features: All (${totalMembersCount})</option>
-                      <option value="push_on">🔔 Push: Enabled (${pushEnabledCount})</option>
-                      <option value="push_off">🔕 Push: Disabled (${pushDisabledCount})</option>
-                      <option value="enrolled">🎁 Gift Codes (${giftCodesCount})</option>
-                      <option value="new">🆕 New Signups (${newSignupsCount})</option>
-                      <option value="alts">👥 Accounts with Alts (${hasAltsCount})</option>
-                    </select>
 
                     <select id="adminUserSortFilter" onchange="window.sortAdminUsersList()" aria-label="Sort players" class="udb-select">
                       <option value="role_name">👑 Sort: Rank &amp; Name</option>
@@ -40705,11 +40821,7 @@ const views = {
           alts: resolvedAltsForIndex
         });
 
-        const sleepBtnHtml = memStatus === 'sleeping'
-          ? `<button type="button" onclick="window.updateMemberStatus('${safeNameJs}', '${escapeHTML(uGidStr)}', '${escapeHTML(uid)}', 'active', 'Woken up by admin', false)" class="udb-btn udb-btn-sm" style="color:#10b981; border-color:rgba(16,185,129,0.4);" title="Wake Up (Set to Active)" aria-label="Wake Up (Set to Active)">⏰ Wake</button>`
-          : (memStatus === 'active'
-            ? `<button type="button" onclick="window.updateMemberStatus('${safeNameJs}', '${escapeHTML(uGidStr)}', '${escapeHTML(uid)}', 'sleeping', 'Put on break / sleeping by admin', false)" class="udb-btn udb-btn-sm" style="color:#a5b4fc;" title="Put to Sleep (Hiatus)">😴 Sleep</button>`
-            : `<button type="button" onclick="window.updateMemberStatus('${safeNameJs}', '${escapeHTML(uGidStr)}', '${escapeHTML(uid)}', 'active', 'Restored to active by admin', false)" class="udb-btn udb-btn-sm" style="color:#10b981;" title="Wake Up (Set to Active)">⏰ Wake</button>`);
+        const sleepBtnHtml = '';
 
         html += `
           <tr class="admin-user-row"
@@ -40855,11 +40967,7 @@ const views = {
 
             const altDupOwners = (window._adminAltOwnersByGid && window._adminAltOwnersByGid.get(altGidStr)) || [];
             const isDuplicateAlt = altDupOwners.length > 1;
-            const altSleepBtnHtml = altMemStatus === 'sleeping'
-              ? `<button type="button" onclick="window.updateMemberStatus('${safeAltNameJs}', '${escapeHTML(altGidStr)}', '${escapeHTML(uid)}', 'active', 'Woken up by admin', true)" class="udb-btn udb-btn-sm" style="color:#10b981; border-color:rgba(16,185,129,0.4);" title="Wake Up (Set to Active)">⏰ Wake</button>`
-              : (altMemStatus === 'active'
-                ? `<button type="button" onclick="window.updateMemberStatus('${safeAltNameJs}', '${escapeHTML(altGidStr)}', '${escapeHTML(uid)}', 'sleeping', 'Put on break / sleeping by admin', true)" class="udb-btn udb-btn-sm" style="color:#a5b4fc;" title="Put to Sleep (Hiatus)">😴 Sleep</button>`
-                : `<button type="button" onclick="window.updateMemberStatus('${safeAltNameJs}', '${escapeHTML(altGidStr)}', '${escapeHTML(uid)}', 'active', 'Restored to active by admin', true)" class="udb-btn udb-btn-sm" style="color:#10b981;" title="Wake Up (Set to Active)">⏰ Wake</button>`);
+            const altSleepBtnHtml = '';
             const keepHereBtnHtml = (isDuplicateAlt && uGidStr)
               ? `<button type="button" class="udb-btn udb-btn-sm udb-keep-here-btn" onclick="event.stopPropagation(); window.keepAltOnMainOnly('${escapeHTML(uGidStr)}', '${escapeHTML(altGidStr)}', '${safeAltNameJs}', '${safeOwnerNameJs}')" style="color:#f59e0b; border-color:rgba(245,158,11,0.45);" title="Keep this alt ONLY on ${escapeHTML(cName)} and remove from ${altDupOwners.length - 1} other account(s)">🧹 Keep Here Only</button>`
               : '';
@@ -40986,11 +41094,7 @@ const views = {
             alts: []
           });
 
-          const unclaimSleepBtnHtml = unclaimMemStatus === 'sleeping'
-            ? `<button type="button" onclick="window.updateMemberStatus('${safeUNameJs}', '${escapeHTML(uGid)}', null, 'active', 'Woken up by admin', false)" class="udb-btn udb-btn-sm" style="color:#10b981; border-color:rgba(16,185,129,0.4);" title="Wake Up (Set to Active)">⏰ Wake</button>`
-            : (unclaimMemStatus === 'active'
-              ? `<button type="button" onclick="window.updateMemberStatus('${safeUNameJs}', '${escapeHTML(uGid)}', null, 'sleeping', 'Put on break / sleeping by admin', false)" class="udb-btn udb-btn-sm" style="color:#a5b4fc;" title="Put to Sleep (Hiatus)">😴 Sleep</button>`
-              : `<button type="button" onclick="window.updateMemberStatus('${safeUNameJs}', '${escapeHTML(uGid)}', null, 'active', 'Restored to active by admin', false)" class="udb-btn udb-btn-sm" style="color:#10b981;" title="Wake Up (Set to Active)">⏰ Wake</button>`);
+          const unclaimSleepBtnHtml = '';
 
           html += `
             <tr class="admin-user-row"
@@ -41059,29 +41163,40 @@ const views = {
             <!-- Shared Top-Layer Contextual Row More Menu -->
             <div id="adminRowMorePopover" popover="auto" class="udb-popover"></div>
 
-            <!-- Floating Bulk Action Bar -->
-            <div id="adminBulkFloatingToolbar" class="udb-bulk-bar">
-              <span id="adminBulkSelectedCount" style="padding:4px 10px; border-radius:999px; font-size:12px; font-weight:800; background:var(--accent); color:#ffffff; font-variant-numeric:tabular-nums; white-space:nowrap;">0 selected</span>
-              <button type="button" onclick="window.executeTableBulkStatusChange('active')" class="udb-btn udb-btn-sm" style="color:#10b981; border-color:rgba(16,185,129,0.4);">
-                🟢 Set Active
+            <!-- Sleek 1-Row Floating Bulk Action Bar -->
+            <div id="adminBulkFloatingToolbar" class="udb-bulk-bar udb-bulk-bar--compact">
+              <span id="adminBulkSelectedCount" class="udb-bulk-count-pill">0 selected</span>
+              <button type="button" id="adminBulkEditSingleBtn" onclick="window.executeTableBulkEditSingle()" class="udb-btn udb-btn-sm udb-bulk-edit-btn" style="display:none;">
+                ✏️ Edit
               </button>
-              <button type="button" onclick="window.executeTableBulkStatusChange('sleeping')" class="udb-btn udb-btn-sm" style="color:#a5b4fc; border-color:rgba(99,102,241,0.4);">
-                😴 Set Sleeping
+              <div class="udb-bulk-menu-wrap">
+                <button type="button" id="adminBulkActionsMenuBtn" onclick="window.toggleAdminBulkActionsMenu(event)" class="udb-btn udb-btn-sm">
+                  ⚡ Actions &#9662;
+                </button>
+                <div id="adminBulkActionsMenu" class="udb-bulk-actions-menu" role="menu">
+                  <button type="button" onclick="window.closeAdminBulkActionsMenu(); window.executeTableBulkStatusChange('active')" class="udb-popover-item" style="color:#10b981;">
+                    🟢 Set Active
+                  </button>
+                  <button type="button" onclick="window.closeAdminBulkActionsMenu(); window.executeTableBulkStatusChange('sleeping')" class="udb-popover-item" style="color:#a5b4fc;">
+                    😴 Set Sleeping
+                  </button>
+                  <button type="button" onclick="window.closeAdminBulkActionsMenu(); window.executeTableBulkStatusChange('left')" class="udb-popover-item" style="color:#f59e0b;">
+                    🚪 Set Left
+                  </button>
+                  <div class="udb-popover-divider"></div>
+                  <button type="button" onclick="window.closeAdminBulkActionsMenu(); window.executeTableBulkAssignAlt()" class="udb-popover-item">
+                    🔗 Assign Alt
+                  </button>
+                  <button type="button" onclick="window.closeAdminBulkActionsMenu(); window.executeTableBulkCopySyncReminder()" class="udb-popover-item">
+                    📋 Copy Sync Reminder
+                  </button>
+                </div>
+              </div>
+              <button type="button" onclick="window.executeTableBulkDelete()" class="udb-btn udb-btn-sm udb-bulk-del-btn" aria-label="Delete selected" title="Delete selected">
+                🗑️
               </button>
-              <button type="button" onclick="window.executeTableBulkStatusChange('left')" class="udb-btn udb-btn-sm" style="color:#f59e0b; border-color:rgba(245,158,11,0.4);">
-                🚪 Set Left
-              </button>
-              <button type="button" onclick="window.executeTableBulkAssignAlt()" class="udb-btn udb-btn-sm">
-                🔗 Assign Alt
-              </button>
-              <button type="button" onclick="window.executeTableBulkCopySyncReminder()" class="udb-btn udb-btn-sm">
-                📋 Copy Sync Reminder
-              </button>
-              <button type="button" onclick="window.executeTableBulkDelete()" class="udb-btn udb-btn-sm udb-btn-danger">
-                🗑️ Delete
-              </button>
-              <button type="button" onclick="window.clearAdminUserSelection()" class="udb-btn udb-btn-sm" style="color:var(--text-muted);" title="Clear all selections">
-                ✕ Clear
+              <button type="button" onclick="window.clearAdminUserSelection()" class="udb-btn udb-btn-sm udb-bulk-clear-btn" aria-label="Clear selection" title="Clear all selections">
+                ✕
               </button>
             </div>
 
@@ -41300,7 +41415,7 @@ const views = {
         });
       }
       if (typeof window.setAdminUserPopulationTab === 'function') {
-        window.setAdminUserPopulationTab(window.currentAdminUserPopulationTab || 'mains');
+        window.setAdminUserPopulationTab(window.currentAdminUserPopulationTab || 'active');
       } else if (typeof window.filterAdminUsersList === 'function') {
         window.filterAdminUsersList();
       }

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.58] - 2026-12-19
+- 🧹 Replaced 10 member pills with Active, Inactive, All tabs
+- 🎛️ Moved secondary filters and Sleep action into menus
+- 📱 Redesigned rows and bulk bar for zero-scroll mobile
+
 ## [3.4.57] - 2026-12-18
 - 🐻 Added live Bear Hunt fight attendance and damage card
 - 🏆 Displayed Trap 1 and Trap 2 battle summaries

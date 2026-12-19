@@ -79,7 +79,7 @@ function runStaticAndLogicVerification() {
   );
 
   runAssertion(
-    code.includes('Wake Up (Set to Active)'),
+    code.includes('Wake Up (Active)') && code.includes('udbMoreToggleSleepBtn'),
     'Admin directory row actions menu includes ⏰ Wake Up quick action'
   );
 

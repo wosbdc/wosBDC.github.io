@@ -626,7 +626,25 @@ async function runHeadlessVerification() {
     assert.strictEqual(chevronCollapsed.visibleAlts, 0, 'Dwarfdaddy alts must hide when collapsed');
     console.log('  ✅ Tools popover & per-row expandable Alt chevrons verified');
 
-    // ── 4. Verify Unified Pill Strip, Staff Pill, Search (incl. Alt Search), Filters & Sort ──
+    // ── 4. Verify Option A 3-Tab Switch (Active | Inactive | All), Filter Popover, Zero-Scroll Edit, Search & Sort ──
+    const defaultActiveRows = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('#adminUsersTbody tr.admin-user-row'))
+        .filter(r => r.style.display !== 'none')
+        .map(r => r.getAttribute('data-name-raw'))
+    );
+    assert(!defaultActiveRows.includes('SleepyBear'), 'Default Active tab must hide inactive SleepyBear');
+
+    await page.click('.admin-user-filter-tab[data-tab="inactive"]');
+    const inactiveRows = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('#adminUsersTbody tr.admin-user-row'))
+        .filter(r => r.style.display !== 'none')
+        .map(r => r.getAttribute('data-name-raw'))
+    );
+    assert(inactiveRows.includes('SleepyBear'), 'Inactive tab must include SleepyBear');
+
+    await page.click('#udbFilterPopoverBtn');
+    const popOpen = await page.evaluate(() => document.getElementById('udbFilterPopover')?.classList.contains('open'));
+    assert.strictEqual(popOpen, true, '#udbFilterPopover must open when clicking #udbFilterPopoverBtn');
     await page.click('.admin-user-filter-tab[data-tab="staff"]');
     const staffTabGids = await page.evaluate(() =>
       Array.from(document.querySelectorAll('#adminUsersTbody tr.admin-user-row'))
@@ -634,7 +652,10 @@ async function runHeadlessVerification() {
         .map(r => r.getAttribute('data-gid'))
     );
     assert(staffTabGids.includes('318843189') && staffTabGids.includes('203918442') && staffTabGids.length === 2, `Staff tab mismatch: ${JSON.stringify(staffTabGids)}`);
+    const hasChipAfterStaff = await page.evaluate(() => document.getElementById('udbActiveFilterBar')?.classList.contains('has-chip'));
+    assert.strictEqual(hasChipAfterStaff, true, '#udbActiveFilterBar must show active chip for secondary popover filter');
 
+    await page.click('#udbFilterPopoverBtn');
     await page.click('.admin-user-filter-tab[data-tab="sleeping"]');
     const sleepingRows = await page.evaluate(() =>
       Array.from(document.querySelectorAll('#adminUsersTbody tr'))
@@ -643,7 +664,24 @@ async function runHeadlessVerification() {
     );
     assert(sleepingRows.includes('SleepyBear'), 'Sleeping pill must show SleepyBear');
 
+    await page.click('#udbFilterPopoverBtn');
     await page.click('.admin-user-filter-tab[data-tab="mains"]');
+
+    // Zero-side-scroll check on 375px mobile: Edit button must be physically on-screen
+    await page.setViewport({ width: 375, height: 812 });
+    const zeroScrollEdit = await page.evaluate(() => {
+      const tbl = document.getElementById('adminUsersTable');
+      const visibleRow = Array.from(document.querySelectorAll('#adminUsersTbody tr.admin-user-row')).find(r => r.style.display !== 'none');
+      const editBtn = visibleRow ? visibleRow.querySelector('td:nth-child(6) button') : null;
+      return {
+        tblScrollW: tbl ? tbl.scrollWidth : 0,
+        tblClientW: tbl ? tbl.clientWidth : 0,
+        editRight: editBtn ? Math.round(editBtn.getBoundingClientRect().right) : 999
+      };
+    });
+    assert(zeroScrollEdit.tblScrollW <= zeroScrollEdit.tblClientW + 1, `Alliance Members table must not scroll sideways at 375px: ${JSON.stringify(zeroScrollEdit)}`);
+    assert(zeroScrollEdit.editRight <= 375, `Edit button must be visible onscreen at 375px without horizontal scroll: ${JSON.stringify(zeroScrollEdit)}`);
+    await page.setViewport({ width: 1280, height: 900 });
     await page.type('#adminUserSearchInput', 'Shrimpdwarf');
     const altSearchMatch = await page.evaluate(() =>
       Array.from(document.querySelectorAll('#adminUsersTbody tr.admin-user-row'))
@@ -812,13 +850,16 @@ async function runHeadlessVerification() {
     await page.setViewport({ width: 1280, height: 900 });
     console.log('  ✅ Smartphone fixed bottom nav & Events quick sheet verified across 375px/1280px');
 
-    // ── 6. Verify 1-Click Sleep/Wake & Row ⋯ More Popover ──
-    await page.click('tr.admin-user-row[data-gid="501002006"] button[onclick*="updateMemberStatus"]');
+    // ── 6. Verify Sleep/Wake & Row ⋯ More Popover ──
+    await page.click('tr.admin-user-row[data-gid="501002006"] .udb-more-btn');
+    await page.click('#udbMoreToggleSleepBtn');
     await page.waitForFunction(() => {
       const r = document.querySelector('tr.admin-user-row[data-gid="501002006"]');
       return r && r.getAttribute('data-membership-status') === 'sleeping';
     }, { timeout: 5000 });
 
+    // Switch to Inactive tab to find AlphaScout (who moved out of Active after 1-click Sleep)
+    await page.click('.admin-user-filter-tab[data-tab="inactive"]');
     // Test Copy Sync Reminder inside ⋯ More popover first, then spy View Profile -> views.roster()
     await page.click('tr.admin-user-row[data-gid="501002006"] .udb-more-btn');
     const moreOpen = await page.evaluate(() => document.getElementById('adminRowMorePopover')?.matches(':popover-open'));
@@ -841,25 +882,41 @@ async function runHeadlessVerification() {
     assert.strictEqual(rosterCount, 1, 'More -> View Profile must invoke views.roster()');
     console.log('  ✅ 1-click Sleep/Wake & ⋯ More menu verified');
 
-    // ── 7. Verify Floating Bulk Action Bar (2 selected -> Batch Status, Copy Reminder, Delete, Clear) ──
+    // ── 7. Verify Sleek 1-Row Floating Bulk Action Bar (1 selected Edit + 2 selected Actions Menu, Delete, Clear) ──
     await page.click('.admin-user-filter-tab[data-tab="all"]');
     await page.evaluate(() => {
       const cb1 = document.querySelector('tr.admin-user-row[data-gid="203918442"] .admin-user-select-checkbox');
-      const cb2 = document.querySelector('tr.admin-user-row[data-gid="501002006"] .admin-user-select-checkbox');
       cb1.checked = true;
       window.toggleSelectAdminUser(cb1);
+    });
+    const singleBulkCheck = await page.evaluate(() => {
+      const editBtn = document.getElementById('adminBulkEditSingleBtn');
+      const bar = document.getElementById('adminBulkFloatingToolbar');
+      return {
+        editVisible: editBtn ? getComputedStyle(editBtn).display !== 'none' : false,
+        barHeight: bar ? Math.round(bar.getBoundingClientRect().height) : 999
+      };
+    });
+    assert.strictEqual(singleBulkCheck.editVisible, true, '#adminBulkEditSingleBtn must appear when 1 row is selected');
+    assert(singleBulkCheck.barHeight <= 64, `Sleek 1-row floating bulk bar must be <=64px tall, got ${singleBulkCheck.barHeight}px`);
+
+    await page.evaluate(() => {
+      const cb2 = document.querySelector('tr.admin-user-row[data-gid="501002006"] .admin-user-select-checkbox');
       cb2.checked = true;
       window.toggleSelectAdminUser(cb2);
     });
     const bulkVisible = await page.evaluate(() => {
       const bar = document.getElementById('adminBulkFloatingToolbar');
+      const editBtn = document.getElementById('adminBulkEditSingleBtn');
       return {
         isVisible: bar?.classList.contains('is-visible') && bar.style.display === 'flex',
-        countText: document.getElementById('adminBulkSelectedCount')?.textContent.trim()
+        countText: document.getElementById('adminBulkSelectedCount')?.textContent.trim(),
+        editHidden: editBtn ? getComputedStyle(editBtn).display === 'none' : false
       };
     });
     assert.strictEqual(bulkVisible.isVisible, true, 'Floating Bulk Bar must appear when rows selected');
     assert.strictEqual(bulkVisible.countText, '2 selected', 'Bulk Bar badge must read 2 selected');
+    assert.strictEqual(bulkVisible.editHidden, true, '#adminBulkEditSingleBtn must hide when 2+ rows are selected');
 
     // Responsive check across 375px / 768px / 1280px with Bulk Bar active
     for (const vp of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }]) {
@@ -874,13 +931,15 @@ async function runHeadlessVerification() {
     }
     await page.setViewport({ width: 1280, height: 900 });
 
-    // Batch Set Active + Batch Copy Sync Reminder
+    // Batch Set Active + Batch Copy Sync Reminder (inside ⚡ Actions ▾ menu)
     await page.evaluate(() => { window._lastCopiedBulkReminder = ''; });
+    await page.click('#adminBulkActionsMenuBtn');
     await page.click('#adminBulkFloatingToolbar button[onclick*="executeTableBulkCopySyncReminder"]');
     await page.waitForFunction(() => Boolean(window._lastCopiedBulkReminder), { timeout: 3000 });
     const copiedBulkReminder = await page.evaluate(() => window._lastCopiedBulkReminder || '');
     assert(copiedBulkReminder.includes('DwarfKing') && copiedBulkReminder.includes('AlphaScout'), 'Bulk sync reminder must include selected chiefs');
 
+    await page.click('#adminBulkActionsMenuBtn');
     await page.click('#adminBulkFloatingToolbar button[onclick*="executeTableBulkStatusChange(\'active\')"]');
     await page.waitForFunction(() => {
       const r1 = document.querySelector('tr.admin-user-row[data-gid="203918442"]');
