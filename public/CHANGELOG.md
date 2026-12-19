@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.63] - 2026-12-19
+- 🐻 Used Chief Name first for Bear Trap checklist spears
+
 ## [3.4.62] - 2026-12-19
 - 🐻 Fixed Bear Trap Donations checklist matching live spears
 

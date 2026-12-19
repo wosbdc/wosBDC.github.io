@@ -1507,6 +1507,19 @@ async function runHeadlessVerification() {
     console.log('  ✅ Settings live Online/Views pills & sign-out listener teardown verified');
 
     // ── 13. Verify Home Hybrid V1 (My Checklist + 4-Event Live Pulse + News) ──
+    // Real live RTDB regression check (v3.4.63): even if Google display name ("Brian Cox") is passed,
+    // fetchAccountAttendanceSnapshot must resolve chiefName ("BrianDCox") -> beartrap_donations/briandcox
+    const liveBtCheck = await page.evaluate(async () => {
+      window.currentUser = Object.assign({}, window.currentUser || {}, { gameId: '318843189', name: 'Brian Cox', chiefName: 'BrianDCox' });
+      const snap = await window.fetchAccountAttendanceSnapshot('318843189', 'Brian Cox');
+      const bt = (snap && Array.isArray(snap.checklist)) ? snap.checklist.find(c => c.key === 'beartrap') : null;
+      return bt || null;
+    });
+    if (liveBtCheck) {
+      assert.strictEqual(liveBtCheck.ok, true, `Expected Bear Trap Donations ok:true for BrianDCox (318843189), got ${JSON.stringify(liveBtCheck)}`);
+      assert(String(liveBtCheck.badge || '').includes('🔱'), `Expected live spear badge for BrianDCox, got ${JSON.stringify(liveBtCheck)}`);
+    }
+
     await page.setViewport({ width: 375, height: 812 });
     await page.evaluate(async () => {
       window.fetchSheet = async () => ([]);

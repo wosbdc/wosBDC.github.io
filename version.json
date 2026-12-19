@@ -1,14 +1,15 @@
 {
-  "version": "3.4.62",
+  "version": "3.4.63",
   "releaseDate": "2026-12-19",
   "forceReload": true,
-  "title": "What's New in v3.4.62",
+  "title": "What's New in v3.4.63",
   "notes": [
-    "Fixed Bear Trap Donations checklist matching live spears"
+    "Used Chief Name first for Bear Trap checklist spears"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.62",
+    "version": "3.4.63",
     "latestChanges": [
+      "v3.4.63: Used Chief Name first for Bear Trap checklist spears",
       "v3.4.62: Fixed Bear Trap Donations checklist matching live spears",
       "v3.4.61: Fixed selection bar Edit button and matched filter tabs/popover to dark purple theme",
       "v3.4.60: Full-screen Alliance Members page with Back arrow and tap-to-edit cards",

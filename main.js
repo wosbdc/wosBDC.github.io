@@ -48300,7 +48300,7 @@ window.resetBearTrapEvent = async () => {
     renderLoading('Loading Home & News');
     try {
       const myGid = activeUser.gameId ? String(activeUser.gameId).trim() : '';
-      const myName = (myGid && window.idToNameMap && window.idToNameMap[myGid]) ? window.idToNameMap[myGid] : (activeUser.name || activeUser.chiefName || activeUser.displayName || 'Chief');
+      const myName = (myGid && window.idToNameMap && window.idToNameMap[myGid]) || activeUser.chiefName || activeUser.name || activeUser.displayName || 'Chief';
 
       const [data, sheetWos, attSnap, sdLiveSnap, sdMetaSnap, btDonSnap, mercBossData, champMatchData] = await Promise.all([
         fetchSheet('News').catch(() => null),
@@ -53265,24 +53265,76 @@ window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
     ? window.getLiveEventActivityMap().catch(() => ({ polar: true, beartrap: true }))
     : Promise.resolve({ polar: true, beartrap: true }));
 
-  const resolvedNameForBt = cleanName || (gIdStr && window.idToNameMap && window.idToNameMap[gIdStr]) || '';
-  const btDonKey = resolvedNameForBt ? resolvedNameForBt.toLowerCase().replace(/[^a-z0-9]/g, '_') : '';
+  const candidateNames = [];
+  const pushName = (n) => {
+    const s = String(n || '').trim();
+    if (s && !candidateNames.includes(s)) candidateNames.push(s);
+  };
+  pushName(cleanName);
+  if (gIdStr && window.idToNameMap && window.idToNameMap[gIdStr]) pushName(window.idToNameMap[gIdStr]);
+  const cu = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : window.currentUser;
+  if (cu && gIdStr && String(cu.gameId || '').trim() === gIdStr) {
+    pushName(cu.chiefName);
+    pushName(cu.name);
+    pushName(cu.displayName);
+  }
+  const toDonKey = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+  const candidateKeys = new Set();
+  candidateNames.forEach(n => {
+    const k1 = toDonKey(n);
+    const k2 = toDonKey(n.replace(/^\[[^\]]+\]\s*/, ''));
+    if (k1) candidateKeys.add(k1);
+    if (k2) candidateKeys.add(k2);
+  });
+  if (gIdStr) candidateKeys.add(gIdStr);
+  const btKeyList = Array.from(candidateKeys);
 
-  if (gIdStr || btDonKey) {
+  if (gIdStr || btKeyList.length > 0) {
     try {
-      const [actSnap, statsSnap, btDonKeySnap, btDonGidSnap] = await Promise.all([
+      const [actSnap, statsSnap, ...btSnaps] = await Promise.all([
         gIdStr ? get(ref(db, `activity_live/${gIdStr}`)).catch(() => null) : Promise.resolve(null),
         gIdStr ? get(ref(db, `player_event_stats/${gIdStr}`)).catch(() => null) : Promise.resolve(null),
-        btDonKey ? get(ref(db, `beartrap_donations/${btDonKey}`)).catch(() => null) : Promise.resolve(null),
-        (gIdStr && gIdStr !== btDonKey) ? get(ref(db, `beartrap_donations/${gIdStr}`)).catch(() => null) : Promise.resolve(null)
+        ...btKeyList.map(k => get(ref(db, `beartrap_donations/${k}`)).catch(() => null))
       ]);
       if (actSnap && actSnap.exists && actSnap.exists()) actData = actSnap.val() || {};
       if (statsSnap && statsSnap.exists && statsSnap.exists()) statsData = statsSnap.val() || {};
-      const byKeyVal = (btDonKeySnap && btDonKeySnap.exists && btDonKeySnap.exists()) ? (btDonKeySnap.val() || {}) : {};
-      const byGidVal = (btDonGidSnap && btDonGidSnap.exists && btDonGidSnap.exists()) ? (btDonGidSnap.val() || {}) : {};
-      const byKeyAmt = Number(byKeyVal.current ?? byKeyVal.amount) || 0;
-      const byGidAmt = Number(byGidVal.current ?? byGidVal.amount) || 0;
-      btDonData = byGidAmt > byKeyAmt ? byGidVal : (Object.keys(byKeyVal).length ? byKeyVal : byGidVal);
+
+      let bestAmt = -1;
+      for (const snap of btSnaps) {
+        if (snap && snap.exists && snap.exists()) {
+          const val = snap.val() || {};
+          const amt = Number(val.current ?? val.amount) || 0;
+          if (amt > bestAmt || (amt === bestAmt && !Object.keys(btDonData).length)) {
+            bestAmt = amt;
+            btDonData = val;
+          }
+        }
+      }
+
+      if (bestAmt <= 0) {
+        const allBtSnap = await get(ref(db, 'beartrap_donations')).catch(() => null);
+        if (allBtSnap && allBtSnap.exists && allBtSnap.exists()) {
+          const allBt = allBtSnap.val() || {};
+          const lowerKeys = new Set(btKeyList.map(k => k.toLowerCase()));
+          Object.entries(allBt).forEach(([k, val]) => {
+            if (!val || typeof val !== 'object') return;
+            const dGid = String(val.gameId || '').trim();
+            const dNameKey = toDonKey(val.name || '');
+            const dStrippedKey = toDonKey(String(val.name || '').replace(/^\[[^\]]+\]\s*/, ''));
+            const isMatch = (gIdStr && dGid === gIdStr) ||
+              lowerKeys.has(String(k).toLowerCase()) ||
+              (dNameKey && lowerKeys.has(dNameKey)) ||
+              (dStrippedKey && lowerKeys.has(dStrippedKey));
+            if (isMatch) {
+              const amt = Number(val.current ?? val.amount) || 0;
+              if (amt > bestAmt) {
+                bestAmt = amt;
+                btDonData = val;
+              }
+            }
+          });
+        }
+      }
     } catch (e) {
       console.warn('fetchAccountAttendanceSnapshot error:', e);
     }
@@ -58239,7 +58291,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.62";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.63";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;
