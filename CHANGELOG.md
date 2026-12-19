@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.61] - 2026-12-19
+- ✏️ Fixed Edit button inside the floating selection bar
+- 🎨 Matched filter tabs and popover to dark purple theme
+
 ## [3.4.60] - 2026-12-19
 - 📱 Made Alliance Members a full-screen page with Back arrow
 - 👆 Tap any member card to edit without row clutter

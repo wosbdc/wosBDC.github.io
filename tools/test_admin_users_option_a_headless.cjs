@@ -665,6 +665,15 @@ async function runHeadlessVerification() {
     assert(sleepingRows.includes('SleepyBear'), 'Sleeping pill must show SleepyBear');
 
     await page.click('#udbFilterPopoverBtn');
+    const lightFilterBtns = await page.evaluate(() => {
+      return Array.from(document.querySelectorAll('.udb-seg-switch .admin-user-filter-tab, .udb-pop-pills .admin-user-filter-tab'))
+        .filter(el => {
+          const bg = getComputedStyle(el).backgroundColor;
+          return bg === 'rgb(239, 239, 239)' || bg === 'rgb(255, 255, 255)';
+        })
+        .map(el => el.textContent.trim());
+    });
+    assert.deepStrictEqual(lightFilterBtns, [], `Filter tabs/pills must match dark purple theme (no white browser defaults): ${JSON.stringify(lightFilterBtns)}`);
     await page.click('.admin-user-filter-tab[data-tab="mains"]');
 
     // Verify full-screen mode & Back arrow (v3.4.60)
@@ -930,6 +939,14 @@ async function runHeadlessVerification() {
     });
     assert.strictEqual(singleBulkCheck.editVisible, true, '#adminBulkEditSingleBtn must appear when 1 row is selected');
     assert(singleBulkCheck.barHeight <= 64, `Sleek 1-row floating bulk bar must be <=64px tall, got ${singleBulkCheck.barHeight}px`);
+
+    // Actually click #adminBulkEditSingleBtn and verify it opens #adminPlayerEditorDrawer (v3.4.61)
+    await page.click('#adminBulkEditSingleBtn');
+    await page.waitForSelector('#adminPlayerEditorDrawer[open]', { visible: true, timeout: 4000 });
+    const bulkEditOpened = await page.evaluate(() => Boolean(document.getElementById('adminPlayerEditorDrawer')?.matches(':modal')));
+    assert.strictEqual(bulkEditOpened, true, 'Bulk bar Edit button must open #adminPlayerEditorDrawer directly');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.getElementById('adminPlayerEditorDrawer')?.open, { timeout: 3000 });
 
     await page.evaluate(() => {
       const cb2 = document.querySelector('tr.admin-user-row[data-gid="501002006"] .admin-user-select-checkbox');

@@ -1,16 +1,16 @@
 {
-  "version": "3.4.60",
+  "version": "3.4.61",
   "releaseDate": "2026-12-19",
   "forceReload": true,
-  "title": "What's New in v3.4.60",
+  "title": "What's New in v3.4.61",
   "notes": [
-    "Made Alliance Members a full-screen page with Back arrow",
-    "Tap any member card to edit without row clutter",
-    "Fixed duplicate furnace level labels on non-FC players"
+    "Fixed Edit button inside the floating selection bar",
+    "Matched filter tabs and popover to dark purple theme"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.60",
+    "version": "3.4.61",
     "latestChanges": [
+      "v3.4.61: Fixed selection bar Edit button and matched filter tabs/popover to dark purple theme",
       "v3.4.60: Full-screen Alliance Members page with Back arrow and tap-to-edit cards",
       "v3.4.59: Auto-synced header version label with live builds and fixed Active tab deployment test",
       "v3.4.58: Replaced 10 Alliance Members pills with Active/Inactive/All tabs, Filter popover, and zero-scroll mobile card rows",

@@ -2183,9 +2183,9 @@ window.executeTableBulkEditSingle = () => {
     const row = checked[0].closest('tr.admin-user-row');
     if (!row) return;
     window.closeAdminBulkActionsMenu();
-    const editBtn = row.querySelector('td:nth-child(6) button');
-    if (editBtn && typeof editBtn.click === 'function') {
-        editBtn.click();
+    const rowKey = row.getAttribute('data-row-key');
+    if (rowKey && typeof window.openAdminPlayerEditorDrawer === 'function') {
+        window.openAdminPlayerEditorDrawer(rowKey);
     }
 };
 
@@ -58231,7 +58231,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.60";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.61";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

@@ -6102,8 +6102,8 @@ body.user-signed-in .mah-signin-btn {
   gap: 4px;
   padding: 4px;
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: var(--bg-main, #12091f);
+  border: 1px solid var(--border, rgba(168, 85, 247, 0.28));
 }
 
 .udb-seg-switch .admin-user-filter-tab {
@@ -6112,21 +6112,45 @@ body.user-signed-in .mah-signin-btn {
   font-size: 12px !important;
   font-weight: 800 !important;
   border: none !important;
+  background: transparent;
+  color: var(--text-muted, #c4b5fd);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  gap: 5px;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+  transition: all 0.16s ease;
+}
+
+.udb-seg-switch .admin-user-filter-tab:hover {
+  background: rgba(168, 85, 247, 0.14);
+  color: var(--text-main, #fff);
+}
+
+.udb-seg-switch .admin-user-filter-tab.active {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.3);
+}
+
+.udb-seg-switch .admin-user-filter-tab.active[data-tab="inactive"],
+.udb-seg-switch .admin-user-filter-tab.active[data-tab="all"] {
+  background: linear-gradient(135deg, var(--accent, #ec4899), #a855f7);
+  box-shadow: 0 2px 10px rgba(168, 85, 247, 0.35);
 }
 
 .udb-filter-trigger {
   height: 38px;
   padding: 0 12px;
   border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(30, 41, 59, 0.8);
-  color: #e2e8f0;
+  border: 1px solid var(--border, rgba(168, 85, 247, 0.32));
+  background: var(--bg-main, #12091f);
+  color: var(--text-main, #f8fafc);
   font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
@@ -6141,9 +6165,9 @@ body.user-signed-in .mah-signin-btn {
 .udb-filter-trigger:hover,
 .udb-filter-trigger.has-active,
 .udb-filter-trigger.open {
-  border-color: rgba(56, 189, 248, 0.55);
-  background: rgba(14, 165, 233, 0.18);
-  color: #e0f2fe;
+  border-color: var(--accent, #ec4899);
+  background: rgba(236, 72, 153, 0.16);
+  color: #fff;
 }
 
 .udb-active-filter-bar {
@@ -6166,20 +6190,20 @@ body.user-signed-in .mah-signin-btn {
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 800;
-  background: rgba(14, 165, 233, 0.18);
-  border: 1px solid rgba(56, 189, 248, 0.42);
-  color: #7dd3fc;
+  background: rgba(236, 72, 153, 0.16);
+  border: 1px solid rgba(236, 72, 153, 0.45);
+  color: #f9a8d4;
   cursor: pointer;
 }
 
 .udb-filter-popover {
   display: none;
-  background: rgba(15, 23, 42, 0.96);
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: var(--bg-card, rgba(22, 12, 38, 0.96));
+  border: 1px solid var(--border, rgba(168, 85, 247, 0.35));
   border-radius: 14px;
   padding: 12px;
   margin-bottom: 10px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
 }
 
 .udb-filter-popover.open {
@@ -6199,6 +6223,33 @@ body.user-signed-in .mah-signin-btn {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.udb-pop-pills .admin-user-filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--bg-main, #12091f);
+  border: 1px solid var(--border, rgba(168, 85, 247, 0.3));
+  color: var(--text-main, #f1f5f9);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.udb-pop-pills .admin-user-filter-tab:hover {
+  border-color: var(--accent, #ec4899);
+  background: rgba(168, 85, 247, 0.18);
+}
+
+.udb-pop-pills .admin-user-filter-tab.active {
+  background: var(--accent, #ec4899);
+  border-color: var(--accent, #ec4899);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(236, 72, 153, 0.35);
 }
 
 .udb-pop-pills + .udb-pop-group-label {
@@ -6398,8 +6449,8 @@ body.user-signed-in .mah-signin-btn {
   bottom: calc(100% + 8px);
   right: 0;
   min-width: 205px;
-  background: rgba(15, 23, 42, 0.98);
-  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: var(--bg-card, rgba(22, 12, 38, 0.98));
+  border: 1px solid var(--border, rgba(168, 85, 247, 0.4));
   border-radius: 14px;
   padding: 6px;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
