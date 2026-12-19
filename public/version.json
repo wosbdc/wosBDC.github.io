@@ -1,16 +1,16 @@
 {
-  "version": "3.4.58",
+  "version": "3.4.59",
   "releaseDate": "2026-12-19",
   "forceReload": true,
-  "title": "What's New in v3.4.58",
+  "title": "What's New in v3.4.59",
   "notes": [
-    "Replaced the 10 Alliance Members filter pills with a clean 3-tab switch (Active | Inactive | All) defaulting to Active so inactive members never flood the list.",
-    "Moved Sleeping, Left, Banned, Mains, Alts, Staff, Claimed, and Unclaimed into a collapsible Filter popover with active chip reset.",
-    "Redesigned Alliance Members rows into zero-side-scroll card rows so Edit and More actions stay visible on smartphone screens."
+    "Automatically synced the top header version label with the live build so it never stays stuck on an old version.",
+    "Fixed the automated deployment test expecting the old Mains tab so v3.4.58 Alliance Members updates deploy cleanly."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.58",
+    "version": "3.4.59",
     "latestChanges": [
+      "v3.4.59: Auto-synced header version label with live builds and fixed Active tab deployment test",
       "v3.4.58: Replaced 10 Alliance Members pills with Active/Inactive/All tabs, Filter popover, and zero-scroll mobile card rows",
       "v3.4.57: Added live Bear Hunt Fight Attendance & Damage card with Trap 1/2 battle summaries",
       "v3.4.56: Renamed Bear Trap checklist item to Bear Trap Donations across Home and Account Hub",

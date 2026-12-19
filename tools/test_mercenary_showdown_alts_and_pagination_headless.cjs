@@ -74,7 +74,7 @@ function runStaticVerification() {
   assert(code.includes('mercPaginationContainer'), 'Must include mercPaginationContainer in Mercenary Prestige DOM');
   assert(code.includes('window.changeMercPage ='), 'Must define window.changeMercPage');
   assert(code.includes('window.setMercPageSize ='), 'Must define window.setMercPageSize');
-  assert(code.includes('window.currentAdminUserPopulationTab = \'mains\''), 'Admin Users must default to mains population tab');
+  assert(code.includes('window.currentAdminUserPopulationTab = \'active\''), 'Admin Users must default to active population tab');
   assert(code.includes('window.changeAdminUserPage ='), 'Must define window.changeAdminUserPage');
   assert(code.includes('window.setAdminUserPageSize ='), 'Must define window.setAdminUserPageSize');
   assert(code.includes('id="adminUserPaginationContainer"'), 'Must include adminUserPaginationContainer in Admin Users DOM');
@@ -310,12 +310,12 @@ async function runHeadlessBrowserTests() {
       return visible.length > 0 && visible.length <= 15;
     }, { timeout: 5000 });
 
-    // Assert default tab is mains
-    const isMainsActive = await page.evaluate(() => {
-      const btn = document.querySelector('.admin-user-filter-tab[data-tab="mains"]');
+    // Assert default tab is active
+    const isActiveTabDefault = await page.evaluate(() => {
+      const btn = document.querySelector('.admin-user-filter-tab[data-tab="active"]');
       return btn && btn.classList.contains('active');
     });
-    assert.strictEqual(isMainsActive, true, 'Admin Users Directory must default to "Mains" population tab');
+    assert.strictEqual(isActiveTabDefault, true, 'Admin Users Directory must default to "Active" population tab');
 
     // Assert smartphone pagination (15 per page on mobile 375px)
     const mobileVisibleCount = await page.evaluate(() => {

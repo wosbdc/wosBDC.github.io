@@ -58210,7 +58210,18 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.51";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.59";
+  function syncHeaderVersionBadges() {
+    const versionBadge = document.getElementById('versionBadge');
+    if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;
+    const mobileHeaderSub = document.getElementById('mobileHeaderSub');
+    if (mobileHeaderSub) mobileHeaderSub.textContent = 'BDC Alliance • v' + CURRENT_BUILD_VERSION;
+  }
+  if (document.readyState !== 'loading') {
+    syncHeaderVersionBadges();
+  } else {
+    document.addEventListener('DOMContentLoaded', syncHeaderVersionBadges);
+  }
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.59] - 2026-12-19
+- 🏷️ Synced header version label automatically with live builds
+- 🔧 Fixed automated deployment test for Active members tab
+
 ## [3.4.58] - 2026-12-19
 - 🧹 Replaced 10 member pills with Active, Inactive, All tabs
 - 🎛️ Moved secondary filters and Sleep action into menus
