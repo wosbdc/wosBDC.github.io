@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.50] - 2026-12-18
+- ✅ Synced Home Event Checklist statuses with Account Hub
+
 ## [3.4.49] - 2026-12-18
 - ⚔️ Added Alliance Championship VS card to Live Showdown
 - 🎨 Fixed win/loss green and red score colors everywhere

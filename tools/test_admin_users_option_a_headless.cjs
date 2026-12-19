@@ -1390,10 +1390,11 @@ async function runHeadlessVerification() {
       window.fetchSheet = async () => ([]);
       window.fetchAccountAttendanceSnapshot = async () => ({
         checklist: [
-          { key: 'showdown', label: 'Showdown', done: true, state: 'done', badgeText: '✅ Done' },
-          { key: 'mercenary', label: 'Mercenary', done: true, state: 'done', badgeText: '✅ Lv.25' },
-          { key: 'polar', label: 'Polar Terrors', done: false, state: 'waiting', badgeText: '⏳ Waiting' },
-          { key: 'championship', label: 'Championship', done: true, state: 'done', badgeText: '✅ Signed Up' }
+          { key: 'showdown', icon: '🔥', label: 'Showdown', state: 'done', ok: true, badge: '✅ 0 Missed' },
+          { key: 'championship', icon: '🏆', label: 'Championship', state: 'missing', ok: false, badge: '❌ Missing' },
+          { key: 'mercenary', icon: '⚔️', label: 'Mercenary', state: 'done', ok: true, badge: '✅ Done' },
+          { key: 'polar', icon: '🐻‍❄️', label: 'Polar Terrors', state: 'waiting', ok: false, badge: '⏳ Waiting for next event' },
+          { key: 'beartrap', icon: '🐻', label: 'Bear Trap', state: 'waiting', ok: false, badge: '⏳ Waiting for next event' }
         ]
       });
       window.fetchMercenaryBossProgress = async () => ({ lv1: 15, lv2: 15, lv3: 13, lv4: 9, lv5: 7 });
@@ -1403,14 +1404,21 @@ async function runHeadlessVerification() {
     await page.waitForSelector('#homeMyChecklistBox', { visible: true, timeout: 5000 });
     const homeCheck = await page.evaluate(() => ({
       checklistTiles: document.querySelectorAll('#homeMyChecklistBox .home-check-tile').length,
+      doneTiles: document.querySelectorAll('#homeMyChecklistBox .home-check-tile.is-done').length,
+      missingTiles: document.querySelectorAll('#homeMyChecklistBox .home-check-tile.is-missing').length,
+      checklistText: document.getElementById('homeMyChecklistBox')?.innerText || '',
       pulseCards: document.querySelectorAll('#homeLivePulseBox .home-pulse-card').length,
       pulseText: document.getElementById('homeLivePulseBox')?.innerText || '',
       hasChampPulse: (document.getElementById('homeLivePulseBox')?.innerText || '').includes('Championship'),
       hasNewsBox: Boolean(document.getElementById('homeNewsBox') && document.getElementById('newsContentContainer')),
       overflow375: document.documentElement.scrollWidth > window.innerWidth
     }));
-    const expectedChecklistTiles = homeCheck.pulseText.includes('Showdown') ? 3 : 2;
-    assert.strictEqual(homeCheck.checklistTiles, expectedChecklistTiles, `Home My Checklist must hide waiting Polar (and idle Showdown when no live data): ${JSON.stringify(homeCheck)}`);
+    const hasLiveSdOnHome = homeCheck.pulseText.includes('Showdown');
+    const expectedChecklistTiles = hasLiveSdOnHome ? 3 : 2;
+    assert.strictEqual(homeCheck.checklistTiles, expectedChecklistTiles, `Home My Checklist must hide waiting Polar/Bear Trap (and idle Showdown when no live data): ${JSON.stringify(homeCheck)}`);
+    assert.strictEqual(homeCheck.doneTiles, hasLiveSdOnHome ? 2 : 1, `Home Checklist must sync ok:true items as .is-done: ${JSON.stringify(homeCheck)}`);
+    assert.strictEqual(homeCheck.missingTiles, 1, `Home Checklist must sync missing items as .is-missing: ${JSON.stringify(homeCheck)}`);
+    assert(homeCheck.checklistText.includes('✅ Done'), `Home Checklist must display exact Account Hub badge text: ${JSON.stringify(homeCheck)}`);
     assert.strictEqual(homeCheck.hasChampPulse, true, 'Home Live Pulse must include active Alliance Championship card');
     assert(!homeCheck.pulseText.includes('Bear Trap Spears') || homeCheck.pulseCards >= 2, `Idle Bear Trap should be hidden unless live: ${JSON.stringify(homeCheck)}`);
     assert.strictEqual(homeCheck.hasNewsBox, true, 'Home must render #homeNewsBox and #newsContentContainer');

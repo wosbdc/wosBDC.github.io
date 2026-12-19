@@ -47619,12 +47619,13 @@ window.resetBearTrapEvent = async () => {
       const sdPillCls = !sdHasScores ? '' : (sdOur >= sdEnemy ? 'is-win' : 'is-behind');
       const sdMain = sdHasScores ? `BDC ${fmtShort(sdOur)} vs ${escapeHTML(sdEnemyName)} ${fmtShort(sdEnemy)}` : 'Waiting for Day 1 scores';
 
-      // Build Section 1: My Event Checklist (active events ONLY — hide Waiting & idle Showdown)
+      // Build Section 1: My Event Checklist (exact Account Hub sync — active events ONLY)
       const checklistItems = [
         { key: 'showdown', label: '🔥 Showdown', statusText: '⏳ Waiting', cls: '', nav: "views.showdown && views.showdown()" },
+        { key: 'championship', label: '🏆 Championship', statusText: '⏳ Waiting', cls: '', nav: "views.championship && views.championship()" },
         { key: 'mercenary', label: '⚔️ Mercenary', statusText: '⏳ Waiting', cls: '', nav: "views.mercenary && views.mercenary()" },
         { key: 'polar', label: '🐻‍❄️ Polar Terrors', statusText: '⏳ Waiting', cls: '', nav: "views.account && views.account('Profile')" },
-        { key: 'championship', label: '🏆 Championship', statusText: '⏳ Waiting', cls: '', nav: "views.championship && views.championship()" }
+        { key: 'beartrap', label: '🐻 Bear Trap', statusText: '⏳ Waiting', cls: '', nav: "views.bearTrap && views.bearTrap()" }
       ];
       let doneCount = 0;
       const activeChecklistItems = [];
@@ -47633,12 +47634,14 @@ window.resetBearTrapEvent = async () => {
           if (item.key === 'showdown' && !sdHasScores) return; // Showdown has no active schedule/scores
           const found = attSnap.checklist.find(c => String(c.key || '').toLowerCase().includes(item.key) || String(c.label || '').toLowerCase().includes(item.key));
           if (!found || found.state === 'waiting') return;
-          if (found.done) {
-            item.statusText = found.badgeText || '✅ Done';
+          const isItemDone = Boolean(found.ok || found.done || found.state === 'done');
+          const badgeText = found.badge || found.badgeText || (isItemDone ? '✅ Done' : '❌ Missing');
+          if (isItemDone) {
+            item.statusText = badgeText;
             item.cls = 'is-done';
             doneCount++;
           } else {
-            item.statusText = found.badgeText || '❌ Missing';
+            item.statusText = badgeText;
             item.cls = 'is-missing';
           }
           activeChecklistItems.push(item);
@@ -57324,7 +57327,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.49";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.50";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
