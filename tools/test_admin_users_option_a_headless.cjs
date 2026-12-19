@@ -1213,13 +1213,15 @@ async function runHeadlessVerification() {
 
     const vaultCycleBefore = await page.evaluate(() => {
       const host = document.getElementById('__vaultTestHost');
-      host.innerHTML = window.buildVaultModalContent('1770000000000', false);
+      host.innerHTML = window.buildVaultModalContent('1770000000000', true);
+      const hasRestore5Btn = host.innerText.includes('Restore All 5 Cycles');
       const totals = document.getElementById('sdVaultMobileTotals');
       const dayGrid = document.getElementById('sdVaultMobileDayGrid');
       const cards = Array.from(document.querySelectorAll('#sdVaultMobilePlayerCards .sd-player-card'));
       const minCardHeight = cards.length > 0 ? Math.min(...cards.map(c => c.getBoundingClientRect().height)) : 0;
       const clippedCount = cards.filter(c => c.scrollHeight > c.clientHeight + 2).length;
       return {
+        hasRestore5Btn,
         totalBoxes: totals ? totals.querySelectorAll('.sd-progress-total-card').length : 0,
         hasVsCircle: (document.querySelector('#sdVaultMatchupCard .champ-match-vs-circle')?.textContent.trim() || '') === 'VS',
         hasStatusBadge: Boolean(document.querySelector('#sdVaultMatchupCard .champ-match-status-badge')),
@@ -1232,6 +1234,7 @@ async function runHeadlessVerification() {
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
     });
+    assert.strictEqual(vaultCycleBefore.hasRestore5Btn, false, 'Vault Admin view must not render Restore All 5 Cycles button');
     assert.strictEqual(vaultCycleBefore.totalBoxes, 2, 'Vault mobile VS Totals must show 2 boxes');
     assert.strictEqual(vaultCycleBefore.hasVsCircle, true, 'Vault matchup card must show Alliance Championship VS circle');
     assert.strictEqual(vaultCycleBefore.hasStatusBadge, true, 'Vault matchup card must show centered status badge');

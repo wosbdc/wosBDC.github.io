@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.47] - 2026-12-18
+- 🧹 Removed obsolete Restore All 5 Cycles button from Vault
+
 ## [3.4.46] - 2026-12-18
 - 💾 Centered Showdown SAVE buttons and removed extra sync text
 - ⚔️ Updated Showdown Vault header to Alliance Championship VS layout

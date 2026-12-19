@@ -1,14 +1,15 @@
 {
-  "version": "3.4.46",
+  "version": "3.4.47",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.46",
+  "title": "What's New in v3.4.47",
   "notes": [
-    "Updated the Showdown Archive Vault matchup header to the Alliance Championship VS layout, centered both green SAVE buttons in Showdown Data Entry, and removed the extra Real-time Firebase Sync text."
+    "Removed the obsolete Restore All 5 Cycles to Database button from the Showdown Archive Vault."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.46",
+    "version": "3.4.47",
     "latestChanges": [
+      "v3.4.47: Removed obsolete Restore All 5 Cycles to Database button from Showdown Archive Vault",
       "v3.4.46: Added Alliance Championship VS layout to Showdown Vault header, centered Showdown Admin SAVE buttons, and removed Real-time Firebase Sync text",
       "v3.4.45: Sped up Showdown BotHub auto-sync to 5s, added keepalive close-flush and instant sync on green Save buttons, and simplified toolbar to 3 buttons",
       "v3.4.44: Cleaned Showdown Admin toolbar (3 core + Tools menu), added 30s smart BotHub auto-sync, and live BotHub Sync status pill",

@@ -18168,13 +18168,6 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
         }
     }
 
-    let adminVaultActions = '';
-    if ((isAdminMode || (window.isAdminUser && window.isAdminUser(currentUser))) && typeof window.restoreDefaultShowdownHistory === 'function') {
-        adminVaultActions = `
-            <button onclick="window.restoreDefaultShowdownHistory()" style="background:rgba(255,215,0,0.15); border:1px solid rgba(255,215,0,0.4); color:#FFD700; padding:6px 12px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:0.2s;" onmouseover="this.style.background='rgba(255,215,0,0.25)'" onmouseout="this.style.background='rgba(255,215,0,0.15)'" title="Force write all 5 historical event blocks to Firebase RTDB">👑 Restore All 5 Cycles to Database</button>
-        `;
-    }
-
     return `
         <div style="margin-bottom:18px;">
             <div class="sd-vault-mode-tabs">
@@ -18188,7 +18181,6 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
                 </div>
                 <span class="sd-vault-change-btn">Change ▾</span>
             </button>
-            ${adminVaultActions ? `<div style="margin-top:10px; display:flex; justify-content:flex-end;">${adminVaultActions}</div>` : ''}
         </div>
         <div>${mainContent}</div>
     `;
@@ -57326,7 +57318,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.46";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.47";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {
