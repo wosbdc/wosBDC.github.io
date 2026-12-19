@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.52] - 2026-12-18
+- 🏆 Auto-synced Polar Terrors completions to live leaderboard
+- 🥇 Tracked daily First-of-the-Day winner, streaks, and totals
+- ⚡ Added one-tap Sync Today to Leaderboard button
+
 ## [3.4.51] - 2026-12-18
 - 🏆 Added live Polar Terror Leaderboard card and view
 - 🥇 Highlighted top medals, streaks, and First-of-the-Day badge

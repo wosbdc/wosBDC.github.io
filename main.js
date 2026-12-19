@@ -6505,6 +6505,13 @@ window.togglePolarTerrorsStatus = async (gameId, forceStatus = null) => {
             });
         } catch(e) {}
 
+        // 2b. Sync live Polar Terror Leaderboard (/polarterrors_leaderboard)
+        if (newSignedUpStatus && typeof window.recordPolarTerrorLeaderboardCompletion === 'function') {
+            await window.recordPolarTerrorLeaderboardCompletion(gIdStr, playerName, Date.now()).catch(() => null);
+        } else if (!newSignedUpStatus && typeof window.undoPolarTerrorLeaderboardCompletion === 'function') {
+            await window.undoPolarTerrorLeaderboardCompletion(gIdStr).catch(() => null);
+        }
+
         window.clearAllEventCaches();
         if (newSignedUpStatus && typeof window.autoEnableAltForEventsIfHidden === 'function') {
             window.autoEnableAltForEventsIfHidden(gIdStr).catch(() => null);
@@ -6531,6 +6538,119 @@ window.togglePolarTerrorsStatus = async (gameId, forceStatus = null) => {
 
 // Polar Terror Leaderboard (Live Firebase /polarterrors_leaderboard)
 window.getUtcDateString = (d = new Date()) => d.toISOString().slice(0, 10);
+
+window.recordPolarTerrorLeaderboardCompletion = async (gameId, playerName, completedAtMs = Date.now()) => {
+    const gIdStr = String(gameId || '').trim();
+    if (!gIdStr || /[.#$\[\]/]/.test(gIdStr)) return { updated: false, reason: 'invalid_gid' };
+
+    const ts = Number(completedAtMs) || Date.now();
+    const todayUTC = window.getUtcDateString(new Date(ts));
+    const yesterdayUTC = window.getUtcDateString(new Date(ts - 86400000));
+    const cleanName = String(playerName || (window.idToNameMap && window.idToNameMap[gIdStr]) || `Chief ${gIdStr}`).trim();
+
+    const entryRef = ref(db, `polarterrors_leaderboard/${gIdStr}`);
+    const firstRef = ref(db, `polarterrors_leaderboard/_meta/firstFinisherByDate/${todayUTC}`);
+    const [entrySnap, firstSnap] = await Promise.all([get(entryRef), get(firstRef)]);
+    const prev = (entrySnap && entrySnap.exists() && entrySnap.val() && typeof entrySnap.val() === 'object') ? entrySnap.val() : {};
+
+    if (prev.lastCompletedDate === todayUTC) {
+        return { updated: false, alreadyCounted: true };
+    }
+
+    const totalCompleted = (Number(prev.totalCompleted) || 0) + 1;
+    const currentStreak = prev.lastCompletedDate === yesterdayUTC ? (Number(prev.currentStreak) || 0) + 1 : 1;
+    const bestStreak = Math.max(Number(prev.bestStreak) || 0, currentStreak);
+    const existingFirst = (firstSnap && firstSnap.exists() && firstSnap.val() && typeof firstSnap.val() === 'object') ? firstSnap.val() : null;
+    const isFirstToday = !(existingFirst && existingFirst.gameId);
+    const firstPlaceCount = (Number(prev.firstPlaceCount) || 0) + (isFirstToday ? 1 : 0);
+
+    if (isFirstToday) {
+        await set(firstRef, { gameId: gIdStr, name: cleanName, timestamp: ts });
+    }
+    await set(entryRef, {
+        gameId: gIdStr,
+        name: cleanName,
+        totalCompleted,
+        firstPlaceCount,
+        currentStreak,
+        bestStreak,
+        lastCompletedDate: todayUTC,
+        lastUpdated: ts
+    });
+
+    return { updated: true, isFirstToday, totalCompleted, currentStreak, bestStreak };
+};
+
+window.undoPolarTerrorLeaderboardCompletion = async (gameId) => {
+    const gIdStr = String(gameId || '').trim();
+    if (!gIdStr || /[.#$\[\]/]/.test(gIdStr)) return { undone: false, reason: 'invalid_gid' };
+
+    const todayUTC = window.getUtcDateString(new Date());
+    const entryRef = ref(db, `polarterrors_leaderboard/${gIdStr}`);
+    const firstRef = ref(db, `polarterrors_leaderboard/_meta/firstFinisherByDate/${todayUTC}`);
+    const [entrySnap, firstSnap] = await Promise.all([get(entryRef), get(firstRef)]);
+    if (!entrySnap || !entrySnap.exists()) return { undone: false };
+
+    const prev = entrySnap.val() || {};
+    if (prev.lastCompletedDate !== todayUTC) return { undone: false };
+
+    const existingFirst = (firstSnap && firstSnap.exists() && firstSnap.val() && typeof firstSnap.val() === 'object') ? firstSnap.val() : null;
+    const wasFirstToday = Boolean(existingFirst && String(existingFirst.gameId) === gIdStr);
+    const nextTotal = Math.max(0, (Number(prev.totalCompleted) || 0) - 1);
+    const nextStreak = Math.max(0, (Number(prev.currentStreak) || 0) - 1);
+    const nextFirstCount = Math.max(0, (Number(prev.firstPlaceCount) || 0) - (wasFirstToday ? 1 : 0));
+
+    if (wasFirstToday) {
+        await set(firstRef, null);
+    }
+    await set(entryRef, {
+        ...prev,
+        gameId: gIdStr,
+        totalCompleted: nextTotal,
+        firstPlaceCount: nextFirstCount,
+        currentStreak: nextStreak,
+        lastCompletedDate: '',
+        lastUpdated: Date.now()
+    });
+
+    return { undone: true, wasFirstToday };
+};
+
+window.syncTodayPolarTerrorsToLeaderboard = async () => {
+    try {
+        window.polarTerrorsCache = null;
+        const data = await window.fetchPolarTerrorsData();
+        const doneEntries = [];
+        Object.entries(data || {}).forEach(([k, rec]) => {
+            if (!rec || typeof rec !== 'object' || !rec.signedUp) return;
+            const gid = String(rec.gameId || k || '').trim();
+            if (!gid || /[.#$\[\]/]/.test(gid)) return;
+            const name = rec.name || (window.idToNameMap && window.idToNameMap[gid]) || `Chief ${gid}`;
+            const updatedAt = Number(rec.updatedAt || rec.lastUpdated) || Date.now();
+            doneEntries.push({ gid, name, updatedAt });
+        });
+        doneEntries.sort((a, b) => a.updatedAt - b.updatedAt);
+
+        let added = 0;
+        for (const item of doneEntries) {
+            const res = await window.recordPolarTerrorLeaderboardCompletion(item.gid, item.name, item.updatedAt);
+            if (res && res.updated) added++;
+        }
+        if (window.showToast) {
+            window.showToast(
+                added > 0
+                    ? `Synced ${added} chief(s) to Polar Terror Leaderboard! 🏆`
+                    : `Leaderboard already up to date (${doneEntries.length} done today).`,
+                'success'
+            );
+        }
+        return { checked: doneEntries.length, added };
+    } catch (err) {
+        console.error('syncTodayPolarTerrorsToLeaderboard error:', err);
+        if (window.showToast) window.showToast('Failed to sync leaderboard: ' + err.message, 'error');
+        return { checked: 0, added: 0, error: err.message };
+    }
+};
 
 window.subscribePolarTerrorsLeaderboard = (onData) => {
     const lbRef = ref(db, 'polarterrors_leaderboard');
@@ -43932,6 +44052,7 @@ const views = {
               <button type="button" id="ptToolsMenuBtn" class="pt-tools-btn" aria-label="Tools menu" aria-expanded="false" onclick="window.togglePtToolsMenu(event)">⋯</button>
               <div id="ptToolsMenu" class="pt-tools-menu" role="menu">
                 <button type="button" class="pt-tools-item" role="menuitem" onclick="window.closePtToolsMenu(); document.getElementById('ptLeaderboardCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })">🏆 Jump to Leaderboard</button>
+                <button type="button" id="ptSyncLbBtn" class="pt-tools-item" role="menuitem" onclick="window.closePtToolsMenu(); window.syncTodayPolarTerrorsToLeaderboard()">⚡ Sync Today to Leaderboard</button>
                 <button type="button" class="pt-tools-item" role="menuitem" onclick="window.closePtToolsMenu(); window.copyPtMissingList()">📋 Copy Missing List</button>
                 <button type="button" class="pt-tools-item" role="menuitem" onclick="window.closePtToolsMenu(); window.showEventArchiveRestoreModal('polar_terrors')">↩️ Restore Archive</button>
                 <button type="button" class="pt-tools-item danger" role="menuitem" onclick="window.closePtToolsMenu(); window.archiveAndResetPolarTerrorsCycle()">🔄 Archive & Reset Cycle</button>

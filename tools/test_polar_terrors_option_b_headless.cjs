@@ -127,10 +127,20 @@ function startServer() {
     assert(state.missTags.includes('⚠️ 3 missed'), `Expected Miaow Queen miss badge, got ${JSON.stringify(state.missTags)}`);
     assert(state.missTags.includes('⚠️ 1 missed'), `Expected Soulcrusher4217 miss badge, got ${JSON.stringify(state.missTags)}`);
 
-    // 2. Assert Tools menu opens and closes
+    // 2. Assert Tools menu opens, has Sync Today to Leaderboard, and closes
     await page.click('#ptToolsMenuBtn');
-    const menuOpen = await page.evaluate(() => document.getElementById('ptToolsMenu')?.classList.contains('open'));
-    assert.strictEqual(menuOpen, true, 'Tools menu must open on click');
+    const menuCheck = await page.evaluate(() => ({
+      open: Boolean(document.getElementById('ptToolsMenu')?.classList.contains('open')),
+      hasSyncBtn: Boolean(document.getElementById('ptSyncLbBtn')),
+      hasRecordFn: typeof window.recordPolarTerrorLeaderboardCompletion === 'function',
+      hasUndoFn: typeof window.undoPolarTerrorLeaderboardCompletion === 'function',
+      hasSyncFn: typeof window.syncTodayPolarTerrorsToLeaderboard === 'function'
+    }));
+    assert.strictEqual(menuCheck.open, true, 'Tools menu must open on click');
+    assert.strictEqual(menuCheck.hasSyncBtn, true, 'Tools menu must include Sync Today to Leaderboard button');
+    assert.strictEqual(menuCheck.hasRecordFn, true, 'recordPolarTerrorLeaderboardCompletion must be exported');
+    assert.strictEqual(menuCheck.hasUndoFn, true, 'undoPolarTerrorLeaderboardCompletion must be exported');
+    assert.strictEqual(menuCheck.hasSyncFn, true, 'syncTodayPolarTerrorsToLeaderboard must be exported');
     await page.click('.pt-header-title');
     const menuClosed = await page.evaluate(() => !document.getElementById('ptToolsMenu')?.classList.contains('open'));
     assert.strictEqual(menuClosed, true, 'Tools menu must close on outside click');

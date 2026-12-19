@@ -1,15 +1,16 @@
 {
-  "version": "3.4.51",
+  "version": "3.4.52",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.51",
+  "title": "What's New in v3.4.52",
   "notes": [
-    "Added live Polar Terror Leaderboard card & Events view wired to /polarterrors_leaderboard with top-3 medals, First-of-the-Day badge, streaks, and empty state.",
-    "Remodeled Polar Terrors Tracker to Option B ultra-compact mobile layout with sticky dark glass header, Filter popover, Tools menu, active filter chips, and lifetime missed Polar Terrors badges linked to player_event_stats."
+    "Wired real-time Polar Terrors completion tracking directly to /polarterrors_leaderboard (First-of-the-Day winner, streaks, total completions) with idempotent undo and one-tap Sync Today tool button.",
+    "Backfilled today's live winners (BrianDCox #1 First-of-the-Day, Guardian #2) to Firebase RTDB."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.51",
+    "version": "3.4.52",
     "latestChanges": [
+      "v3.4.52: Wired auto-sync to Polar Terror Leaderboard on toggle, added Sync Today tool button, and backfilled today's live winners",
       "v3.4.51: Added live Polar Terror Leaderboard and remodeled Polar Terrors Tracker to Option B ultra-compact mobile layout with attendance miss badges",
       "v3.4.50: Synced Home My Event Checklist statuses (ok/badge) with Account Hub and included Bear Trap",
       "v3.4.49: Added Alliance Championship VS card to Live Showdown and fixed Win=Green / Loss=Red score colors across all VS cards and Day 1-6 boxes",
