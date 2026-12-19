@@ -1,15 +1,17 @@
 {
-  "version": "3.4.59",
+  "version": "3.4.60",
   "releaseDate": "2026-12-19",
   "forceReload": true,
-  "title": "What's New in v3.4.59",
+  "title": "What's New in v3.4.60",
   "notes": [
-    "Automatically synced the top header version label with the live build so it never stays stuck on an old version.",
-    "Fixed the automated deployment test expecting the old Mains tab so v3.4.58 Alliance Members updates deploy cleanly."
+    "Made Alliance Members a full-screen page with Back arrow",
+    "Tap any member card to edit without row clutter",
+    "Fixed duplicate furnace level labels on non-FC players"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.59",
+    "version": "3.4.60",
     "latestChanges": [
+      "v3.4.60: Full-screen Alliance Members page with Back arrow and tap-to-edit cards",
       "v3.4.59: Auto-synced header version label with live builds and fixed Active tab deployment test",
       "v3.4.58: Replaced 10 Alliance Members pills with Active/Inactive/All tabs, Filter popover, and zero-scroll mobile card rows",
       "v3.4.57: Added live Bear Hunt Fight Attendance & Damage card with Trap 1/2 battle summaries",

@@ -667,20 +667,51 @@ async function runHeadlessVerification() {
     await page.click('#udbFilterPopoverBtn');
     await page.click('.admin-user-filter-tab[data-tab="mains"]');
 
-    // Zero-side-scroll check on 375px mobile: Edit button must be physically on-screen
+    // Verify full-screen mode & Back arrow (v3.4.60)
+    const fullPageCheck = await page.evaluate(() => {
+      const hub = document.getElementById('adminHubView');
+      const hdr = document.getElementById('adminHubHeader');
+      const nav = document.getElementById('adminTabNavWrap');
+      const backBtn = document.getElementById('udbBackToAdminBtn');
+      return {
+        hasClass: Boolean(hub && hub.classList.contains('admin-hub-fullpage-users')),
+        hdrHidden: hdr ? getComputedStyle(hdr).display === 'none' : false,
+        navHidden: nav ? getComputedStyle(nav).display === 'none' : false,
+        hasBackBtn: Boolean(backBtn)
+      };
+    });
+    assert.deepStrictEqual(fullPageCheck, { hasClass: true, hdrHidden: true, navHidden: true, hasBackBtn: true }, 'Alliance Members must open in full-screen mode with Back button and hidden admin header/tabs');
+
+    await page.click('#udbBackToAdminBtn');
+    const exitedFullPage = await page.evaluate(() => {
+      const hub = document.getElementById('adminHubView');
+      const tools = document.getElementById('tab-tools');
+      return Boolean(hub && !hub.classList.contains('admin-hub-fullpage-users') && tools && tools.style.display === 'block');
+    });
+    assert.strictEqual(exitedFullPage, true, 'Back button must exit full-page mode and return to Admin Daily Tools');
+    await page.click('.admin-tab-btn[data-tab="tab-users"]');
+    await page.waitForSelector('#adminUsersTable', { visible: true, timeout: 4000 });
+
+    // Zero-side-scroll check on 375px mobile: More (⋯) button onscreen, NO row Edit button
     await page.setViewport({ width: 375, height: 812 });
     const zeroScrollEdit = await page.evaluate(() => {
       const tbl = document.getElementById('adminUsersTable');
       const visibleRow = Array.from(document.querySelectorAll('#adminUsersTbody tr.admin-user-row')).find(r => r.style.display !== 'none');
-      const editBtn = visibleRow ? visibleRow.querySelector('td:nth-child(6) button') : null;
+      const moreBtn = visibleRow ? visibleRow.querySelector('td:nth-child(6) button.udb-more-btn') : null;
+      const rowEditBtn = visibleRow ? Array.from(visibleRow.querySelectorAll('td:nth-child(6) button')).find(b => b.textContent.includes('Edit')) : null;
+      const dupLv = Array.from(document.querySelectorAll('#adminUsersTbody td:nth-child(3) button')).some(b => /Lv\s*(\d+).*Lv\s*\1/i.test(b.textContent || ''));
       return {
         tblScrollW: tbl ? tbl.scrollWidth : 0,
         tblClientW: tbl ? tbl.clientWidth : 0,
-        editRight: editBtn ? Math.round(editBtn.getBoundingClientRect().right) : 999
+        moreRight: moreBtn ? Math.round(moreBtn.getBoundingClientRect().right) : 999,
+        hasRowEditBtn: Boolean(rowEditBtn),
+        dupLv
       };
     });
     assert(zeroScrollEdit.tblScrollW <= zeroScrollEdit.tblClientW + 1, `Alliance Members table must not scroll sideways at 375px: ${JSON.stringify(zeroScrollEdit)}`);
-    assert(zeroScrollEdit.editRight <= 375, `Edit button must be visible onscreen at 375px without horizontal scroll: ${JSON.stringify(zeroScrollEdit)}`);
+    assert(zeroScrollEdit.moreRight <= 375, `More (⋯) button must be visible onscreen at 375px without horizontal scroll: ${JSON.stringify(zeroScrollEdit)}`);
+    assert.strictEqual(zeroScrollEdit.hasRowEditBtn, false, 'Standalone row Edit button must be removed (tap row to edit)');
+    assert.strictEqual(zeroScrollEdit.dupLv, false, 'Non-FC furnace badge must not duplicate Lv text');
     await page.setViewport({ width: 1280, height: 900 });
     await page.type('#adminUserSearchInput', 'Shrimpdwarf');
     const altSearchMatch = await page.evaluate(() =>
@@ -704,9 +735,9 @@ async function runHeadlessVerification() {
     await page.select('#adminUserSortFilter', 'role_name');
     console.log('  ✅ Unified status/staff pills, alt-owner search, and alt-safe sorting verified');
 
-    // ── 5. Verify Slide-Over Player Editor Drawer (Edit + R5 Protection + Save + Esc + Backdrop) ──
-    // First test Root Admin 318843189 role protection
-    await page.click('tr.admin-user-row[data-gid="318843189"] button[onclick*="openAdminPlayerEditorDrawer"]');
+    // ── 5. Verify Slide-Over Player Editor Drawer (Tap Row + R5 Protection + Save + Esc + Backdrop) ──
+    // First test Root Admin 318843189 role protection by tapping the row card itself
+    await page.click('tr.admin-user-row[data-gid="318843189"] .udb-avatar');
     await page.waitForSelector('#adminPlayerEditorDrawer[open]', { visible: true, timeout: 4000 });
     const rootProtCheck = await page.evaluate(() => ({
       isModal: document.getElementById('adminPlayerEditorDrawer')?.matches(':modal'),

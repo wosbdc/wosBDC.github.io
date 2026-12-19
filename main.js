@@ -36978,6 +36978,20 @@ const views = {
         }
     };
 
+    window.exitAdminUsersFullPage = () => {
+        const hub = document.getElementById('adminHubView');
+        if (hub) hub.classList.remove('admin-hub-fullpage-users');
+        const toolsBtn = document.querySelector('.admin-tab-btn[data-tab="tab-tools"]');
+        if (toolsBtn) toolsBtn.click();
+        else if (window.views && window.views.admin) window.views.admin('tab-tools');
+        try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch(e) {}
+    };
+
+    window.handleAdminUserRowClick = (event, rowKey) => {
+        if (event && event.target && event.target.closest('input, button, a, select, label')) return;
+        if (window.openAdminPlayerEditorDrawer) window.openAdminPlayerEditorDrawer(rowKey);
+    };
+
     window.toggleUdbFilterPopover = () => {
         const pop = document.getElementById('udbFilterPopover');
         const btn = document.getElementById('udbFilterPopoverBtn');
@@ -39789,13 +39803,13 @@ const views = {
       };
       
       let html = `
-        <div id="adminHubView" class="card" style="max-width:1300px; width:100%; margin:0 auto; animation: fadeIn 0.3s ease; box-sizing:border-box;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+        <div id="adminHubView" class="card ${targetTab === 'tab-users' ? 'admin-hub-fullpage-users' : ''}" style="max-width:1300px; width:100%; margin:0 auto; animation: fadeIn 0.3s ease; box-sizing:border-box;">
+          <div id="adminHubHeader" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
             <h2 style="color:var(--danger); margin:0;">🛡️ Admin Menu</h2>
           </div>
           
           <!-- Tab Navigation (Single-line scrolling menu bar) -->
-          <div style="position:relative; margin-bottom:20px; border-bottom:1px solid var(--border);">
+          <div id="adminTabNavWrap" style="position:relative; margin-bottom:20px; border-bottom:1px solid var(--border);">
             <div id="adminTabNav" style="display:flex; gap:10px; padding-bottom:10px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,0.18) transparent; white-space:nowrap;">
               <style>
                 #adminTabNav { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.18) transparent; }
@@ -40466,66 +40480,69 @@ const views = {
               const curPopTab = window.currentAdminUserPopulationTab || 'active';
 
               return `
-                <!-- Compact Unified Header -->
-                <header class="udb-header-card">
-                  <div class="udb-header-meta">
-                    <div class="udb-title-row">
-                      <h3 class="udb-title">👥 Alliance Members &amp; Player Database</h3>
-                      <span id="adminUserTotalBadge" class="udb-meta-pill">${totalMainsCount} mains • ${totalAltsCount} alts</span>
-                      <span id="adminPublicFilterStatusBadge" class="udb-meta-pill ${globalRosterRegisteredOnly ? 'is-on' : ''}">Public Filter: ${globalRosterRegisteredOnly ? 'ON' : 'OFF'}</span>
-                    </div>
-                    <div id="adminUserSubtitleCounter" class="udb-subtitle">
-                      ${totalMembersCount} total • 🟢 ${activeMembersCount} active • 😴 ${sleepingMembersCount} sleeping • 🚪 ${leftMembersCount} left • 🚫 ${bannedMembersCount} banned • ${unclaimedCount} unclaimed
-                    </div>
-                  </div>
-
-                  <div class="udb-header-actions">
-                    <button type="button" onclick="window.openAddPlayerModal()" class="udb-btn udb-btn-primary" title="Add a new player or character to the alliance database & roster">
-                      ➕ Add Player
-                    </button>
-                    <button type="button" onclick="window.openAdminAssignAltModal()" class="udb-btn udb-btn-accent" title="Link or reassign an alt account to a main chief">
-                      🔗 Assign Alt
-                    </button>
-
-                    <button type="button" id="adminUsersToolsBtn" popovertarget="adminUsersToolsPopover" class="udb-btn">
-                      Tools &#9662;
-                    </button>
-                    <div id="adminUsersToolsPopover" popover="auto" class="udb-popover">
-                      <button type="button" id="toggleAllAltsCollapseBtn" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.toggleAllAltsCollapse()">
-                        <span id="toggleAllAltsIcon">👥</span>
-                        <span id="toggleAllAltsText">${anyAltsExpanded ? 'Collapse All Alts' : 'Expand All Alts'}</span>
-                      </button>
-                      <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.copyUnclaimedRosterList()">
-                        📋 Copy Unclaimed (${unclaimedCount})
-                      </button>
-                      <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.copyUnsyncedTokensList()">
-                        📋 Copy Unsynced (${tokenExpiredCount + tokenUnverifiedCount})
-                      </button>
-                      <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.openMemberInviteModal()">
-                        📢 Share Member Invite
-                      </button>
-                      <div class="udb-popover-divider"></div>
-                      <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.openBulkMembershipManagerModal()">
-                        ⚡ Bulk Manage Status
-                      </button>
-                      <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.refreshAdminUsers()">
-                        <span id="adminRefreshIcon">🔄</span> Refresh User List
-                      </button>
-                    </div>
-
-                    <button type="button" id="adminUsersSettingsBtn" popovertarget="adminUsersSettingsPopover" class="udb-btn">
-                      Settings &#9662;
-                    </button>
-                    <div id="adminUsersSettingsPopover" popover="auto" class="udb-popover udb-popover--settings">
-                      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-                        <span style="font-size:12.5px; font-weight:800;">Directory Visibility</span>
-                        <span id="adminSettingsFilterStatusChip" class="udb-meta-pill ${globalRosterRegisteredOnly ? 'is-on' : ''}">${globalRosterRegisteredOnly ? 'ON' : 'OFF'}</span>
+                <!-- Sticky Full-Page Top Bar (Option A) -->
+                <header class="udb-header-card udb-fullpage-topbar">
+                  <div class="udb-topbar-row">
+                    <button type="button" id="udbBackToAdminBtn" class="udb-back-btn" onclick="window.exitAdminUsersFullPage()" aria-label="Back to Admin Menu" title="Back to Admin Menu">←</button>
+                    <div class="udb-header-meta">
+                      <div class="udb-title-row">
+                        <h3 class="udb-title">👥 Alliance Members</h3>
+                        <span id="adminUserTotalBadge" class="udb-meta-pill">${totalMainsCount} mains • ${totalAltsCount} alts</span>
+                        <span id="adminPublicFilterStatusBadge" class="udb-meta-pill ${globalRosterRegisteredOnly ? 'is-on' : ''}">Public Filter: ${globalRosterRegisteredOnly ? 'ON' : 'OFF'}</span>
                       </div>
-                      <label style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; font-size:12px; color:var(--text-muted); cursor:${isR5 ? 'pointer' : 'not-allowed'}; line-height:1.4;">
-                        <span>Hide unregistered players from public Player Lookup</span>
-                        <input id="adminPublicFilterToggle" type="checkbox" ${globalRosterRegisteredOnly ? 'checked' : ''} ${isR5 ? '' : 'disabled'} onchange="window.toggleRosterFilter(this.checked)" style="margin-top:2px; width:16px; height:16px; accent-color:#10b981; cursor:${isR5 ? 'pointer' : 'not-allowed'}; flex-shrink:0;" />
-                      </label>
-                      ${!isR5 ? `<div style="margin-top:8px; font-size:11px; color:var(--text-muted);">🛡️ Only R5 Leader can toggle public visibility.</div>` : ''}
+                      <div id="adminUserSubtitleCounter" class="udb-subtitle">
+                        ${totalMembersCount} total • 🟢 ${activeMembersCount} active • 😴 ${sleepingMembersCount} sleeping • 🚪 ${leftMembersCount} left • 🚫 ${bannedMembersCount} banned • ${unclaimedCount} unclaimed
+                      </div>
+                    </div>
+
+                    <div class="udb-header-actions udb-topbar-actions">
+                      <button type="button" onclick="window.openAddPlayerModal()" class="udb-btn udb-btn-primary udb-btn-add-compact" title="Add a new player or character to the alliance database & roster">
+                        + Add
+                      </button>
+
+                      <button type="button" id="adminUsersSettingsBtn" popovertarget="adminUsersSettingsPopover" class="udb-icon-btn" aria-label="Directory Settings" title="Settings">
+                        ⚙️
+                      </button>
+                      <div id="adminUsersSettingsPopover" popover="auto" class="udb-popover udb-popover--settings">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                          <span style="font-size:12.5px; font-weight:800;">Directory Visibility</span>
+                          <span id="adminSettingsFilterStatusChip" class="udb-meta-pill ${globalRosterRegisteredOnly ? 'is-on' : ''}">${globalRosterRegisteredOnly ? 'ON' : 'OFF'}</span>
+                        </div>
+                        <label style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; font-size:12px; color:var(--text-muted); cursor:${isR5 ? 'pointer' : 'not-allowed'}; line-height:1.4;">
+                          <span>Hide unregistered players from public Player Lookup</span>
+                          <input id="adminPublicFilterToggle" type="checkbox" ${globalRosterRegisteredOnly ? 'checked' : ''} ${isR5 ? '' : 'disabled'} onchange="window.toggleRosterFilter(this.checked)" style="margin-top:2px; width:16px; height:16px; accent-color:#10b981; cursor:${isR5 ? 'pointer' : 'not-allowed'}; flex-shrink:0;" />
+                        </label>
+                        ${!isR5 ? `<div style="margin-top:8px; font-size:11px; color:var(--text-muted);">🛡️ Only R5 Leader can toggle public visibility.</div>` : ''}
+                      </div>
+
+                      <button type="button" id="adminUsersToolsBtn" popovertarget="adminUsersToolsPopover" class="udb-icon-btn" aria-label="Tools menu" title="Tools">
+                        ⋯
+                      </button>
+                      <div id="adminUsersToolsPopover" popover="auto" class="udb-popover">
+                        <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.openAdminAssignAltModal()">
+                          🔗 Assign Alt
+                        </button>
+                        <button type="button" id="toggleAllAltsCollapseBtn" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.toggleAllAltsCollapse()">
+                          <span id="toggleAllAltsIcon">👥</span>
+                          <span id="toggleAllAltsText">${anyAltsExpanded ? 'Collapse All Alts' : 'Expand All Alts'}</span>
+                        </button>
+                        <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.copyUnclaimedRosterList()">
+                          📋 Copy Unclaimed (${unclaimedCount})
+                        </button>
+                        <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.copyUnsyncedTokensList()">
+                          📋 Copy Unsynced (${tokenExpiredCount + tokenUnverifiedCount})
+                        </button>
+                        <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.openMemberInviteModal()">
+                          📢 Share Member Invite
+                        </button>
+                        <div class="udb-popover-divider"></div>
+                        <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.openBulkMembershipManagerModal()">
+                          ⚡ Bulk Manage Status
+                        </button>
+                        <button type="button" class="udb-popover-item" onclick="window.closeAdminUsersPopovers(); window.refreshAdminUsers()">
+                          <span id="adminRefreshIcon">🔄</span> Refresh User List
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </header>
@@ -40661,7 +40678,9 @@ const views = {
         }
         const normF = window.normalizeAdminDrawerFurnaceValue ? window.normalizeAdminDrawerFurnaceValue(furnaceRaw) : furnaceRaw;
         const label = normF ? (normF.startsWith('FC') ? normF.replace(/\s+/g, '') : `Lv ${normF}`) : String(furnaceRaw);
-        return `<button type="button" onclick="${onClickJs}" class="udb-tag" style="cursor:pointer; color:var(--text-main); font-weight:700;" title="Click to edit player & furnace">${window.getFurnaceIconHtml(furnaceRaw, 18)} <span>${escapeHTML(label)}</span></button>`;
+        const iconHtml = window.getFurnaceIconHtml(furnaceRaw, 18);
+        const hasInlineLevel = /Lv\.?\s*\d/i.test(iconHtml);
+        return `<button type="button" onclick="event.stopPropagation(); ${onClickJs}" class="udb-tag" style="cursor:pointer; color:var(--text-main); font-weight:700;" title="Click to edit player & furnace">${iconHtml}${hasInlineLevel ? '' : ` <span>${escapeHTML(label)}</span>`}</button>`;
       };
 
       const resolveStaffRole = (u, gidStr) => {
@@ -40825,6 +40844,7 @@ const views = {
 
         html += `
           <tr class="admin-user-row"
+              onclick="window.handleAdminUserRowClick(event, '${safeRowKeyJs}')"
               data-row-key="${escapeHTML(rowKey)}"
               data-main-uid="${escapeHTML(uid)}"
               data-role="${escapeHTML(staffRole)}"
@@ -40888,9 +40908,8 @@ const views = {
 
             <td style="text-align:right; white-space:nowrap;">
               <div class="udb-row-actions">
-                <button type="button" onclick="window.openAdminPlayerEditorDrawer('${safeRowKeyJs}')" class="udb-btn udb-btn-sm">✏️ Edit</button>
                 ${sleepBtnHtml}
-                <button type="button" onclick="window.openAdminRowMoreMenu('${safeRowKeyJs}', this, event)" class="udb-more-btn" aria-label="More actions for ${escapeHTML(cName)}" title="More actions">⋯</button>
+                <button type="button" onclick="event.stopPropagation(); window.openAdminRowMoreMenu('${safeRowKeyJs}', this, event)" class="udb-more-btn" aria-label="More actions for ${escapeHTML(cName)}" title="More actions">⋯</button>
               </div>
             </td>
           </tr>
@@ -40974,6 +40993,7 @@ const views = {
 
             html += `
               <tr class="admin-user-row alt-character-row alt-of-${escapeHTML(uid)}"
+                  onclick="window.handleAdminUserRowClick(event, '${safeAltRowKeyJs}')"
                   data-row-key="${escapeHTML(altRowKey)}"
                   data-role="Member"
                   data-name="${escapeHTML(altName.toLowerCase())}"
@@ -41034,9 +41054,8 @@ const views = {
                 <td style="text-align:right; white-space:nowrap;">
                   <div class="udb-row-actions">
                     ${keepHereBtnHtml}
-                    <button type="button" onclick="window.openAdminPlayerEditorDrawer('${safeAltRowKeyJs}')" class="udb-btn udb-btn-sm">✏️ Edit</button>
                     ${altSleepBtnHtml}
-                    <button type="button" onclick="window.openAdminRowMoreMenu('${safeAltRowKeyJs}', this, event)" class="udb-more-btn" aria-label="More actions for ${escapeHTML(altName)}" title="More actions">⋯</button>
+                    <button type="button" onclick="event.stopPropagation(); window.openAdminRowMoreMenu('${safeAltRowKeyJs}', this, event)" class="udb-more-btn" aria-label="More actions for ${escapeHTML(altName)}" title="More actions">⋯</button>
                   </div>
                 </td>
               </tr>
@@ -41098,6 +41117,7 @@ const views = {
 
           html += `
             <tr class="admin-user-row"
+                onclick="window.handleAdminUserRowClick(event, '${safeUnclaimedKeyJs}')"
                 data-row-key="${escapeHTML(unclaimedRowKey)}"
                 data-role="Member"
                 data-name="${escapeHTML(uName.toLowerCase())}"
@@ -41145,9 +41165,8 @@ const views = {
 
               <td style="text-align:right; white-space:nowrap;">
                 <div class="udb-row-actions">
-                  <button type="button" onclick="window.openAdminPlayerEditorDrawer('${safeUnclaimedKeyJs}')" class="udb-btn udb-btn-sm">✏️ Edit</button>
                   ${unclaimSleepBtnHtml}
-                  <button type="button" onclick="window.openAdminRowMoreMenu('${safeUnclaimedKeyJs}', this, event)" class="udb-more-btn" aria-label="More actions for ${escapeHTML(uName)}" title="More actions">⋯</button>
+                  <button type="button" onclick="event.stopPropagation(); window.openAdminRowMoreMenu('${safeUnclaimedKeyJs}', this, event)" class="udb-more-btn" aria-label="More actions for ${escapeHTML(uName)}" title="More actions">⋯</button>
                 </div>
               </td>
             </tr>
@@ -41483,6 +41502,8 @@ const views = {
           window.activeViewFunc = () => views.admin(tabKey);
           const targetEl = document.getElementById(tabKey);
           if (targetEl) targetEl.style.display = 'block';
+          const adminHubEl = document.getElementById('adminHubView');
+          if (adminHubEl) adminHubEl.classList.toggle('admin-hub-fullpage-users', tabKey === 'tab-users');
           if (tabKey === 'tab-users') {
             if (window.filterAdminUsersList) window.filterAdminUsersList();
           }
@@ -58210,7 +58231,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.59";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.60";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

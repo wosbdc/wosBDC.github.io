@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.60] - 2026-12-19
+- 📱 Made Alliance Members a full-screen page with Back arrow
+- 👆 Tap any member card to edit without row clutter
+- 🔥 Fixed duplicate furnace level labels on non-FC players
+
 ## [3.4.59] - 2026-12-19
 - 🏷️ Synced header version label automatically with live builds
 - 🔧 Fixed automated deployment test for Active members tab
