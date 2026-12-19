@@ -463,8 +463,8 @@ tr:hover td {
   display: none !important;
 }
 
-/* Mobile Responsiveness */
-@media (max-width: 900px) {
+/* Mobile & Tablet Responsiveness */
+@media (max-width: 1024px) {
   .mobile-only-link {
     display: block !important;
     margin-top: 15px;
@@ -3538,14 +3538,14 @@ dialog.udb-drawer-dialog::backdrop {
   }
 }
 
-/* Smartphone Fixed Bottom App Tab Bar & Quick Events Sheet (<= 768px only) */
+/* Smartphone & Tablet Fixed Bottom App Tab Bar & Quick Events Sheet (<= 1024px) */
 .mobile-bottom-nav,
 .mobile-events-sheet,
 .mobile-events-backdrop {
   display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .mobile-menu {
     display: none !important;
   }
@@ -4045,7 +4045,7 @@ details.sd-player-card[open] .sd-chevron-arrow {
   font-weight: 800;
 }
 
-/* Option C — Avatar-First Native App Mobile Header */
+/* Option C — Avatar-First Native App Mobile & Tablet Header */
 .mobile-app-header-brand {
   display: none;
 }
@@ -4054,7 +4054,7 @@ details.sd-player-card[open] .sd-chevron-arrow {
   display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .navbar {
     padding: env(safe-area-inset-top, 0px) 0 0 0 !important;
   }

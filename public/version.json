@@ -1,15 +1,16 @@
 {
-  "version": "3.4.52",
+  "version": "3.4.53",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.52",
+  "title": "What's New in v3.4.53",
   "notes": [
-    "Wired real-time Polar Terrors completion tracking directly to /polarterrors_leaderboard (First-of-the-Day winner, streaks, total completions) with idempotent undo and one-tap Sync Today tool button.",
-    "Backfilled today's live winners (BrianDCox #1 First-of-the-Day, Guardian #2) to Firebase RTDB."
+    "Fixed tablet navigation dead zone by extending the Option C app header and fixed bottom tab bar up to 1024px.",
+    "Wired Alliance Showdown Reset Event to log Missed Days (0–6 per active chief) into player_event_stats, renamed attendance label to Showdown Days Missed, and reset all legacy lifetime attendance records to zero."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.52",
+    "version": "3.4.53",
     "latestChanges": [
+      "v3.4.53: Fixed missing tablet navigation (<=1024px), logged Showdown missed days (0-6) on Reset Event, renamed Showdown Days Missed, and reset lifetime attendance to zero",
       "v3.4.52: Wired auto-sync to Polar Terror Leaderboard on toggle, added Sync Today tool button, and backfilled today's live winners",
       "v3.4.51: Added live Polar Terror Leaderboard and remodeled Polar Terrors Tracker to Option B ultra-compact mobile layout with attendance miss badges",
       "v3.4.50: Synced Home My Event Checklist statuses (ok/badge) with Account Hub and included Bear Trap",

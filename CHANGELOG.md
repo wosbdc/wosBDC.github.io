@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.4.53] - 2026-12-18
+- 📱 Fixed missing tablet navigation up to 1024px screens
+- 🔥 Logged Showdown missed days on Reset Event
+- 🏷️ Renamed attendance label to Showdown Days Missed
+- 🧹 Reset all lifetime attendance records to zero
+
 ## [3.4.52] - 2026-12-18
 - 🏆 Auto-synced Polar Terrors completions to live leaderboard
 - 🥇 Tracked daily First-of-the-Day winner, streaks, and totals

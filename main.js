@@ -17015,6 +17015,64 @@ window.syncSdPipelineEnemyToMeta = (val) => {
     }
 };
 
+window.computeShowdownMissedDaysMap = (pList, rosterData, altSets = null) => {
+    const safeList = Array.isArray(pList) ? pList : [];
+    const activeDays = [1, 2, 3, 4, 5, 6].filter(d => safeList.some(p => (Number(p && p['d' + d]) || 0) > 0));
+    if (activeDays.length === 0) return { activeDays: [], byGid: {} };
+
+    const sdByName = {};
+    safeList.forEach(p => {
+        if (!p || typeof p !== 'object') return;
+        const clean = typeof window.cleanChiefName === 'function'
+            ? window.cleanChiefName(p.name || '')
+            : String(p.name || '').trim();
+        const key = clean.toLowerCase().trim();
+        if (!key) return;
+        if (!sdByName[key]) {
+            sdByName[key] = { ...p, name: clean };
+        } else {
+            for (let d = 1; d <= 6; d++) {
+                sdByName[key]['d' + d] = Math.max(Number(sdByName[key]['d' + d]) || 0, Number(p['d' + d]) || 0);
+            }
+            sdByName[key].total = [1, 2, 3, 4, 5, 6].reduce((s, d) => s + (Number(sdByName[key]['d' + d]) || 0), 0);
+        }
+    });
+
+    const byGid = {};
+    const seenGids = new Set();
+    const seenNames = new Set();
+
+    Object.entries(rosterData || {}).forEach(([k, p]) => {
+        if (!p || typeof p !== 'object') return;
+        const rawGid = p.gameId ? String(p.gameId).trim() : (p.tokenStatus?.gameId ? String(p.tokenStatus.gameId).trim() : (/^\d{6,}$/.test(k) ? k : ''));
+        if (!rawGid || /[.#$\[\]/]/.test(rawGid)) return;
+        const cleanName = typeof window.resolveChiefName === 'function'
+            ? window.resolveChiefName(p.name, rawGid, k, p.chiefName)
+            : String(p.name || p.chiefName || '').trim();
+        const normName = cleanName.toLowerCase().trim();
+        if (!cleanName || seenGids.has(rawGid) || (normName && seenNames.has(normName))) return;
+
+        const sdRow = sdByName[normName] || null;
+        const hasActivity = Boolean(sdRow && (Number(sdRow.total) || 0) > 0);
+        const candidate = { ...p, name: cleanName, gameId: rawGid };
+        if (typeof window.shouldIncludeMemberInEvents === 'function' && !window.shouldIncludeMemberInEvents(candidate, altSets, hasActivity)) {
+            return;
+        }
+
+        const missedDays = activeDays.reduce((cnt, d) => cnt + ((sdRow && (Number(sdRow['d' + d]) || 0) > 0) ? 0 : 1), 0);
+        byGid[rawGid] = {
+            gameId: rawGid,
+            name: cleanName,
+            missedDays,
+            activeDaysCount: activeDays.length
+        };
+        seenGids.add(rawGid);
+        if (normName) seenNames.add(normName);
+    });
+
+    return { activeDays, byGid };
+};
+
 window.showResetAndArchiveEventModal = async () => {
     let existing = document.getElementById('sdResetPipelineModal');
     if (existing) existing.remove();
@@ -17280,10 +17338,51 @@ window.showResetAndArchiveEventModal = async () => {
             updateStep(1, 'done', '✅ Done', 25);
             await sleep(500);
 
-            // Stage 2: Save Vault Snapshot (MUST RUN FIRST!)
+            // Stage 2: Save Vault Snapshot & Record Missed Days (MUST RUN FIRST!)
             updateStep(2, 'running', '💾 Archiving...', 35);
+            let sdTrackedChiefCount = 0;
+            let sdActiveDaysCount = 0;
             if (!isDemo) {
                 await set(ref(db, `showdown_meta/history/${timestamp}`), archivePayload);
+                try {
+                    const [rosterDataForSd, statsObjForSd, altSetsForSd] = await Promise.all([
+                        window.fetchRoster ? window.fetchRoster().catch(() => ({})) : Promise.resolve({}),
+                        window.fetchPlayerEventStats ? window.fetchPlayerEventStats().catch(() => ({})) : Promise.resolve({}),
+                        window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null)
+                    ]);
+                    const { activeDays, byGid } = window.computeShowdownMissedDaysMap(pList, rosterDataForSd, altSetsForSd);
+                    sdActiveDaysCount = activeDays.length;
+                    const trackedEntries = Object.values(byGid || {});
+                    sdTrackedChiefCount = trackedEntries.length;
+                    if (activeDays.length > 0 && trackedEntries.length > 0) {
+                        const updatedStats = (statsObjForSd && typeof statsObjForSd === 'object') ? { ...statsObjForSd } : {};
+                        trackedEntries.forEach(entry => {
+                            const gIdStr = entry.gameId;
+                            const pStats = updatedStats[gIdStr] || {
+                                gameId: gIdStr,
+                                name: entry.name,
+                                missedShowdown: 0,
+                                missedChampionship: 0,
+                                missedMercenary: 0,
+                                missedPolarTerrors: 0,
+                                missedBearTrap: 0,
+                                totalCyclesTracked: 0,
+                                totalMisses: 0
+                            };
+                            pStats.name = entry.name;
+                            pStats.totalCyclesTracked = (Number(pStats.totalCyclesTracked) || 0) + 1;
+                            pStats.missedShowdown = (Number(pStats.missedShowdown) || 0) + (Number(entry.missedDays) || 0);
+                            pStats.totalMisses = (Number(pStats.missedShowdown) || 0) + (Number(pStats.missedChampionship) || 0) + (Number(pStats.missedMercenary) || 0) + (Number(pStats.missedPolarTerrors) || 0) + (Number(pStats.missedBearTrap) || 0);
+                            pStats.lastUpdated = timestamp;
+                            updatedStats[gIdStr] = pStats;
+                        });
+                        const sanitizedStatsObj = window.sanitizeStatsObject ? window.sanitizeStatsObject(updatedStats) : updatedStats;
+                        await set(ref(db, 'player_event_stats'), sanitizedStatsObj);
+                        window._playerEventStatsCache = sanitizedStatsObj;
+                    }
+                } catch (sdAttErr) {
+                    console.warn("Showdown missed-days attendance update warning:", sdAttErr);
+                }
             }
             updateStep(2, 'done', isDemo ? '✅ Simulated' : '✅ Archived', 55);
             await sleep(500);
@@ -17329,7 +17428,7 @@ window.showResetAndArchiveEventModal = async () => {
             // Stage 5: Log & Refresh
             updateStep(5, 'running', '📋 Logging...', 98);
             if (!isDemo && window.logAdminAction) {
-                window.logAdminAction("Showdown Pipeline Executed", `Archived '${dateLabel}' (${pList.length} players) and reset live scores.`);
+                window.logAdminAction("Showdown Pipeline Executed", `Archived '${dateLabel}' (${pList.length} players), recorded missed days for ${sdTrackedChiefCount} active chiefs across ${sdActiveDaysCount} active day(s), and reset live scores.`);
             }
             updateStep(5, 'done', '✅ Completed', 100);
 
@@ -53170,7 +53269,7 @@ window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att', options = {
   }).join('');
 
   const lifetimeRows = [
-    { label: '🔥 Showdown Missed', val: lt.mShowdown || 0 },
+    { label: '🔥 Showdown Days Missed', val: lt.mShowdown || 0 },
     { label: '🏆 Champ Missed', val: lt.mChamp || 0 },
     { label: '⚔️ Merc Missed', val: lt.mMerc || 0 },
     { label: '🐻‍❄️ Polar Missed', val: lt.mPolar || 0 },
@@ -56782,7 +56881,7 @@ window.generatePlayerProfileHtml = (chiefName, p, headers, colIsUpcoming, roster
       </div>
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap:10px; text-align:center;">
         <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:6px; padding:10px;">
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px; font-weight:bold;">🔥 Showdown Missed</div>
+          <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px; font-weight:bold;">🔥 Showdown Days Missed</div>
           <div style="font-size:16px; font-weight:bold; color:${mShowdown > 0 ? '#ef4444' : 'var(--text-main)'};">${mShowdown}</div>
         </div>
         <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:6px; padding:10px;">
