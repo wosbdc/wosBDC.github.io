@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.46] - 2026-12-18
+- 💾 Centered Showdown SAVE buttons and removed extra sync text
+- ⚔️ Updated Showdown Vault header to Alliance Championship VS layout
+
 ## [3.4.45] - 2026-12-18
 - ⚡ Sped up Showdown BotHub auto-sync to 5 seconds
 - 💾 Green Save buttons and tab close now auto-sync BotHub

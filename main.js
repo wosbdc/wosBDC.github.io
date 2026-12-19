@@ -18015,56 +18015,44 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
             let enemyColor = !isVictory ? '#10b981' : 'var(--text-muted)';
             let enemyShadow = !isVictory ? 'text-shadow: 0 0 15px rgba(16,185,129,0.5);' : '';
             
-            let headToHeadHtml = `
-              <div class="lb-desktop-table-wrap" style="width:100%;">
-                <div style="display: flex; align-items: center; justify-content: center; gap: 20px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 15px 30px; margin-top: 15px; box-shadow: inset 0 2px 10px rgba(0,0,0,0.3); width: 100%;">
-                  <div style="text-align: right; flex: 1;">
-                    <div style="color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px;">Our Alliance</div>
-                    <div style="color: ${ourColor}; font-size: 28px; font-weight: 900; ${ourShadow} font-family: var(--mono);">${ourTotal.toLocaleString()}</div>
-                  </div>
-                  <div style="flex-shrink: 0; display: flex; flex-direction: column; align-items: center;">
-                    <div style="background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.15); border-radius: 50%; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; color: var(--accent); font-style: italic; box-shadow: 0 4px 15px rgba(0,0,0,0.4);">VS</div>
-                  </div>
-                  <div style="text-align: left; flex: 1;">
-                    <div style="color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;" title="${escapeHTML(enemy.name)}">${escapeHTML(enemy.name)}</div>
-                    <div style="color: ${enemyColor}; font-size: 28px; font-weight: 900; ${enemyShadow} font-family: var(--mono);">${enemyTotal.toLocaleString()}</div>
-                  </div>
-                </div>
-              </div>
-              <div class="lb-mobile-rank-list" id="sdVaultMobileTotals" style="margin-top:12px;">
-                <div class="sd-progress-totals" style="margin-bottom:0;">
-                  <div class="sd-progress-total-card${isVictory ? ' is-winning' : ''}">
-                    <div class="sd-ptotal-label">🛡️ Our Alliance</div>
-                    <div class="sd-ptotal-val">${ourTotal.toLocaleString()}</div>
-                  </div>
-                  <div class="sd-progress-total-card${(!isVictory && enemyTotal > ourTotal) ? ' is-winning' : ''}">
-                    <div class="sd-ptotal-label" title="${escapeHTML(enemy.name)}">⚔️ ${escapeHTML(enemy.name)}</div>
-                    <div class="sd-ptotal-val">${enemyTotal.toLocaleString()}</div>
-                  </div>
-                </div>
-              </div>
-            `;
+            const sdEnemyDisplay = cleanVaultEnemyName(enemy.name);
+            const sdCardModifier = isVictory ? 'is-victory' : (enemyTotal > ourTotal ? 'is-defeat' : 'is-pending');
+            const sdCenterStatusHtml = isVictory
+                ? '<div class="champ-match-status-badge victory">VICTORY</div>'
+                : (enemyTotal > ourTotal
+                    ? '<div class="champ-match-status-badge defeat">DEFEAT</div>'
+                    : '<div class="champ-match-status-badge draw">NO ENEMY</div>');
 
             let adminControlsHtml = '';
             if (isAdminMode && window.isAdminUser && window.isAdminUser(currentUser)) {
                 adminControlsHtml = `
-                  <button onclick="window.openEditShowdownArchiveModal('${activeKey}', '${escapeHTML(dStr)}', '${escapeHTML(enemy.name || '')}')" style="background:rgba(255,215,0,0.15); border:1px solid rgba(255,215,0,0.3); color:#FFD700; padding:4px 10px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,215,0,0.25)'" onmouseout="this.style.background='rgba(255,215,0,0.15)'">✏️ Edit Date & Enemy</button>
-                  <button onclick="window.restoreSpecificShowdownArchive('${activeKey}')" style="background:rgba(6,182,212,0.18); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:4px 10px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition: all 0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.28)'" onmouseout="this.style.background='rgba(6,182,212,0.18)'">↩️ Restore to Live</button>
+                  <button type="button" onclick="window.openEditShowdownArchiveModal('${activeKey}', '${escapeHTML(dStr)}', '${escapeHTML(sdEnemyDisplay)}')" style="background:rgba(255,215,0,0.15); border:1px solid rgba(255,215,0,0.35); color:#FFD700; padding:4px 9px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">✏️ Edit</button>
+                  <button type="button" onclick="window.restoreSpecificShowdownArchive('${activeKey}')" style="background:rgba(6,182,212,0.18); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:4px 9px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">↩️ Restore</button>
                 `;
             }
 
             mainContent = `
-                <div style="background: linear-gradient(135deg, rgba(6,182,212,0.1) 0%, rgba(6,182,212,0.02) 100%); border: 1px solid rgba(6,182,212,0.3); border-radius: 12px; padding: 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 5px;">
-                  <div style="display:flex; align-items:center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                      <span style="color: var(--accent); font-size: 12px; font-weight: bold; text-transform: uppercase;">Event Date: ${dStr}</span>
+                <div id="sdVaultMatchupCard" class="champ-match-card ${sdCardModifier}" style="margin-bottom:18px;">
+                  <div class="champ-match-header">
+                    <span class="champ-match-round-title">⚔️ ${escapeHTML(dStr)}</span>
+                    ${adminControlsHtml ? `<div class="champ-match-header-actions">${adminControlsHtml}</div>` : ''}
+                  </div>
+                  <div id="sdVaultMobileTotals" class="champ-match-battle-row">
+                    <div class="champ-match-team our-team sd-progress-total-card${isVictory ? ' is-winning' : ''}" style="background:transparent; border:none; padding:4px;">
+                      <div class="champ-match-team-name" title="[BDC]">[BDC]</div>
+                      <div class="champ-match-team-state">Our Alliance</div>
+                      <div class="champ-flags-badge our-flags">${ourTotal.toLocaleString()}</div>
                     </div>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      ${resultBadge}
-                      ${adminControlsHtml}
+                    <div class="champ-match-vs-wrap">
+                      ${sdCenterStatusHtml}
+                      <div class="champ-match-vs-circle">VS</div>
+                    </div>
+                    <div class="champ-match-team enemy-team sd-progress-total-card${(!isVictory && enemyTotal > ourTotal) ? ' is-winning' : ''}" style="background:transparent; border:none; padding:4px;">
+                      <div class="champ-match-team-name" title="${escapeHTML(sdEnemyDisplay)}">${escapeHTML(sdEnemyDisplay)}</div>
+                      <div class="champ-match-team-state">Opponent</div>
+                      <div class="champ-flags-badge enemy-flags">${enemyTotal.toLocaleString()}</div>
                     </div>
                   </div>
-                  ${headToHeadHtml}
                 </div>
                 ${mvpBannerHtml}`;
 
@@ -41780,9 +41768,8 @@ const views = {
                    </div>
                 `).join('')}
                 
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; flex-wrap:wrap; gap:10px;">
-                  <button id="btnManualSaveSd" onclick="window.saveShowdownEntry(false)" style="background:var(--success); color:white; border:none; padding:12px 20px; border-radius:6px; font-weight:bold; font-size:15px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">💾 Save Scores Now</button>
-                  <span id="sdSaveLiveIndicator" style="font-size:12px; color:var(--text-muted); font-weight:600;">⚡ Real-time Firebase Sync</span>
+                <div style="display:flex; justify-content:center; align-items:center; margin-top:10px;">
+                  <button id="btnManualSaveSd" onclick="window.saveShowdownEntry(false)" style="background:var(--success); color:white; border:none; padding:12px 32px; min-width:140px; border-radius:8px; font-weight:bold; font-size:15px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">SAVE</button>
                 </div>
               </div>
             </div>
@@ -41839,9 +41826,8 @@ const views = {
               </table>
             </div>
             
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-              <button id="btnManualSaveMeta" onclick="window.saveShowdownMeta(false)" style="background:var(--success); color:#fff; border:none; padding:12px 20px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px;">💾 Save Enemy Scores Now</button>
-              <span id="sdMetaLiveIndicator" style="font-size:12px; color:var(--text-muted); font-weight:600;">⚡ Real-time Firebase Sync</span>
+            <div style="display:flex; justify-content:center; align-items:center;">
+              <button id="btnManualSaveMeta" onclick="window.saveShowdownMeta(false)" style="background:var(--success); color:#fff; border:none; padding:12px 32px; min-width:140px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px; display:inline-flex; align-items:center; justify-content:center;">SAVE</button>
             </div>
           </div>
         </div>`;
@@ -42078,7 +42064,7 @@ const views = {
 
        window.saveShowdownMeta = async (isAutoSave = false) => {
           const btn = document.getElementById('btnManualSaveMeta');
-          const oldText = btn ? btn.innerHTML : '💾 Save Enemy Scores Now';
+          const oldText = btn ? btn.innerHTML : 'SAVE';
           if (!isAutoSave && btn) {
              btn.innerHTML = "Saving to Firebase...";
              btn.disabled = true;
@@ -57340,7 +57326,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.45";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.46";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

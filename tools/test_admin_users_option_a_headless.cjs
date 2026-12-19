@@ -1221,6 +1221,8 @@ async function runHeadlessVerification() {
       const clippedCount = cards.filter(c => c.scrollHeight > c.clientHeight + 2).length;
       return {
         totalBoxes: totals ? totals.querySelectorAll('.sd-progress-total-card').length : 0,
+        hasVsCircle: (document.querySelector('#sdVaultMatchupCard .champ-match-vs-circle')?.textContent.trim() || '') === 'VS',
+        hasStatusBadge: Boolean(document.querySelector('#sdVaultMatchupCard .champ-match-status-badge')),
         dayBoxes: dayGrid ? dayGrid.querySelectorAll('.sd-progress-day-card').length : 0,
         mvpCount: dayGrid ? dayGrid.querySelectorAll('.sd-pday-mvp').length : 0,
         cardCount: cards.length,
@@ -1231,6 +1233,8 @@ async function runHeadlessVerification() {
       };
     });
     assert.strictEqual(vaultCycleBefore.totalBoxes, 2, 'Vault mobile VS Totals must show 2 boxes');
+    assert.strictEqual(vaultCycleBefore.hasVsCircle, true, 'Vault matchup card must show Alliance Championship VS circle');
+    assert.strictEqual(vaultCycleBefore.hasStatusBadge, true, 'Vault matchup card must show centered status badge');
     assert.strictEqual(vaultCycleBefore.dayBoxes, 6, 'Vault mobile Daily Winners grid must show 6 boxes');
     assert.strictEqual(vaultCycleBefore.mvpCount, 6, `Vault mobile Daily Winners must auto-derive all 6 winners: ${JSON.stringify(vaultCycleBefore)}`);
     assert.strictEqual(vaultCycleBefore.cardCount, 25, 'Vault mobile must render all 25 player cards');
@@ -1433,6 +1437,10 @@ async function runHeadlessVerification() {
       if (window._sdAutoBotHubTimer) { clearTimeout(window._sdAutoBotHubTimer); window._sdAutoBotHubTimer = null; }
       window._sdAutoBotHubPending = false;
       const dateBadgeText = document.getElementById('sdAdminHeaderDateBadge')?.textContent || '';
+      const saveSdText = document.getElementById('btnManualSaveSd')?.textContent.trim() || '';
+      const saveMetaText = document.getElementById('btnManualSaveMeta')?.textContent.trim() || '';
+      const hasSaveLiveInd = Boolean(document.getElementById('sdSaveLiveIndicator'));
+      const hasMetaLiveInd = Boolean(document.getElementById('sdMetaLiveIndicator'));
       return {
         hasMissedDays: toolbarText.includes('Missed Days'),
         hasSyncBtn: Boolean(document.getElementById('btnTriggerBotHubSdSync')),
@@ -1449,6 +1457,10 @@ async function runHeadlessVerification() {
         statusPending,
         keepaliveBound,
         badgeHasCalendarEmoji: dateBadgeText.includes('📅'),
+        saveSdText,
+        saveMetaText,
+        hasSaveLiveInd,
+        hasMetaLiveInd,
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
     });
@@ -1459,6 +1471,9 @@ async function runHeadlessVerification() {
     assert(sdAdminCheck.statusPending.includes('Auto-Sync in 5s'), `scheduleAutoBotHubShowdownSync must update live status pill to 5s: ${JSON.stringify(sdAdminCheck)}`);
     assert.strictEqual(sdAdminCheck.keepaliveBound, true, `Keepalive close-flush listeners must be bound: ${JSON.stringify(sdAdminCheck)}`);
     assert.strictEqual(sdAdminCheck.badgeHasCalendarEmoji, false, `Showdown Admin date badge must not show 📅 emoji: ${JSON.stringify(sdAdminCheck)}`);
+    assert.strictEqual(sdAdminCheck.saveSdText, 'SAVE', `Player save button must say SAVE: ${JSON.stringify(sdAdminCheck)}`);
+    assert.strictEqual(sdAdminCheck.saveMetaText, 'SAVE', `Enemy save button must say SAVE: ${JSON.stringify(sdAdminCheck)}`);
+    assert.strictEqual(sdAdminCheck.hasSaveLiveInd || sdAdminCheck.hasMetaLiveInd, false, `Real-time Firebase Sync spans must be removed: ${JSON.stringify(sdAdminCheck)}`);
     assert.strictEqual(sdAdminCheck.overflow375, false, 'Showdown Admin (375px) must have 0 horizontal overflow');
     await page.setViewport({ width: 1280, height: 800 });
     assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Showdown Admin (1280px) overflow');
