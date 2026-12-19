@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.49] - 2026-12-18
+- ⚔️ Added Alliance Championship VS card to Live Showdown
+- 🎨 Fixed win/loss green and red score colors everywhere
+
 ## [3.4.48] - 2026-12-18
 - 📱 Redesigned Enemy Alliance Settings into 2x3 mobile Day boxes
 

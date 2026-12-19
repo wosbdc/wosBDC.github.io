@@ -1,14 +1,15 @@
 {
-  "version": "3.4.48",
+  "version": "3.4.49",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.48",
+  "title": "What's New in v3.4.49",
   "notes": [
-    "Redesigned Enemy Alliance Settings into a mobile-friendly 2x3 Day 1-6 boxes grid (zero horizontal cutoff) with Daily Winner, Us total, and editable Enemy score inside each box."
+    "Added the unified Alliance Championship VS card layout to Live Showdown Alliance Progress and fixed Win=Green / Loss=Red score colors across all VS cards and Day 1-6 boxes."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.48",
+    "version": "3.4.49",
     "latestChanges": [
+      "v3.4.49: Added Alliance Championship VS card to Live Showdown and fixed Win=Green / Loss=Red score colors across all VS cards and Day 1-6 boxes",
       "v3.4.48: Redesigned Enemy Alliance Settings into Option A 2x3 mobile Day boxes grid and removed bulky helper text",
       "v3.4.47: Removed obsolete Restore All 5 Cycles to Database button from Showdown Archive Vault",
       "v3.4.46: Added Alliance Championship VS layout to Showdown Vault header, centered Showdown Admin SAVE buttons, and removed Real-time Firebase Sync text",

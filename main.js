@@ -18085,8 +18085,8 @@ window.buildVaultModalContent = (activeKey = 'all', isAdminMode = false) => {
                 mobileDayCardsHtml += `
                   <div class="sd-progress-day-card${dayStateCls}">
                     <div class="sd-pday-head"><span>Day ${d}</span>${dayWin ? '<span class="sd-pday-horns">WIN</span>' : (dayLoss ? '<span style="color:#f87171;font-size:10.5px;">LOSS</span>' : '')}</div>
-                    <div class="sd-pday-row"><span>Us</span><strong${dayWin ? ' class="is-win-val"' : ''}>${usVal > 0 ? usVal.toLocaleString() : '—'}</strong></div>
-                    <div class="sd-pday-row"><span>Enemy</span><strong${dayLoss ? ' style="color:#f87171;"' : ''}>${enVal > 0 ? enVal.toLocaleString() : '—'}</strong></div>
+                    <div class="sd-pday-row"><span>Us</span><strong${dayWin ? ' class="is-win-val"' : (dayLoss ? ' class="is-loss-val"' : '')}>${usVal > 0 ? usVal.toLocaleString() : '—'}</strong></div>
+                    <div class="sd-pday-row"><span>Enemy</span><strong${dayLoss ? ' class="is-win-val"' : (dayWin && enVal > 0 ? ' class="is-loss-val"' : '')}>${enVal > 0 ? enVal.toLocaleString() : '—'}</strong></div>
                     ${winnerName ? `<div class="sd-pday-mvp" title="${escapeHTML(winnerName)}">🏆 ${escapeHTML(winnerName)}</div>` : ''}
                   </div>`;
             }
@@ -49572,22 +49572,38 @@ window.resetBearTrapEvent = async () => {
                <span class="sd-pday-horns">📯${staticHorns['d' + i]}</span>
                <span>${statusTag}</span>
              </div>
-             <div class="sd-pday-row"><span>BDC</span><strong class="${ourWon ? 'is-win-val' : ''}">${hasDay ? sdFmtCompact(oScore) : 'Pending'}</strong></div>
-             <div class="sd-pday-row"><span>ENM</span><strong class="${enWon ? 'is-win-val' : ''}">${hasDay ? sdFmtCompact(eScore) : 'Pending'}</strong></div>
+             <div class="sd-pday-row"><span>BDC</span><strong class="${ourWon ? 'is-win-val' : (enWon ? 'is-loss-val' : '')}">${hasDay ? sdFmtCompact(oScore) : 'Pending'}</strong></div>
+             <div class="sd-pday-row"><span>ENM</span><strong class="${enWon ? 'is-win-val' : (ourWon && eScore > 0 ? 'is-loss-val' : '')}">${hasDay ? sdFmtCompact(eScore) : 'Pending'}</strong></div>
              <div class="sd-pday-mvp">${mvpName ? '👑 ' + mvpName : '—'}</div>
            </div>
          `;
        }
+       const cleanLiveEnemyRaw = String(enemyName || 'Enemy Alliance').trim();
+       const cleanLiveEnemyName = (cleanLiveEnemyRaw.startsWith('(') && cleanLiveEnemyRaw.endsWith(')') && cleanLiveEnemyRaw.length > 2) ? cleanLiveEnemyRaw.slice(1, -1).trim() : cleanLiveEnemyRaw;
+       const liveCardMod = ourIsTotalWinner ? 'is-victory' : (enemyIsTotalWinner ? 'is-defeat' : 'is-pending');
+       const liveVsStatusHtml = ourIsTotalWinner
+         ? '<div class="champ-match-status-badge victory">WINNING</div>'
+         : (enemyIsTotalWinner
+           ? '<div class="champ-match-status-badge defeat">BEHIND</div>'
+           : '<div class="champ-match-status-badge draw">LIVE</div>');
        const mobileAllianceProgressHtml = `
          <div id="sdMobileAllianceProgress" class="lb-mobile-rank-list">
-           <div class="sd-progress-totals">
-             <div class="sd-progress-total-card${ourIsTotalWinner ? ' is-winning' : ''}">
-               <div class="sd-ptotal-label">Our Alliance (BDC)</div>
-               <div class="sd-ptotal-val">${ourScores.total.toLocaleString()}</div>
-             </div>
-             <div class="sd-progress-total-card${enemyIsTotalWinner ? ' is-winning' : ''}">
-               <div class="sd-ptotal-label">${escapeHTML(enemyName)}</div>
-               <div class="sd-ptotal-val">${enemyTotal.toLocaleString()}</div>
+           <div id="sdLiveMatchupCard" class="champ-match-card ${liveCardMod}" style="margin-bottom:2px;">
+             <div class="champ-match-battle-row">
+               <div class="champ-match-team our-team sd-progress-total-card${ourIsTotalWinner ? ' is-winning' : ''}" style="background:transparent; border:none; padding:4px;">
+                 <div class="champ-match-team-name" title="[BDC]">[BDC]</div>
+                 <div class="champ-match-team-state">Our Alliance</div>
+                 <div class="champ-flags-badge our-flags">${ourScores.total.toLocaleString()}</div>
+               </div>
+               <div class="champ-match-vs-wrap">
+                 ${liveVsStatusHtml}
+                 <div class="champ-match-vs-circle">VS</div>
+               </div>
+               <div class="champ-match-team enemy-team sd-progress-total-card${enemyIsTotalWinner ? ' is-winning' : ''}" style="background:transparent; border:none; padding:4px;">
+                 <div class="champ-match-team-name" title="${escapeHTML(cleanLiveEnemyName)}">${escapeHTML(cleanLiveEnemyName)}</div>
+                 <div class="champ-match-team-state">Opponent</div>
+                 <div class="champ-flags-badge enemy-flags">${enemyTotal.toLocaleString()}</div>
+               </div>
              </div>
            </div>
            <div class="sd-progress-day-grid">${mobileDayBoxesHtml}</div>
@@ -57308,7 +57324,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.48";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.49";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

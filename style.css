@@ -2574,16 +2574,25 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   white-space: nowrap;
 }
 
-.champ-flags-badge.our-flags {
-  color: #10b981;
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.3);
+.champ-flags-badge.our-flags,
+.champ-flags-badge.enemy-flags {
+  color: var(--text-main);
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.28);
 }
 
-.champ-flags-badge.enemy-flags {
-  color: #ef4444;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+.champ-match-card.is-victory .champ-flags-badge.our-flags,
+.champ-match-card.is-defeat .champ-flags-badge.enemy-flags {
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+}
+
+.champ-match-card.is-defeat .champ-flags-badge.our-flags,
+.champ-match-card.is-victory .champ-flags-badge.enemy-flags {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.38);
 }
 
 .champ-match-vs-wrap {
@@ -4467,6 +4476,10 @@ details.sd-player-card[open] .sd-chevron-arrow {
 
 .sd-pday-row strong.is-win-val {
   color: #10b981;
+}
+
+.sd-pday-row strong.is-loss-val {
+  color: #f87171;
 }
 
 .sd-pday-mvp {

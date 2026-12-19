@@ -1079,12 +1079,16 @@ async function runHeadlessVerification() {
       return {
         visible: wrap ? getComputedStyle(wrap).display !== 'none' : false,
         totalBoxes: wrap ? wrap.querySelectorAll('.sd-progress-total-card').length : 0,
+        hasVsCircle: (document.querySelector('#sdLiveMatchupCard .champ-match-vs-circle')?.textContent.trim() || '') === 'VS',
+        hasStatusBadge: Boolean(document.querySelector('#sdLiveMatchupCard .champ-match-status-badge')),
         dayBoxes: wrap ? wrap.querySelectorAll('.sd-progress-day-card').length : 0,
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
     });
     assert.strictEqual(sdProgressCheck.visible, true, '#sdMobileAllianceProgress must be visible at 375px');
     assert.strictEqual(sdProgressCheck.totalBoxes, 2, 'Showdown mobile Alliance Progress must show 2 Total boxes');
+    assert.strictEqual(sdProgressCheck.hasVsCircle, true, 'Live Showdown must show Alliance Championship VS circle');
+    assert.strictEqual(sdProgressCheck.hasStatusBadge, true, 'Live Showdown must show centered VS status badge');
     assert.strictEqual(sdProgressCheck.dayBoxes, 6, 'Showdown mobile Alliance Progress must show 6 Day boxes');
     assert.strictEqual(sdProgressCheck.overflow375, false, 'Showdown mobile Alliance Progress (375px) must have 0 horizontal overflow');
     const sdCardBefore = await page.evaluate(() => {
