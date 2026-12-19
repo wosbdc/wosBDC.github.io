@@ -82,23 +82,28 @@ function startServer() {
       console.log(`  ✅ Tablet/Mobile nav OK at ${vp.width}x${vp.height} (bottomNav=${check.mbnDisplay}, header=${check.mahDisplay}, overflow=0)`);
     }
 
-    // 2. Desktop viewport (1280x800) must show .nav-links and hide #mobileBottomNav
+    // 2. Desktop viewport (1280x800) must show unified floating pill #mobileBottomNav & #mobileAppHeaderBrand
     await page.setViewport({ width: 1280, height: 800 });
     await new Promise(r => setTimeout(r, 80));
     const desk = await page.evaluate(() => {
       const mbn = document.getElementById('mobileBottomNav');
-      const links = document.querySelector('.nav-links');
+      const mah = document.getElementById('mobileAppHeaderBrand');
+      const appEl = document.getElementById('app');
       return {
         mbnDisplay: mbn ? getComputedStyle(mbn).display : 'missing',
-        linksDisplay: links ? getComputedStyle(links).display : 'missing',
+        mbnWidth: mbn ? Math.round(mbn.getBoundingClientRect().width) : 0,
+        mahDisplay: mah ? getComputedStyle(mah).display : 'missing',
+        appWidth: appEl ? Math.round(appEl.getBoundingClientRect().width) : 0,
         scrollW: document.documentElement.scrollWidth,
         clientW: document.documentElement.clientWidth
       };
     });
-    assert.strictEqual(desk.mbnDisplay, 'none', `At 1280px, #mobileBottomNav must be hidden, got ${desk.mbnDisplay}`);
-    assert.strictEqual(desk.linksDisplay, 'flex', `At 1280px, .nav-links must be visible (flex), got ${desk.linksDisplay}`);
+    assert.strictEqual(desk.mbnDisplay, 'grid', `At 1280px, floating #mobileBottomNav must be visible (grid), got ${desk.mbnDisplay}`);
+    assert(desk.mbnWidth <= 640, `At 1280px, floating pill dock must be <=640px wide, got ${desk.mbnWidth}px`);
+    assert.notStrictEqual(desk.mahDisplay, 'none', `At 1280px, unified #mobileAppHeaderBrand must be visible, got ${desk.mahDisplay}`);
+    assert(desk.appWidth <= 962, `At 1280px, #app centered shell must be <=960px, got ${desk.appWidth}px`);
     assert(desk.scrollW <= desk.clientW + 1, `Horizontal overflow at 1280px: ${desk.scrollW}/${desk.clientW}`);
-    console.log(`  ✅ Desktop nav OK at 1280x800 (navLinks=${desk.linksDisplay}, bottomNav=${desk.mbnDisplay}, overflow=0)`);
+    console.log(`  ✅ Desktop Option A App-Shell OK at 1280x800 (dock=${desk.mbnWidth}px, shell=${desk.appWidth}px, header=${desk.mahDisplay}, overflow=0)`);
 
     // 3. Verify window.computeShowdownMissedDaysMap exact 0-6 day math + exclusions
     const sdRes = await page.evaluate(() => {

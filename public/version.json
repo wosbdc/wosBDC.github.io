@@ -1,15 +1,16 @@
 {
-  "version": "3.4.53",
+  "version": "3.4.54",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.53",
+  "title": "What's New in v3.4.54",
   "notes": [
-    "Fixed tablet navigation dead zone by extending the Option C app header and fixed bottom tab bar up to 1024px.",
-    "Wired Alliance Showdown Reset Event to log Missed Days (0–6 per active chief) into player_event_stats, renamed attendance label to Showdown Days Missed, and reset all legacy lifetime attendance records to zero."
+    "Unified Phone, Tablet, and Desktop into Option A Centered App-Shell (max-width 960px) with the same Avatar-First header, Events sheet, and modern cards everywhere.",
+    "Added floating centered glass bottom pill dock on desktop screens and retired legacy desktop-only wide leaderboard tables."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.53",
+    "version": "3.4.54",
     "latestChanges": [
+      "v3.4.54: Unified Phone, Tablet, and Desktop into Option A Centered App-Shell with floating glass bottom dock and universal modern cards",
       "v3.4.53: Fixed missing tablet navigation (<=1024px), logged Showdown missed days (0-6) on Reset Event, renamed Showdown Days Missed, and reset lifetime attendance to zero",
       "v3.4.52: Wired auto-sync to Polar Terror Leaderboard on toggle, added Sync Today tool button, and backfilled today's live winners",
       "v3.4.51: Added live Polar Terror Leaderboard and remodeled Polar Terrors Tracker to Option B ultra-compact mobile layout with attendance miss badges",

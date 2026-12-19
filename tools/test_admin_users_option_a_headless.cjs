@@ -779,10 +779,14 @@ async function runHeadlessVerification() {
     await page.waitForFunction(() => !document.getElementById('adminPlayerEditorDrawer')?.open, { timeout: 3000 });
     console.log('  ✅ Slide-Over Drawer (Edit, Role R5 guard, Linked Alts chips, Save, Esc, Backdrop dismiss) verified');
 
-    // Verify smartphone bottom nav is hidden on desktop (1280px) and visible on smartphone (375px)
+    // Verify Option A floating bottom nav dock is visible on desktop (1280px, floating pill <=640px) and full-width on smartphone (375px)
     await page.setViewport({ width: 1280, height: 900 });
-    const desktopMbnDisplay = await page.evaluate(() => getComputedStyle(document.getElementById('mobileBottomNav')).display);
-    assert.strictEqual(desktopMbnDisplay, 'none', '#mobileBottomNav must be hidden on 1280px desktop');
+    const desktopMbnCheck = await page.evaluate(() => {
+      const el = document.getElementById('mobileBottomNav');
+      return { display: getComputedStyle(el).display, width: Math.round(el.getBoundingClientRect().width) };
+    });
+    assert.strictEqual(desktopMbnCheck.display, 'grid', '#mobileBottomNav must be visible grid (floating pill dock) on 1280px desktop');
+    assert(desktopMbnCheck.width <= 640, `Desktop floating bottom dock must be centered pill <=640px, got ${desktopMbnCheck.width}px`);
 
     await page.setViewport({ width: 375, height: 812 });
     const mobileMbnDisplay = await page.evaluate(() => getComputedStyle(document.getElementById('mobileBottomNav')).display);
@@ -1354,13 +1358,24 @@ async function runHeadlessVerification() {
     assert.strictEqual(mobHeaderGuest.overflow375, false, 'Guest mobile header (375px) must have 0 horizontal overflow');
 
     await page.setViewport({ width: 1280, height: 800 });
-    const desktopHeaderCheck = await page.evaluate(() => ({
-      oldBrandVisible: getComputedStyle(document.querySelector('.nav-brand')).display !== 'none',
-      newBrandHidden: getComputedStyle(document.getElementById('mobileAppHeaderBrand')).display === 'none'
-    }));
-    assert.strictEqual(desktopHeaderCheck.oldBrandVisible, true, 'Desktop .nav-brand must remain visible at 1280px');
-    assert.strictEqual(desktopHeaderCheck.newBrandHidden, true, '#mobileAppHeaderBrand must stay hidden at 1280px');
-    console.log('  ✅ Option C Avatar-First Mobile Header (Signed-In, Guest & Desktop) verified');
+    const desktopHeaderCheck = await page.evaluate(() => {
+      const appEl = document.getElementById('app');
+      const lbDesk = document.querySelector('.lb-desktop-table-wrap');
+      const lbCards = document.querySelector('.lb-mobile-rank-list');
+      return {
+        oldBrandHidden: getComputedStyle(document.querySelector('.nav-brand')).display === 'none',
+        newBrandVisible: getComputedStyle(document.getElementById('mobileAppHeaderBrand')).display !== 'none',
+        appMaxW: appEl ? Math.round(appEl.getBoundingClientRect().width) : 0,
+        lbDeskHidden: lbDesk ? getComputedStyle(lbDesk).display === 'none' : true,
+        lbCardsVisible: lbCards ? getComputedStyle(lbCards).display !== 'none' : true
+      };
+    });
+    assert.strictEqual(desktopHeaderCheck.oldBrandHidden, true, 'Unified Option A must hide legacy .nav-brand at 1280px');
+    assert.strictEqual(desktopHeaderCheck.newBrandVisible, true, 'Unified Option A must show #mobileAppHeaderBrand at 1280px');
+    assert(desktopHeaderCheck.appMaxW <= 962, `Desktop #app shell must be centered <=960px, got ${desktopHeaderCheck.appMaxW}px`);
+    assert.strictEqual(desktopHeaderCheck.lbDeskHidden, true, 'Legacy desktop leaderboard table must be hidden at 1280px');
+    assert.strictEqual(desktopHeaderCheck.lbCardsVisible, true, 'Unified modern leaderboard cards must remain visible at 1280px');
+    console.log('  ✅ Unified Option A App-Shell (Header, Floating Dock & Modern Cards) verified across 375px & 1280px');
 
     // ── 12. Verify Live Online/Views in Settings & Sign-Out Teardown Cleanup ──
     const v3435Check = await page.evaluate(() => {

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.54] - 2026-12-18
+- 🎨 Unified Phone, Tablet, and Desktop into App-Shell
+- 🧭 Added floating glass bottom dock on desktop screens
+- 📱 Replaced legacy desktop tables with unified modern cards
+
 ## [3.4.53] - 2026-12-18
 - 📱 Fixed missing tablet navigation up to 1024px screens
 - 🔥 Logged Showdown missed days on Reset Event
