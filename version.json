@@ -1,16 +1,15 @@
 {
-  "version": "3.4.55",
+  "version": "3.4.56",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.55",
+  "title": "What's New in v3.4.56",
   "notes": [
-    "Fixed Showdown checklist showing 0 Missed when no Showdown event is active so it cleanly shows Waiting for next event like Championship, Mercenary, and Bear Trap.",
-    "Updated getLiveEventActivityMap to check live showdown_live scores instead of stale activity_live flags.",
-    "Tracked Bear Trap spear donations continuously from reset until the end of the next Bear Trap event directly from beartrap_donations."
+    "Renamed Bear Trap checklist item to Bear Trap Donations across Home and Account Hub checklists so spear donations are clearly distinguished from the live fight."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.55",
+    "version": "3.4.56",
     "latestChanges": [
+      "v3.4.56: Renamed Bear Trap checklist item to Bear Trap Donations across Home and Account Hub",
       "v3.4.55: Fixed Showdown checklist to show Waiting for next event when showdown_live has no active scores",
       "v3.4.54: Unified Phone, Tablet, and Desktop into Option A Centered App-Shell with floating glass bottom dock and universal modern cards",
       "v3.4.53: Fixed missing tablet navigation (<=1024px), logged Showdown missed days (0-6) on Reset Event, renamed Showdown Days Missed, and reset lifetime attendance to zero",

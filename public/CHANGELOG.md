@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.56] - 2026-12-18
+- 🐻 Renamed Bear Trap checklist item to Bear Trap Donations
+
 ## [3.4.55] - 2026-12-18
 - ⏳ Fixed Showdown checklist showing waiting when inactive
 - 🔍 Checked live Showdown scores instead of stale flags

@@ -48231,7 +48231,7 @@ window.resetBearTrapEvent = async () => {
         { key: 'championship', label: '🏆 Championship', statusText: '⏳ Waiting', cls: '', nav: "views.championship && views.championship()" },
         { key: 'mercenary', label: '⚔️ Mercenary', statusText: '⏳ Waiting', cls: '', nav: "views.mercenary && views.mercenary()" },
         { key: 'polar', label: '🐻‍❄️ Polar Terrors', statusText: '⏳ Waiting', cls: '', nav: "views.polarTerrors && views.polarTerrors()" },
-        { key: 'beartrap', label: '🐻 Bear Trap', statusText: '⏳ Waiting', cls: '', nav: "views.bearTrap && views.bearTrap()" }
+        { key: 'beartrap', label: '🐻 Bear Trap Donations', statusText: '⏳ Waiting', cls: '', nav: "views.bearTrap && views.bearTrap()" }
       ];
       let doneCount = 0;
       const activeChecklistItems = [];
@@ -53151,8 +53151,8 @@ window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
   const btCurrent = Number(btDonData.current ?? btDonData.amount) || 0;
   const btDone = isT(actData.bearTrap ?? actData.beartrap) || btCurrent > 0;
   const bearTrapItem = btDone
-    ? { key: 'beartrap', icon: '🐻', label: 'Bear Trap', state: 'done', ok: true, badge: btCurrent > 0 ? `✅ ${btCurrent} 🔱` : '✅ Done' }
-    : { key: 'beartrap', icon: '🐻', label: 'Bear Trap', state: 'missing', ok: false, badge: '❌ Missing' };
+    ? { key: 'beartrap', icon: '🐻', label: 'Bear Trap Donations', state: 'done', ok: true, badge: btCurrent > 0 ? `✅ ${btCurrent} 🔱` : '✅ Done' }
+    : { key: 'beartrap', icon: '🐻', label: 'Bear Trap Donations', state: 'missing', ok: false, badge: '❌ Missing' };
 
   const checklist = [
     showdownItem,
