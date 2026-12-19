@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.48] - 2026-12-18
+- 📱 Redesigned Enemy Alliance Settings into 2x3 mobile Day boxes
+
 ## [3.4.47] - 2026-12-18
 - 🧹 Removed obsolete Restore All 5 Cycles button from Vault
 

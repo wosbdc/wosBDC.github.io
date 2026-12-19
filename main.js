@@ -41768,55 +41768,45 @@ const views = {
           </div>
           
           <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
               <h2 style="color:var(--accent); margin:0;">⚙️ Enemy Alliance Settings</h2>
               <span id="sdEnemyAutoSaveStatus" style="font-size:11.5px; font-weight:700; color:var(--text-muted); background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:6px; border:1px solid rgba(255,255,255,0.1); display:inline-flex; align-items:center; gap:4px;">⚡ Auto-Save Enabled</span>
             </div>
-            <p style="color:var(--text-muted); font-size:14px;">Event goals are set to <b>3,333,333</b> daily (20M total). Horns, Winners, and Alliance Totals are automatically calculated in real time.</p>
             
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:15px; margin-bottom:20px;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:16px;">
               <div>
                 <label style="font-weight:bold; color:var(--text-main); display:block; margin-bottom:5px;">Enemy Alliance Name</label>
-                <input type="text" id="metaEnemyName" value="${escapeHTML(meta.enemyAlliance.name || '')}" placeholder="e.g. [WWA] Whiteoutwarriors" oninput="window.debouncedAutoSaveSdMeta(); if(document.getElementById('sdPipelineEnemyName')) document.getElementById('sdPipelineEnemyName').value = this.value;" onblur="window.flushAutoSaveSdMeta()" style="width:100%; padding:10px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); box-sizing:border-box;">
+                <input type="text" id="metaEnemyName" value="${escapeHTML(meta.enemyAlliance.name || '')}" placeholder="e.g. [WWA] Whiteoutwarriors" oninput="window.debouncedAutoSaveSdMeta(); if(document.getElementById('sdPipelineEnemyName')) document.getElementById('sdPipelineEnemyName').value = this.value;" onblur="window.flushAutoSaveSdMeta()" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); box-sizing:border-box;">
               </div>
               <div>
                 <label style="font-weight:bold; color:var(--text-main); display:block; margin-bottom:5px;">Event Date <span style="font-size:11px; font-weight:normal; color:var(--text-muted);">(month/day - month/day)</span></label>
-                <input type="text" id="metaEventDate" value="${escapeHTML(eventDateVal)}" placeholder="e.g. 9/28 - 10/4" oninput="window.debouncedAutoSaveSdMeta(); if(document.getElementById('sdPipelineDateLabel')) document.getElementById('sdPipelineDateLabel').value = this.value;" onblur="window.flushAutoSaveSdMeta()" style="width:100%; padding:10px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); box-sizing:border-box;">
+                <input type="text" id="metaEventDate" value="${escapeHTML(eventDateVal)}" placeholder="e.g. 9/28 - 10/4" oninput="window.debouncedAutoSaveSdMeta(); if(document.getElementById('sdPipelineDateLabel')) document.getElementById('sdPipelineDateLabel').value = this.value;" onblur="window.flushAutoSaveSdMeta()" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); box-sizing:border-box;">
               </div>
             </div>
             
-            <div style="background:var(--bg-main); padding:15px; border-radius:8px; border:1px solid var(--border); margin-bottom:20px; overflow-x:auto;">
-              <table style="width:100%; border-collapse:collapse; text-align:left; min-width:600px;">
-                <thead>
-                  <tr style="border-bottom:1px solid var(--border);">
-                    <th style="padding:8px 5px; color:var(--text-muted);">Day</th>
-                    <th style="padding:8px 5px; color:var(--text-muted);">Alliance Total</th>
-                    <th style="padding:8px 5px; color:var(--text-muted);">Enemy Score</th>
-                    <th style="padding:8px 5px; color:var(--text-muted);">Winner (Top Player)</th>
-                    <th style="padding:8px 5px; color:var(--text-muted);">Horns</th>
-                  </tr>
-                </thead>
-                <tbody>`;
+            <div id="sdEnemyDayGrid" class="sd-enemy-day-grid">`;
                 
         for (let i = 1; i <= 6; i++) {
           let es = (meta.enemyAlliance && meta.enemyAlliance.scores) ? (meta.enemyAlliance.scores['d'+i] || 0) : 0;
           let esFormatted = (Number(es) || 0).toLocaleString('en-US');
-          let h = staticHorns['d'+i];
           let wName = winners['d'+i].name || '-';
           let at = allianceTotals['d'+i];
           
-          html += `<tr>
-            <td style="padding:8px 5px; font-weight:bold; color:var(--text-main);">Day ${i}</td>
-            <td id="sdSummaryAt_${i}" style="padding:8px 5px; color:var(--accent); font-weight:bold;">${at > 0 ? at.toLocaleString() : '-'}</td>
-            <td style="padding:8px 5px;"><input type="text" inputmode="numeric" id="meta_es_${i}" value="${esFormatted}" oninput="window.formatSdEnemyScoreInput(this); window.debouncedAutoSaveSdMeta()" onblur="window.formatSdEnemyScoreInput(this, true); window.flushAutoSaveSdMeta()" style="width:120px; padding:5px 8px; border-radius:4px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-variant-numeric:tabular-nums;"></td>
-            <td id="sdSummaryWin_${i}" style="padding:8px 5px; color:var(--success);">${escapeHTML(wName)}</td>
-            <td style="padding:8px 5px; color:var(--text-muted);">${h}</td>
-          </tr>`;
+          html += `<div class="sd-enemy-day-card">
+            <div class="sd-eday-head">
+              <span class="sd-eday-title">Day ${i}</span>
+              <span class="sd-eday-win" title="${escapeHTML(wName)}">🏆 <span id="sdSummaryWin_${i}">${escapeHTML(wName)}</span></span>
+            </div>
+            <div class="sd-eday-us">
+              <span>Us</span>
+              <strong id="sdSummaryAt_${i}">${at > 0 ? at.toLocaleString() : '-'}</strong>
+            </div>
+            <label class="sd-eday-input-label" for="meta_es_${i}">Enemy</label>
+            <input type="text" inputmode="numeric" id="meta_es_${i}" class="sd-eday-input" value="${esFormatted}" oninput="window.formatSdEnemyScoreInput(this); window.debouncedAutoSaveSdMeta()" onblur="window.formatSdEnemyScoreInput(this, true); window.flushAutoSaveSdMeta()">
+          </div>`;
         }
         
-        html += `</tbody>
-              </table>
-            </div>
+        html += `</div>
             
             <div style="display:flex; justify-content:center; align-items:center;">
               <button id="btnManualSaveMeta" onclick="window.saveShowdownMeta(false)" style="background:var(--success); color:#fff; border:none; padding:12px 32px; min-width:140px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px; display:inline-flex; align-items:center; justify-content:center;">SAVE</button>
@@ -57318,7 +57308,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.47";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.48";
   let lastAutoVersionCheckAt = 0;
 
   function isVersionOutdated(localVer, serverVer) {

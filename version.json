@@ -1,14 +1,15 @@
 {
-  "version": "3.4.47",
+  "version": "3.4.48",
   "releaseDate": "2026-12-18",
   "forceReload": true,
-  "title": "What's New in v3.4.47",
+  "title": "What's New in v3.4.48",
   "notes": [
-    "Removed the obsolete Restore All 5 Cycles to Database button from the Showdown Archive Vault."
+    "Redesigned Enemy Alliance Settings into a mobile-friendly 2x3 Day 1-6 boxes grid (zero horizontal cutoff) with Daily Winner, Us total, and editable Enemy score inside each box."
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.47",
+    "version": "3.4.48",
     "latestChanges": [
+      "v3.4.48: Redesigned Enemy Alliance Settings into Option A 2x3 mobile Day boxes grid and removed bulky helper text",
       "v3.4.47: Removed obsolete Restore All 5 Cycles to Database button from Showdown Archive Vault",
       "v3.4.46: Added Alliance Championship VS layout to Showdown Vault header, centered Showdown Admin SAVE buttons, and removed Real-time Firebase Sync text",
       "v3.4.45: Sped up Showdown BotHub auto-sync to 5s, added keepalive close-flush and instant sync on green Save buttons, and simplified toolbar to 3 buttons",

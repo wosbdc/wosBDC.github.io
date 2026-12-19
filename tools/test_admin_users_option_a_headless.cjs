@@ -1444,6 +1444,8 @@ async function runHeadlessVerification() {
       const saveMetaText = document.getElementById('btnManualSaveMeta')?.textContent.trim() || '';
       const hasSaveLiveInd = Boolean(document.getElementById('sdSaveLiveIndicator'));
       const hasMetaLiveInd = Boolean(document.getElementById('sdMetaLiveIndicator'));
+      const enemyDayCardCount = document.querySelectorAll('#sdEnemyDayGrid .sd-enemy-day-card').length;
+      const enemyInputCount = [1, 2, 3, 4, 5, 6].filter(d => Boolean(document.querySelector(`#sdEnemyDayGrid #meta_es_${d}`))).length;
       return {
         hasMissedDays: toolbarText.includes('Missed Days'),
         hasSyncBtn: Boolean(document.getElementById('btnTriggerBotHubSdSync')),
@@ -1464,6 +1466,8 @@ async function runHeadlessVerification() {
         saveMetaText,
         hasSaveLiveInd,
         hasMetaLiveInd,
+        enemyDayCardCount,
+        enemyInputCount,
         overflow375: document.documentElement.scrollWidth > window.innerWidth
       };
     });
@@ -1477,6 +1481,8 @@ async function runHeadlessVerification() {
     assert.strictEqual(sdAdminCheck.saveSdText, 'SAVE', `Player save button must say SAVE: ${JSON.stringify(sdAdminCheck)}`);
     assert.strictEqual(sdAdminCheck.saveMetaText, 'SAVE', `Enemy save button must say SAVE: ${JSON.stringify(sdAdminCheck)}`);
     assert.strictEqual(sdAdminCheck.hasSaveLiveInd || sdAdminCheck.hasMetaLiveInd, false, `Real-time Firebase Sync spans must be removed: ${JSON.stringify(sdAdminCheck)}`);
+    assert.strictEqual(sdAdminCheck.enemyDayCardCount, 6, `Enemy Alliance Settings must render 6 Day boxes: ${JSON.stringify(sdAdminCheck)}`);
+    assert.strictEqual(sdAdminCheck.enemyInputCount, 6, `Enemy Alliance Settings must contain all 6 #meta_es inputs: ${JSON.stringify(sdAdminCheck)}`);
     assert.strictEqual(sdAdminCheck.overflow375, false, 'Showdown Admin (375px) must have 0 horizontal overflow');
     await page.setViewport({ width: 1280, height: 800 });
     assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Showdown Admin (1280px) overflow');
