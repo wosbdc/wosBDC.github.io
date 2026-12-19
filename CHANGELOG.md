@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.67] - 2026-12-19
+- 💎 Fixed Fire Crystal icons not showing until clicked
+
 ## [3.4.66] - 2026-12-19
 - 🛡️ Edit staff Managed Events & Roles in Edit drawer
 - ⚡ Syncs officer role badges straight to Staff page

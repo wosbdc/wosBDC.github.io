@@ -1,15 +1,15 @@
 {
-  "version": "3.4.66",
+  "version": "3.4.67",
   "releaseDate": "2026-12-19",
   "forceReload": true,
-  "title": "What's New in v3.4.66",
+  "title": "What's New in v3.4.67",
   "notes": [
-    "Edit staff Managed Events & Roles in Edit drawer",
-    "Syncs officer role badges straight to Staff page"
+    "Fixed Fire Crystal icons not showing until clicked"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.66",
+    "version": "3.4.67",
     "latestChanges": [
+      "v3.4.67: Fixed Fire Crystal badge icons loading immediately without clicking",
       "v3.4.66: Added editable Managed Events & Roles pills in Edit Player Drawer for R4/R5 staff",
       "v3.4.65: Turned Polar Terrors stat pills into clickable filter buttons and moved Alts/Bots into menu",
       "v3.4.64: Trimmed row menu to View Profile and Copy Link and moved tools into Edit drawer",

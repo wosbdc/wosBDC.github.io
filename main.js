@@ -41483,6 +41483,7 @@ const views = {
         </div>`;
       app.innerHTML = html;
       if (window.renderStaffRoles) window.renderStaffRoles();
+      if (typeof window.initUnifiedFcBadges === 'function') window.initUnifiedFcBadges();
       if (window.loadDiscordAlertSettings) window.loadDiscordAlertSettings();
       if (typeof window.getPushSubscriberCount === 'function') {
         window.getPushSubscriberCount().then(res => {
@@ -58260,11 +58261,11 @@ if (document.readyState === 'loading') {
     }, { passive: false });
     canvas.addEventListener('click', burst);
 
-    // Initial static render on load
-    if (img.complete) {
+    // Initial static render on load (addEventListener avoids overwriting shared cached Image onload)
+    if (img.complete && img.naturalWidth > 0) {
       render();
     } else {
-      img.onload = () => render();
+      img.addEventListener('load', () => render(), { once: true });
     }
 
     const instance = { start, stop, burst, render };
@@ -58317,7 +58318,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.66";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.67";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;
