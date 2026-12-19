@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.62] - 2026-12-19
+- 🐻 Fixed Bear Trap Donations checklist matching live spears
+
 ## [3.4.61] - 2026-12-19
 - ✏️ Fixed Edit button inside the floating selection bar
 - 🎨 Matched filter tabs and popover to dark purple theme

@@ -53265,16 +53265,24 @@ window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
     ? window.getLiveEventActivityMap().catch(() => ({ polar: true, beartrap: true }))
     : Promise.resolve({ polar: true, beartrap: true }));
 
-  if (gIdStr) {
+  const resolvedNameForBt = cleanName || (gIdStr && window.idToNameMap && window.idToNameMap[gIdStr]) || '';
+  const btDonKey = resolvedNameForBt ? resolvedNameForBt.toLowerCase().replace(/[^a-z0-9]/g, '_') : '';
+
+  if (gIdStr || btDonKey) {
     try {
-      const [actSnap, statsSnap, btDonSnap] = await Promise.all([
-        get(ref(db, `activity_live/${gIdStr}`)).catch(() => null),
-        get(ref(db, `player_event_stats/${gIdStr}`)).catch(() => null),
-        get(ref(db, `beartrap_donations/${gIdStr}`)).catch(() => null)
+      const [actSnap, statsSnap, btDonKeySnap, btDonGidSnap] = await Promise.all([
+        gIdStr ? get(ref(db, `activity_live/${gIdStr}`)).catch(() => null) : Promise.resolve(null),
+        gIdStr ? get(ref(db, `player_event_stats/${gIdStr}`)).catch(() => null) : Promise.resolve(null),
+        btDonKey ? get(ref(db, `beartrap_donations/${btDonKey}`)).catch(() => null) : Promise.resolve(null),
+        (gIdStr && gIdStr !== btDonKey) ? get(ref(db, `beartrap_donations/${gIdStr}`)).catch(() => null) : Promise.resolve(null)
       ]);
       if (actSnap && actSnap.exists && actSnap.exists()) actData = actSnap.val() || {};
       if (statsSnap && statsSnap.exists && statsSnap.exists()) statsData = statsSnap.val() || {};
-      if (btDonSnap && btDonSnap.exists && btDonSnap.exists()) btDonData = btDonSnap.val() || {};
+      const byKeyVal = (btDonKeySnap && btDonKeySnap.exists && btDonKeySnap.exists()) ? (btDonKeySnap.val() || {}) : {};
+      const byGidVal = (btDonGidSnap && btDonGidSnap.exists && btDonGidSnap.exists()) ? (btDonGidSnap.val() || {}) : {};
+      const byKeyAmt = Number(byKeyVal.current ?? byKeyVal.amount) || 0;
+      const byGidAmt = Number(byGidVal.current ?? byGidVal.amount) || 0;
+      btDonData = byGidAmt > byKeyAmt ? byGidVal : (Object.keys(byKeyVal).length ? byKeyVal : byGidVal);
     } catch (e) {
       console.warn('fetchAccountAttendanceSnapshot error:', e);
     }
@@ -58231,7 +58239,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.61";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.62";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;
