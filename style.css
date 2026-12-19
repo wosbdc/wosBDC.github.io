@@ -5630,6 +5630,44 @@ details.sd-player-card[open] .sd-chevron-arrow {
   color: #fca5a5;
 }
 
+.pt-chip-done {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.3);
+  color: #6ee7b7;
+}
+
+.pt-chip-btn {
+  cursor: pointer;
+  padding: 6px 12px;
+  font-size: 12px;
+  transition: all 0.16s ease;
+}
+
+.pt-chip-btn:hover {
+  filter: brightness(1.15);
+}
+
+.pt-chip-btn.is-active-all {
+  background: linear-gradient(135deg, var(--accent, #ec4899), #a855f7);
+  border-color: rgba(236, 72, 153, 0.7);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(168, 85, 247, 0.35);
+}
+
+.pt-chip-btn.is-active-missing {
+  background: rgba(239, 68, 68, 0.3);
+  border-color: #ef4444;
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.32);
+}
+
+.pt-chip-btn.is-active-done {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: #10b981;
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.3);
+}
+
 .pt-chip-active {
   background: rgba(14, 165, 233, 0.18);
   border-color: rgba(56, 189, 248, 0.42);

@@ -44252,6 +44252,15 @@ const views = {
               </div>
               <button type="button" id="ptToolsMenuBtn" class="pt-tools-btn" aria-label="Tools menu" aria-expanded="false" onclick="window.togglePtToolsMenu(event)">⋯</button>
               <div id="ptToolsMenu" class="pt-tools-menu" role="menu">
+                <label id="ptShowAltsLabel" class="pt-tools-item" onclick="event.stopPropagation()" style="display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer; color:${window.ptShowAlts ? '#38bdf8' : 'var(--text-main)'};">
+                  <span>🎭 Show Alts</span>
+                  <input type="checkbox" id="ptShowAltsToggle" ${window.ptShowAlts ? 'checked' : ''} onchange="window.togglePtShowAlts(this.checked)" style="width:15px; height:15px; accent-color:#38bdf8; cursor:pointer;">
+                </label>
+                <label id="ptShowBotsLabel" class="pt-tools-item" onclick="event.stopPropagation()" style="display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer; color:${window.ptShowBots ? '#38bdf8' : 'var(--text-main)'};">
+                  <span>🤖 Show Bots</span>
+                  <input type="checkbox" id="ptShowBotsToggle" ${window.ptShowBots ? 'checked' : ''} onchange="window.togglePtShowBots(this.checked)" style="width:15px; height:15px; accent-color:#38bdf8; cursor:pointer;">
+                </label>
+                <div style="height:1px; background:rgba(148,163,184,0.18); margin:4px 6px;"></div>
                 <button type="button" class="pt-tools-item" role="menuitem" onclick="window.closePtToolsMenu(); document.getElementById('ptLeaderboardCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })">🏆 Jump to Leaderboard</button>
                 <button type="button" id="ptSyncLbBtn" class="pt-tools-item" role="menuitem" onclick="window.closePtToolsMenu(); window.syncTodayPolarTerrorsToLeaderboard()">⚡ Sync Today to Leaderboard</button>
                 <button type="button" class="pt-tools-item" role="menuitem" onclick="window.closePtToolsMenu(); window.copyPtMissingList()">📋 Copy Missing List</button>
@@ -44264,33 +44273,13 @@ const views = {
           <div class="pt-admin-body">
             <div class="pt-control-bar">
               <input type="text" id="ptSearch" class="pt-search-input" placeholder="🔍 Search chief..." onkeyup="window.filterPolarTerrorsTable()">
-              <button type="button" id="ptFilterToggleBtn" class="pt-filter-trigger" aria-expanded="false" onclick="window.togglePtFilterPopover()">🎛️ Filter</button>
               <button id="ptPostPipelineBtn" type="button" class="pt-post-btn" onclick="window.openPolarTerrorsPostPipeline()">📢 Post</button>
             </div>
 
-            <div id="ptFilterPopover" class="pt-filter-popover">
-              <div class="pt-popover-group-label">Status Filter</div>
-              <div class="pt-popover-row">
-                <button type="button" id="ptFilterAll" onclick="window.setPtFilter('all')" style="padding:6px 14px; border-radius:20px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; font-size:12.5px; font-weight:bold;">ALL</button>
-                <button type="button" id="ptFilterMissing" onclick="window.setPtFilter('missing')" style="padding:6px 14px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-size:12.5px; font-weight:bold;">❌ Missing</button>
-                <button type="button" id="ptFilterDone" onclick="window.setPtFilter('done')" style="padding:6px 14px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; font-size:12.5px; font-weight:bold;">✅ Done</button>
-              </div>
-              <div class="pt-popover-group-label">Roster Scope</div>
-              <div class="pt-popover-row">
-                <label id="ptShowAltsLabel" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:12.5px; font-weight:bold; color:${window.ptShowAlts ? '#38bdf8' : 'var(--text-muted)'}; background:${window.ptShowAlts ? 'rgba(56,189,248,0.14)' : 'transparent'}; padding:6px 12px; border-radius:20px; border:1px solid ${window.ptShowAlts ? 'rgba(56,189,248,0.45)' : 'var(--border)'}; user-select:none; transition:0.2s;">
-                  <input type="checkbox" id="ptShowAltsToggle" ${window.ptShowAlts ? 'checked' : ''} onchange="window.togglePtShowAlts(this.checked)" style="width:14px; height:14px; accent-color:#38bdf8; cursor:pointer;">
-                  <span>🎭 Show Alts</span>
-                </label>
-                <label id="ptShowBotsLabel" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:12.5px; font-weight:bold; color:${window.ptShowBots ? '#38bdf8' : 'var(--text-muted)'}; background:${window.ptShowBots ? 'rgba(56,189,248,0.14)' : 'transparent'}; padding:6px 12px; border-radius:20px; border:1px solid ${window.ptShowBots ? 'rgba(56,189,248,0.45)' : 'var(--border)'}; user-select:none; transition:0.2s;">
-                  <input type="checkbox" id="ptShowBotsToggle" ${window.ptShowBots ? 'checked' : ''} onchange="window.togglePtShowBots(this.checked)" style="width:14px; height:14px; accent-color:#38bdf8; cursor:pointer;">
-                  <span>🤖 Show Bots</span>
-                </label>
-              </div>
-            </div>
-
             <div id="ptActiveFilterChips" class="pt-active-chips">
-              <span id="ptRosterCountTitle" class="pt-chip">Roster Status (${totalCount})</span>
-              <span class="pt-chip pt-chip-missing" id="ptMissingChip">❌ ${noCount} Missing</span>
+              <button type="button" id="ptFilterAll" class="pt-chip pt-chip-btn is-active-all" onclick="window.setPtFilter('all')"><span id="ptRosterCountTitle">👥 All (${totalCount})</span></button>
+              <button type="button" id="ptFilterMissing" class="pt-chip pt-chip-btn pt-chip-missing" onclick="window.setPtFilter(window.currentPtFilter === 'missing' ? 'all' : 'missing')">❌ ${noCount} Missing</button>
+              <button type="button" id="ptFilterDone" class="pt-chip pt-chip-btn pt-chip-done" onclick="window.setPtFilter(window.currentPtFilter === 'done' ? 'all' : 'done')">✅ ${yesCount} Done</button>
             </div>
 
             <div id="ptHiddenMemberPrompt" style="display:none; margin-bottom:10px;"></div>
@@ -44397,7 +44386,7 @@ const views = {
             }
         };
 
-        window.renderPtActiveFilterChips = (totalInScopeOverride = null, noCountOverride = null) => {
+        window.renderPtActiveFilterChips = (totalInScopeOverride = null, noCountOverride = null, yesCountOverride = null) => {
             const wrap = document.getElementById('ptActiveFilterChips');
             if (!wrap) return;
             const totalInScope = totalInScopeOverride !== null
@@ -44406,48 +44395,28 @@ const views = {
             const noCnt = noCountOverride !== null
                 ? noCountOverride
                 : Number(document.getElementById('pt-no-count')?.textContent || 0);
+            const yesCnt = yesCountOverride !== null
+                ? yesCountOverride
+                : Number(document.getElementById('pt-yes-count')?.textContent || 0);
             const curFilter = window.currentPtFilter || 'all';
             const showAlts = Boolean(window.ptShowAlts);
             const showBots = Boolean(window.ptShowBots);
 
             const parts = [];
-            parts.push(`<span id="ptRosterCountTitle" class="pt-chip">Roster Status (${totalInScope})</span>`);
-            if (noCnt > 0) {
-                parts.push(`<span class="pt-chip pt-chip-missing" id="ptMissingChip">❌ ${noCnt} Missing</span>`);
-            }
-            if (curFilter === 'missing') {
-                parts.push(`<button type="button" class="pt-chip pt-chip-active" onclick="window.setPtFilter('all')">Missing Only ✕</button>`);
-            } else if (curFilter === 'done') {
-                parts.push(`<button type="button" class="pt-chip pt-chip-active" onclick="window.setPtFilter('all')">Done Only ✕</button>`);
-            }
+            parts.push(`<button type="button" id="ptFilterAll" class="pt-chip pt-chip-btn ${curFilter === 'all' ? 'is-active-all' : ''}" onclick="window.setPtFilter('all')"><span id="ptRosterCountTitle">👥 All (${totalInScope})</span></button>`);
+            parts.push(`<button type="button" id="ptFilterMissing" class="pt-chip pt-chip-btn pt-chip-missing ${curFilter === 'missing' ? 'is-active-missing' : ''}" onclick="window.setPtFilter(window.currentPtFilter === 'missing' ? 'all' : 'missing')">❌ ${noCnt} Missing</button>`);
+            parts.push(`<button type="button" id="ptFilterDone" class="pt-chip pt-chip-btn pt-chip-done ${curFilter === 'done' ? 'is-active-done' : ''}" onclick="window.setPtFilter(window.currentPtFilter === 'done' ? 'all' : 'done')">✅ ${yesCnt} Done</button>`);
             if (showAlts) {
                 parts.push(`<button type="button" class="pt-chip pt-chip-active" onclick="const t=document.getElementById('ptShowAltsToggle'); if(t){t.checked=false;} window.togglePtShowAlts(false)">🎭 Alts ON ✕</button>`);
             }
             if (showBots) {
                 parts.push(`<button type="button" class="pt-chip pt-chip-active" onclick="const t=document.getElementById('ptShowBotsToggle'); if(t){t.checked=false;} window.togglePtShowBots(false)">🤖 Bots ON ✕</button>`);
             }
-            if (curFilter !== 'all' || showAlts || showBots) {
-                parts.push(`<button type="button" class="pt-chip pt-chip-clear" onclick="const a=document.getElementById('ptShowAltsToggle'); if(a)a.checked=false; const b=document.getElementById('ptShowBotsToggle'); if(b)b.checked=false; window.ptShowAlts=false; window.ptShowBots=false; window.togglePtShowAlts(false); window.togglePtShowBots(false); window.setPtFilter('all')">Reset</button>`);
-            }
             wrap.innerHTML = parts.join('');
-
-            const filterBtn = document.getElementById('ptFilterToggleBtn');
-            if (filterBtn) {
-                const activeCount = (curFilter !== 'all' ? 1 : 0) + (showAlts ? 1 : 0) + (showBots ? 1 : 0);
-                filterBtn.classList.toggle('has-active', activeCount > 0);
-                filterBtn.textContent = activeCount > 0 ? `🎛️ Filter (${activeCount})` : '🎛️ Filter';
-            }
         };
 
         window.setPtFilter = (filter) => {
             window.currentPtFilter = filter;
-            const allBtns = { all: document.getElementById('ptFilterAll'), missing: document.getElementById('ptFilterMissing'), done: document.getElementById('ptFilterDone') };
-            Object.entries(allBtns).forEach(([key, btnEl]) => {
-                if (!btnEl) return;
-                btnEl.style.border = key === filter ? '1px solid var(--accent)' : '1px solid var(--border)';
-                btnEl.style.background = key === filter ? 'var(--accent)' : 'transparent';
-                btnEl.style.color = key === filter ? '#fff' : 'var(--text-muted)';
-            });
             window.filterPolarTerrorsTable();
             window.renderPtActiveFilterChips();
         };
@@ -44477,13 +44446,13 @@ const views = {
             if (noEl) noEl.textContent = newNo;
             if (totalEl) totalEl.textContent = totalInScope;
             if (pctEl) pctEl.textContent = totalInScope > 0 ? Math.round((newYes / totalInScope) * 100) + '%' : '0%';
-            if (titleEl) titleEl.textContent = `Roster Status (${totalInScope})`;
+            if (titleEl) titleEl.textContent = `👥 All (${totalInScope})`;
             if (typeof window.renderPtActiveFilterChips === 'function') {
-                window.renderPtActiveFilterChips(totalInScope, newNo);
+                window.renderPtActiveFilterChips(totalInScope, newNo, newYes);
             }
         };
 
-        window.renderPtActiveFilterChips(totalCount, noCount);
+        window.renderPtActiveFilterChips(totalCount, noCount, yesCount);
 
         window.togglePtShowAlts = (checked) => {
             window.ptShowAlts = Boolean(checked);
@@ -58257,7 +58226,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.64";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.65";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

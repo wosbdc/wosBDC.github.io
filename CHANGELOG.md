@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.65] - 2026-12-19
+- 🎯 Turned Polar Terrors stat pills into 1-tap filter buttons
+- 🧹 Removed Filter box and moved Alts/Bots into menu
+
 ## [3.4.64] - 2026-12-19
 - 🧹 Trimmed row menu to View Profile and Copy Link
 - 🛠️ Moved ID Wizard and avatar tools into Edit drawer

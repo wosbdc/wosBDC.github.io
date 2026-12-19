@@ -145,20 +145,17 @@ function startServer() {
     const menuClosed = await page.evaluate(() => !document.getElementById('ptToolsMenu')?.classList.contains('open'));
     assert.strictEqual(menuClosed, true, 'Tools menu must close on outside click');
 
-    // 3. Assert Filter popover opens, filters Missing Only, updates active chips
-    await page.click('#ptFilterToggleBtn');
-    const popOpen = await page.evaluate(() => document.getElementById('ptFilterPopover')?.classList.contains('open'));
-    assert.strictEqual(popOpen, true, 'Filter popover must open on click');
+    // 3. Assert clickable stat/filter pills filter Missing Only and reset to All (v3.4.65)
     await page.click('#ptFilterMissing');
     const missingView = await page.evaluate(() => {
       const visible = Array.from(document.querySelectorAll('#ptTableBody .pt-row')).filter(r => r.style.display !== 'none').length;
-      const chips = document.getElementById('ptActiveFilterChips')?.textContent || '';
-      const filterLabel = document.getElementById('ptFilterToggleBtn')?.textContent || '';
-      return { visible, chips, filterLabel };
+      const isActive = document.getElementById('ptFilterMissing')?.classList.contains('is-active-missing');
+      const hasOldFilterBox = Boolean(document.getElementById('ptFilterPopover'));
+      return { visible, isActive, hasOldFilterBox };
     });
-    assert.strictEqual(missingView.visible, 3, 'Missing filter must show 3 missing rows');
-    assert(missingView.chips.includes('Missing Only'), 'Active filter chips must show Missing Only');
-    assert(missingView.filterLabel.includes('(1)'), 'Filter button should indicate 1 active filter');
+    assert.strictEqual(missingView.hasOldFilterBox, false, 'Old cluttered Filter popover box must be removed');
+    assert.strictEqual(missingView.visible, 3, 'Missing pill button must show 3 missing rows');
+    assert.strictEqual(missingView.isActive, true, 'Missing pill button must show active highlight');
 
     // Reset filter back to ALL
     await page.click('#ptFilterAll');
