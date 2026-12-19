@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.66] - 2026-12-19
+- 🛡️ Edit staff Managed Events & Roles in Edit drawer
+- ⚡ Syncs officer role badges straight to Staff page
+
 ## [3.4.65] - 2026-12-19
 - 🎯 Turned Polar Terrors stat pills into 1-tap filter buttons
 - 🧹 Removed Filter box and moved Alts/Bots into menu

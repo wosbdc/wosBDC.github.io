@@ -36318,6 +36318,18 @@ const views = {
                 </div>
               </div>
 
+              <div id="udbDrawerStaffRolesWrap" style="display:none; padding:12px; border-radius:12px; background:var(--bg-main); border:1px solid var(--border); flex-direction:column; gap:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <span style="font-size:11.5px; font-weight:800; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px;">🛡️ Managed Events &amp; Roles</span>
+                  <span id="udbStaffRolesCountBadge" style="background:rgba(236,72,153,0.18); color:var(--accent); padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800;">0</span>
+                </div>
+                <div id="udbStaffRolesPresetPills" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input id="udbStaffRoleCustomInput" type="text" placeholder="Add custom role..." class="udb-input" style="font-size:12px; padding:6px 10px; flex:1;" />
+                  <button type="button" id="udbStaffRoleAddBtn" class="udb-btn udb-btn-sm udb-btn-accent">Add</button>
+                </div>
+              </div>
+
               <div id="udbDrawerAttendanceWrap" style="display:flex; flex-direction:column; gap:8px;"></div>
 
               <div id="udbEditAltsSection" style="padding:12px; border-radius:12px; background:var(--bg-main); border:1px solid var(--border); display:flex; flex-direction:column; gap:10px;">
@@ -36391,7 +36403,73 @@ const views = {
                 if (btn.disabled) return;
                 window._udbDrawerState.draftRole = btn.getAttribute('data-udb-role') || 'Member';
                 window.syncUdbDrawerPills();
+                if (typeof window.renderUdbDrawerStaffRoles === 'function') window.renderUdbDrawerStaffRoles();
             });
+        });
+
+        const UDB_PRESET_STAFF_ROLES = [
+            'Alliance Championship',
+            'Alliance Showdown',
+            'Bear Trap',
+            'Mercenary Prestige',
+            'Polar Terrors',
+            'Banner Deployment',
+            'Recruiting',
+            'Diplomacy'
+        ];
+
+        window.renderUdbDrawerStaffRoles = () => {
+            const wrap = document.getElementById('udbDrawerStaffRolesWrap');
+            const pillsEl = document.getElementById('udbStaffRolesPresetPills');
+            const badge = document.getElementById('udbStaffRolesCountBadge');
+            const st = window._udbDrawerState || {};
+            if (!wrap || !pillsEl) return;
+            const show = !st.isAlt && (st.draftRole === 'R4' || st.draftRole === 'R5');
+            wrap.style.display = show ? 'flex' : 'none';
+            if (!show) return;
+
+            const selected = Array.isArray(st.draftStaffRoles) ? st.draftStaffRoles : [];
+            const selectedLower = new Set(selected.map(r => String(r).toLowerCase()));
+            const allOptions = [...UDB_PRESET_STAFF_ROLES];
+            selected.forEach(r => {
+                if (!allOptions.some(o => o.toLowerCase() === String(r).toLowerCase())) {
+                    allOptions.push(r);
+                }
+            });
+
+            if (badge) badge.textContent = String(selected.length);
+            pillsEl.innerHTML = allOptions.map(role => {
+                const active = selectedLower.has(role.toLowerCase());
+                const safeR = escapeHTML(role);
+                const isCustom = !UDB_PRESET_STAFF_ROLES.some(p => p.toLowerCase() === role.toLowerCase());
+                return `<button type="button" class="udb-staff-role-pill ${active ? 'is-active' : ''}" data-staff-role="${safeR}">${safeR}${isCustom && active ? ' ✕' : ''}</button>`;
+            }).join('');
+
+            pillsEl.querySelectorAll('.udb-staff-role-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const roleVal = btn.getAttribute('data-staff-role') || '';
+                    if (!roleVal) return;
+                    const cur = Array.isArray(st.draftStaffRoles) ? st.draftStaffRoles : [];
+                    const idx = cur.findIndex(r => String(r).toLowerCase() === roleVal.toLowerCase());
+                    if (idx >= 0) cur.splice(idx, 1);
+                    else cur.push(roleVal);
+                    st.draftStaffRoles = cur;
+                    window.renderUdbDrawerStaffRoles();
+                });
+            });
+        };
+
+        document.getElementById('udbStaffRoleAddBtn')?.addEventListener('click', () => {
+            const inp = document.getElementById('udbStaffRoleCustomInput');
+            const val = (inp?.value || '').replace(/,+/g, ' ').replace(/\s+/g, ' ').trim();
+            if (!val) return;
+            const st = window._udbDrawerState;
+            st.draftStaffRoles = Array.isArray(st.draftStaffRoles) ? st.draftStaffRoles : [];
+            if (!st.draftStaffRoles.some(r => String(r).toLowerCase() === val.toLowerCase())) {
+                st.draftStaffRoles.push(val);
+            }
+            if (inp) inp.value = '';
+            window.renderUdbDrawerStaffRoles();
         });
 
         document.getElementById('udbToggleQuickLinkAltBtn')?.addEventListener('click', () => {
@@ -36632,6 +36710,13 @@ const views = {
             else roleLockHint.textContent = '';
         }
 
+        const existingProfile = (window.staffProfilesMap && rec.gameId) ? window.staffProfilesMap[rec.gameId] : null;
+        const rawDept = existingProfile && existingProfile.department ? String(existingProfile.department) : '';
+        st.draftStaffRoles = rawDept
+            ? rawDept.split(/\n|,/).map(d => d.trim()).filter(Boolean)
+            : [];
+        if (typeof window.renderUdbDrawerStaffRoles === 'function') window.renderUdbDrawerStaffRoles();
+
         const drawerAttWrap = document.getElementById('udbDrawerAttendanceWrap');
         if (drawerAttWrap) {
             const reqToken = `${Date.now()}_${Math.random()}`;
@@ -36784,6 +36869,12 @@ const views = {
             });
 
             // 2. Persist explicit name & Game ID updates in users / users_alts / roster_live
+            if (!st.isAlt && targetGid && (newRole === 'R4' || newRole === 'R5')) {
+                const newDept = (Array.isArray(st.draftStaffRoles) ? st.draftStaffRoles : []).map(r => String(r).trim()).filter(Boolean).join(', ');
+                await update(ref(db, `staffProfiles/${targetGid}`), { department: newDept }).catch(() => null);
+                window.staffProfilesMap = window.staffProfilesMap || {};
+                window.staffProfilesMap[targetGid] = { ...(window.staffProfilesMap[targetGid] || {}), department: newDept };
+            }
             if (typeof window.executeAdminDrawerExtraRtdbPersist === 'function') {
                 await window.executeAdminDrawerExtraRtdbPersist({
                     state: st,
@@ -58226,7 +58317,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.65";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.66";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

@@ -756,6 +756,18 @@ async function runHeadlessVerification() {
     }));
     assert.deepStrictEqual(rootProtCheck, { isModal: true, memberDisabled: true, r4Disabled: true, r5Active: true }, 'Root Admin 318843189 must have Member/R4 role pills disabled');
 
+    // Verify Managed Events & Roles editor appears for R5/R4 staff accounts (v3.4.66)
+    const staffRolesVisible = await page.evaluate(() => {
+      const wrap = document.getElementById('udbDrawerStaffRolesWrap');
+      return Boolean(wrap && getComputedStyle(wrap).display !== 'none');
+    });
+    assert.strictEqual(staffRolesVisible, true, 'Managed Events & Roles editor must show for R5/R4 staff accounts');
+    await page.click('#udbStaffRolesPresetPills .udb-staff-role-pill[data-staff-role="Bear Trap"]');
+    await page.type('#udbStaffRoleCustomInput', 'Event Host');
+    await page.click('#udbStaffRoleAddBtn');
+    const draftedRoles = await page.evaluate(() => window._udbDrawerState.draftStaffRoles || []);
+    assert(draftedRoles.includes('Bear Trap') && draftedRoles.includes('Event Host'), `Expected drafted staff roles to include Bear Trap and Event Host, got ${JSON.stringify(draftedRoles)}`);
+
     // Test Esc dismiss
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.getElementById('adminPlayerEditorDrawer')?.open, { timeout: 3000 });

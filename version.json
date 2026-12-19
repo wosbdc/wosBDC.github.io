@@ -1,15 +1,16 @@
 {
-  "version": "3.4.65",
+  "version": "3.4.66",
   "releaseDate": "2026-12-19",
   "forceReload": true,
-  "title": "What's New in v3.4.65",
+  "title": "What's New in v3.4.66",
   "notes": [
-    "Turned Polar Terrors stat pills into 1-tap filter buttons",
-    "Removed Filter box and moved Alts/Bots into menu"
+    "Edit staff Managed Events & Roles in Edit drawer",
+    "Syncs officer role badges straight to Staff page"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.65",
+    "version": "3.4.66",
     "latestChanges": [
+      "v3.4.66: Added editable Managed Events & Roles pills in Edit Player Drawer for R4/R5 staff",
       "v3.4.65: Turned Polar Terrors stat pills into clickable filter buttons and moved Alts/Bots into menu",
       "v3.4.64: Trimmed row menu to View Profile and Copy Link and moved tools into Edit drawer",
       "v3.4.63: Used Chief Name first for Bear Trap checklist spears",
