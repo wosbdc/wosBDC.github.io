@@ -48712,15 +48712,21 @@ window.resetBearTrapEvent = async () => {
       let btWinners = {};
       let fbBtWins = {};
       let fbBtDonations = {};
+      let fbBearHuntLatest = {};
+      let fbBearHuntAttendance = {};
       try {
-         const [winnersSnap, winsSnap, donSnap] = await Promise.all([
+         const [winnersSnap, winsSnap, donSnap, bhLatestSnap, bhAttSnap] = await Promise.all([
             get(ref(db, 'config/bearTrapWinners')),
             get(ref(db, 'beartrap_wins')),
-            get(ref(db, 'beartrap_donations'))
+            get(ref(db, 'beartrap_donations')),
+            activeEventKey === 'bear' ? get(ref(db, 'bear_hunt_results/_latest')).catch(() => null) : Promise.resolve(null),
+            activeEventKey === 'bear' ? get(ref(db, 'bear_hunt_attendance')).catch(() => null) : Promise.resolve(null)
          ]);
          if (winnersSnap.exists()) btWinners = winnersSnap.val() || {};
          if (winsSnap.exists()) fbBtWins = winsSnap.val() || {};
          if (donSnap.exists()) fbBtDonations = donSnap.val() || {};
+         if (bhLatestSnap && bhLatestSnap.exists && bhLatestSnap.exists()) fbBearHuntLatest = bhLatestSnap.val() || {};
+         if (bhAttSnap && bhAttSnap.exists && bhAttSnap.exists()) fbBearHuntAttendance = bhAttSnap.val() || {};
       } catch (e) {
          console.warn("Could not fetch bear trap firebase nodes", e);
       }
@@ -49909,6 +49915,13 @@ window.resetBearTrapEvent = async () => {
       });
       
       html += `</div>`;
+      if (activeEventKey === 'bear') {
+        const isBhHidden = activeSubTab !== 'wins';
+        const bhCardHtml = typeof window.renderBearHuntAttendanceCardHtml === 'function'
+          ? window.renderBearHuntAttendanceCardHtml(fbBearHuntLatest, fbBearHuntAttendance, isBhHidden)
+          : '';
+        if (bhCardHtml) html += bhCardHtml;
+      }
       if (finalGoalsCard) {
           html += finalGoalsCard;
       }
@@ -53390,6 +53403,98 @@ window.switchUnifiedEvent = (evKey) => {
   } else if (ev === 'polarterrors' && typeof views.polarTerrors === 'function') {
     views.polarTerrors();
   }
+};
+
+window.renderBearHuntAttendanceCardHtml = (latestObj, attendanceObj, isHidden = false) => {
+  const latest = (latestObj && typeof latestObj === 'object') ? latestObj : {};
+  const att = (attendanceObj && typeof attendanceObj === 'object') ? attendanceObj : {};
+
+  const renderTrapTile = (trapNum) => {
+    const info = latest[`trap${trapNum}`];
+    if (!info || typeof info !== 'object' || !info.winnerName) {
+      return `
+        <div style="background:rgba(15,23,42,0.55); border:1px dashed rgba(245,158,11,0.28); border-radius:12px; padding:12px; text-align:center;">
+          <div style="font-size:11px; font-weight:800; color:#fbbf24; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px;">🪤 Trap ${trapNum}</div>
+          <div style="font-size:12px; color:var(--text-muted);">⏳ Waiting for next Bear Hunt Results mail</div>
+        </div>
+      `;
+    }
+    const dmgStr = info.winnerDamageStr || (Number(info.winnerDamage) || 0).toLocaleString();
+    const totalDmgStr = info.totalAllianceDamageStr || (Number(info.totalAllianceDamage) || 0).toLocaleString();
+    return `
+      <div style="background:rgba(15,23,42,0.7); border:1px solid rgba(245,158,11,0.38); border-radius:12px; padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+          <span style="font-size:11px; font-weight:800; color:#fbbf24; text-transform:uppercase; letter-spacing:0.05em;">🪤 Trap ${trapNum}</span>
+          <span style="font-size:10.5px; color:var(--text-muted); font-weight:700;">${escapeHTML(String(info.cycleDate || ''))}</span>
+        </div>
+        <div style="font-size:14.5px; font-weight:800; color:var(--text-main); margin-bottom:2px;">👑 ${escapeHTML(String(info.winnerName))}</div>
+        <div style="font-size:12px; font-weight:700; color:#34d399; margin-bottom:6px;">💥 ${escapeHTML(String(dmgStr))}</div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px; color:var(--text-muted);">
+          <span>👥 ${Number(info.participantCount) || 0} chiefs</span>
+          <span>⚔️ ${Number(info.rallies) || 0} rallies</span>
+          <span>🔥 ${escapeHTML(String(totalDmgStr))}</span>
+        </div>
+      </div>
+    `;
+  };
+
+  const rows = Object.entries(att)
+    .filter(([k, v]) => k && !k.startsWith('_') && v && typeof v === 'object')
+    .map(([k, v]) => ({
+      gameId: String(v.gameId || k),
+      name: String(v.name || k),
+      fightsAttended: Number(v.fightsAttended) || 0,
+      wins: Number(v.wins) || 0,
+      bestDamage: Number(v.bestDamage) || 0,
+      totalDamage: Number(v.totalDamage) || 0
+    }))
+    .sort((a, b) => {
+      if (b.fightsAttended !== a.fightsAttended) return b.fightsAttended - a.fightsAttended;
+      if (b.bestDamage !== a.bestDamage) return b.bestDamage - a.bestDamage;
+      return a.name.localeCompare(b.name);
+    });
+
+  const listHtml = rows.length > 0
+    ? `<div class="lb-mobile-rank-list" id="bearHuntAttendanceList" style="display:flex; flex-direction:column; gap:8px;">
+        ${rows.map((r, idx) => {
+          const rankNum = idx + 1;
+          const rankBadge = rankNum === 1 ? '🥇' : (rankNum === 2 ? '🥈' : (rankNum === 3 ? '🥉' : `#${rankNum}`));
+          return `
+            <div class="lb-mobile-rank-card" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:12px; background:rgba(15,23,42,0.58); border:1px solid rgba(148,163,184,0.18);">
+              <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                <span style="min-width:28px; font-weight:900; font-size:13px; text-align:center; color:${rankNum <= 3 ? '#fbbf24' : 'var(--text-muted)'};">${rankBadge}</span>
+                <div style="min-width:0;">
+                  <div style="font-size:13.5px; font-weight:800; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHTML(r.name)}</div>
+                  <div style="font-size:11px; color:var(--text-muted); font-weight:600;">⚔️ ${r.fightsAttended} Fight${r.fightsAttended === 1 ? '' : 's'} • 🏆 ${r.wins} Win${r.wins === 1 ? '' : 's'}</div>
+                </div>
+              </div>
+              <div style="text-align:right; flex-shrink:0;">
+                <div style="font-size:12.5px; font-weight:800; color:#fbbf24; font-variant-numeric:tabular-nums;">💥 ${r.bestDamage.toLocaleString()}</div>
+                <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Best Dmg</div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>`
+    : `<div style="text-align:center; padding:20px 14px; border-radius:12px; border:1px dashed rgba(245,158,11,0.3); background:rgba(15,23,42,0.45); color:var(--text-muted); font-size:12.5px; font-weight:600;">
+        🐻 Waiting for next Bear Hunt Results mail — GateKeeper Pro v1.8.60 will auto-populate fight attendance & damage after the next fight.
+      </div>`;
+
+  return `
+    <div id="bearHuntResultsCard" class="card lb-board-card lb-section-box lb-accent-amber${isHidden ? ' lb-hidden' : ''}" data-lb-sub="wins" style="margin-top:16px; width:100%; box-sizing:border-box;">
+      <div class="lb-section-head">
+        <span class="lb-section-title">🐻 Bear Hunt Fight Attendance & Damage</span>
+        <span class="lb-section-badge">AUTO-SCAN</span>
+      </div>
+      <div class="lb-section-body" style="padding:12px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:14px;">
+          ${renderTrapTile(1)}
+          ${renderTrapTile(2)}
+        </div>
+        ${listHtml}
+      </div>
+    </div>
+  `;
 };
 
 window.switchLeaderboardEvent = (eventVal) => {

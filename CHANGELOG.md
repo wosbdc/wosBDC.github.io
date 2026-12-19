@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.57] - 2026-12-18
+- 🐻 Added live Bear Hunt fight attendance and damage card
+- 🏆 Displayed Trap 1 and Trap 2 battle summaries
+
 ## [3.4.56] - 2026-12-18
 - 🐻 Renamed Bear Trap checklist item to Bear Trap Donations
 
