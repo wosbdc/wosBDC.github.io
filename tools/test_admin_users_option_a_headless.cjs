@@ -890,20 +890,15 @@ async function runHeadlessVerification() {
     await page.setViewport({ width: 1280, height: 900 });
     console.log('  ✅ Smartphone fixed bottom nav & Events quick sheet verified across 375px/1280px');
 
-    // ── 6. Verify Sleep/Wake & Row ⋯ More Popover ──
+    // ── 6. Verify Clean 2-Item Row ⋯ More Popover & Sleeping via Edit Drawer ──
     await page.click('tr.admin-user-row[data-gid="501002006"] .udb-more-btn');
-    await page.click('#udbMoreToggleSleepBtn');
-    await page.waitForFunction(() => {
-      const r = document.querySelector('tr.admin-user-row[data-gid="501002006"]');
-      return r && r.getAttribute('data-membership-status') === 'sleeping';
-    }, { timeout: 5000 });
-
-    // Switch to Inactive tab to find AlphaScout (who moved out of Active after 1-click Sleep)
-    await page.click('.admin-user-filter-tab[data-tab="inactive"]');
-    // Test Copy Sync Reminder inside ⋯ More popover first, then spy View Profile -> views.roster()
-    await page.click('tr.admin-user-row[data-gid="501002006"] .udb-more-btn');
-    const moreOpen = await page.evaluate(() => document.getElementById('adminRowMorePopover')?.matches(':popover-open'));
-    assert.strictEqual(moreOpen, true, 'Row ⋯ More popover must open');
+    const moreInfo = await page.evaluate(() => {
+      const pop = document.getElementById('adminRowMorePopover');
+      const items = pop ? Array.from(pop.querySelectorAll('button.udb-popover-item')).map(b => b.textContent.trim()) : [];
+      return { open: Boolean(pop && pop.matches(':popover-open')), count: items.length, items };
+    });
+    assert.strictEqual(moreInfo.open, true, 'Row ⋯ More popover must open');
+    assert.strictEqual(moreInfo.count, 2, `Row ⋯ More menu must have strictly 2 items (View Profile + Copy), got: ${JSON.stringify(moreInfo.items)}`);
     await page.click('#udbMoreCopySyncBtn');
     await page.waitForFunction(() => window.__testMockDb.lastClipboardText.includes('AlphaScout'), { timeout: 3000 });
     const clipTxt = await page.evaluate(() => window.__testMockDb.lastClipboardText);
@@ -920,7 +915,18 @@ async function runHeadlessVerification() {
       return window.__testMockDb.rosterViewOpened;
     });
     assert.strictEqual(rosterCount, 1, 'More -> View Profile must invoke views.roster()');
-    console.log('  ✅ 1-click Sleep/Wake & ⋯ More menu verified');
+
+    // Set AlphaScout to Sleeping via Edit Player Drawer (now single home for status changes)
+    await page.click('tr.admin-user-row[data-gid="501002006"] .udb-avatar');
+    await page.waitForSelector('#adminPlayerEditorDrawer[open]', { visible: true, timeout: 4000 });
+    await page.click('#udbEditStatusPills [data-udb-status="sleeping"]');
+    await page.click('#udbEditorSaveBtn');
+    await page.waitForFunction(() => {
+      const r = document.querySelector('tr.admin-user-row[data-gid="501002006"]');
+      return r && r.getAttribute('data-membership-status') === 'sleeping';
+    }, { timeout: 5000 });
+    await page.click('.admin-user-filter-tab[data-tab="inactive"]');
+    console.log('  ✅ Clean 2-item ⋯ More menu & Edit Drawer Sleep/Wake verified');
 
     // ── 7. Verify Sleek 1-Row Floating Bulk Action Bar (1 selected Edit + 2 selected Actions Menu, Delete, Clear) ──
     await page.click('.admin-user-filter-tab[data-tab="all"]');
@@ -1103,16 +1109,16 @@ async function runHeadlessVerification() {
     assert.strictEqual(afterDedupe.r5ShowInEvents, true, 'Keep Here Only must preserve showInEvents flag');
     assert.strictEqual(afterDedupe.remainingAltRowsForDup, 1, 'Only 1 alt row for 736671945 must remain');
 
-    // Expand ThaDwarf alts if collapsed & test ⋯ More -> 🔓 Unlink from ThaDwarf
+    // Expand ThaDwarf alts if collapsed & test Edit Drawer -> 🔓 Unlink from ThaDwarf
     const r5NeedsExpand = await page.$eval('#alt-toggle-btn-uid-r5', b => b.getAttribute('aria-expanded') === 'false').catch(() => false);
     if (r5NeedsExpand) await page.click('#alt-toggle-btn-uid-r5');
-    await page.click('tr.alt-of-uid-r5[data-gid="736671945"] .udb-more-btn');
-    await page.waitForSelector('#udbMoreUnlinkAltBtn', { visible: true, timeout: 3000 });
-    await page.click('#udbMoreUnlinkAltBtn');
+    await page.click('tr.alt-of-uid-r5[data-gid="736671945"] .udb-avatar');
+    await page.waitForSelector('#udbDrawerUnlinkAltBtn', { visible: true, timeout: 3000 });
+    await page.click('#udbDrawerUnlinkAltBtn');
     await page.waitForFunction(() => !document.querySelector('tr.alt-of-uid-r5[data-gid="736671945"]'), { timeout: 5000 });
     const afterUnlinkR5 = await page.evaluate(() => window.userHasAltGid(window.__testMockDb.users['uid-r5'], '736671945'));
-    assert.strictEqual(afterUnlinkR5, false, 'More -> Unlink must detach alt 736671945 from ThaDwarf');
-    console.log('  ✅ Duplicate alt detection, Assign Alt dedupe, Keep Here Only, and 1-click Unlink verified');
+    assert.strictEqual(afterUnlinkR5, false, 'Edit Drawer -> Unlink must detach alt 736671945 from ThaDwarf');
+    console.log('  ✅ Duplicate alt detection, Assign Alt dedupe, Keep Here Only, and Edit Drawer Unlink verified');
 
     // ── 10. Verify Unified Events + Leaderboards (A+B Hybrid + Boxed Headers + Mobile Rank Cards) ──
     const navUnifiedCheck = await page.evaluate(() => ({

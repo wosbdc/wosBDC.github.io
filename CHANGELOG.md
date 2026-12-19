@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.64] - 2026-12-19
+- 🧹 Trimmed row menu to View Profile and Copy Link
+- 🛠️ Moved ID Wizard and avatar tools into Edit drawer
+
 ## [3.4.63] - 2026-12-19
 - 🐻 Used Chief Name first for Bear Trap checklist spears
 

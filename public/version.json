@@ -1,14 +1,16 @@
 {
-  "version": "3.4.63",
+  "version": "3.4.64",
   "releaseDate": "2026-12-19",
   "forceReload": true,
-  "title": "What's New in v3.4.63",
+  "title": "What's New in v3.4.64",
   "notes": [
-    "Used Chief Name first for Bear Trap checklist spears"
+    "Trimmed row menu to View Profile and Copy Link",
+    "Moved ID Wizard and avatar tools into Edit drawer"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.63",
+    "version": "3.4.64",
     "latestChanges": [
+      "v3.4.64: Trimmed row menu to View Profile and Copy Link and moved tools into Edit drawer",
       "v3.4.63: Used Chief Name first for Bear Trap checklist spears",
       "v3.4.62: Fixed Bear Trap Donations checklist matching live spears",
       "v3.4.61: Fixed selection bar Edit button and matched filter tabs/popover to dark purple theme",

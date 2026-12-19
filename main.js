@@ -36165,51 +36165,6 @@ const views = {
             `;
         }
 
-        const isActiveMem = (rec.membershipStatus || 'active') === 'active';
-        itemsHtml += `
-          <button type="button" class="udb-popover-item" id="udbMoreToggleSleepBtn">
-            <span>${isActiveMem ? '😴' : '⏰'}</span> <span>${isActiveMem ? 'Set Sleeping' : 'Wake Up (Active)'}</span>
-          </button>
-        `;
-
-        if (rec.isAlt && rec.ownerUid && rec.gameId) {
-            itemsHtml += `
-              <button type="button" class="udb-popover-item" id="udbMoreToggleAltEventsBtn">
-                <span>${rec.showInEvents ? '🚫' : '📅'}</span> <span>${rec.showInEvents ? 'Hide Alt from Events' : 'Include Alt in Events'}</span>
-              </button>
-              <button type="button" class="udb-popover-item is-danger" id="udbMoreUnlinkAltBtn">
-                <span>🔓</span> <span>Unlink from ${escapeHTML(rec.ownerName || 'Main')}</span>
-              </button>
-            `;
-        } else if (!rec.isAlt && rec.uid) {
-            itemsHtml += `
-              <button type="button" class="udb-popover-item" id="udbMoreRepairIdBtn">
-                <span>🛠️</span> <span>ID &amp; Swap Wizard</span>
-              </button>
-            `;
-        }
-
-        if (rec.hasAvatar && rec.gameId) {
-            itemsHtml += `
-              <button type="button" class="udb-popover-item is-danger" id="udbMoreDeleteAvatarBtn">
-                <span>🖼️</span> <span>Delete Custom Avatar</span>
-              </button>
-            `;
-        }
-
-        itemsHtml += `<div class="udb-popover-divider"></div>`;
-        if (String(rec.gameId || '') !== '318843189') {
-            itemsHtml += `
-              <button type="button" class="udb-popover-item is-danger" id="udbMoreDeletePlayerBtn">
-                <span>🗑️</span> <span>Delete Player</span>
-              </button>
-            `;
-        } else {
-            itemsHtml += `
-              <div style="padding:6px 10px; font-size:11px; color:var(--text-muted);">🛡️ Root Leader Protected</div>
-            `;
-        }
-
         pop.innerHTML = itemsHtml;
 
         const wire = (id, fn) => {
@@ -36236,25 +36191,6 @@ const views = {
         });
         wire('udbMoreCopySyncBtn', () => window.copyTokenReminderMessage(rec.name, rec.gameId));
         wire('udbMoreCopyClaimBtn', () => window.copyPlayerClaimLink(rec.gameId, rec.name));
-        wire('udbMoreToggleSleepBtn', () => {
-            const curActive = (rec.membershipStatus || 'active') === 'active';
-            const nextStatus = curActive ? 'sleeping' : 'active';
-            const reason = curActive ? 'Put on break / sleeping by admin' : 'Woken up by admin';
-            window.updateMemberStatus(rec.name, rec.gameId, rec.isAlt ? rec.ownerUid : (rec.uid || null), nextStatus, reason, Boolean(rec.isAlt));
-        });
-        wire('udbMoreToggleAltEventsBtn', () => {
-            const pill = document.querySelector(`[data-alt-events-pill="${rec.gameId}"]`);
-            if (typeof window.toggleAltEventVisibility === 'function') {
-                window.toggleAltEventVisibility(rec.gameId, safeOwnerUid, rec.name, null, pill);
-                rec.showInEvents = !rec.showInEvents;
-            }
-        });
-        wire('udbMoreUnlinkAltBtn', () => window.adminUnlinkAltFromOwner(rec.ownerUid, rec.gameId, rec.name, rec.ownerName));
-        wire('udbMoreRepairIdBtn', () => {
-            if (typeof window.openAdminRepairUserModal === 'function') window.openAdminRepairUserModal(safeUid);
-        });
-        wire('udbMoreDeleteAvatarBtn', () => window.adminDeleteCustomAvatar(safeGid));
-        wire('udbMoreDeletePlayerBtn', () => window.adminDeletePlayer(rec.name, rec.gameId, rec.isAlt ? null : (rec.uid || null)));
 
         if (typeof pop.showPopover === 'function') {
             try {
@@ -36410,6 +36346,8 @@ const views = {
                 </div>
                 <button type="button" id="udbEditorCopySyncBtn" class="udb-btn udb-btn-sm">Copy Reminder</button>
               </div>
+
+              <div id="udbDrawerQuickActionsWrap" style="display:none; flex-wrap:wrap; gap:8px;"></div>
             </div>
 
             <div class="udb-drawer-footer">
@@ -36748,6 +36686,34 @@ const views = {
             if (chipsEl) chipsEl.style.display = 'flex';
             if (altOwnerBox) altOwnerBox.style.display = 'none';
             window.renderUdbDrawerAltChips();
+        }
+
+        const quickActionsWrap = document.getElementById('udbDrawerQuickActionsWrap');
+        if (quickActionsWrap) {
+            let qaHtml = '';
+            if (!rec.isAlt && rec.uid) {
+                qaHtml += `<button type="button" id="udbDrawerRepairIdBtn" class="udb-btn udb-btn-sm">🛠️ ID &amp; Swap Wizard</button>`;
+            }
+            if (rec.isAlt && rec.ownerUid && rec.gameId) {
+                qaHtml += `<button type="button" id="udbDrawerUnlinkAltBtn" class="udb-btn udb-btn-sm udb-btn-danger">🔓 Unlink from ${escapeHTML(rec.ownerName || 'Main')}</button>`;
+            }
+            if (rec.hasAvatar && rec.gameId) {
+                qaHtml += `<button type="button" id="udbDrawerDeleteAvatarBtn" class="udb-btn udb-btn-sm udb-btn-danger">🖼️ Delete Custom Avatar</button>`;
+            }
+            quickActionsWrap.innerHTML = qaHtml;
+            quickActionsWrap.style.display = qaHtml ? 'flex' : 'none';
+            document.getElementById('udbDrawerRepairIdBtn')?.addEventListener('click', () => {
+                if (dlg.open) dlg.close();
+                if (typeof window.openAdminRepairUserModal === 'function') window.openAdminRepairUserModal(rec.uid);
+            });
+            document.getElementById('udbDrawerUnlinkAltBtn')?.addEventListener('click', () => {
+                if (dlg.open) dlg.close();
+                if (typeof window.adminUnlinkAltFromOwner === 'function') window.adminUnlinkAltFromOwner(rec.ownerUid, rec.gameId, rec.name, rec.ownerName);
+            });
+            document.getElementById('udbDrawerDeleteAvatarBtn')?.addEventListener('click', () => {
+                if (dlg.open) dlg.close();
+                if (typeof window.adminDeleteCustomAvatar === 'function') window.adminDeleteCustomAvatar(rec.gameId);
+            });
         }
 
         const syncReadout = document.getElementById('udbEditorSyncReadout');
@@ -58291,7 +58257,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.63";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.64";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

@@ -79,8 +79,8 @@ function runStaticAndLogicVerification() {
   );
 
   runAssertion(
-    code.includes('Wake Up (Active)') && code.includes('udbMoreToggleSleepBtn'),
-    'Admin directory row actions menu includes ⏰ Wake Up quick action'
+    code.includes('data-udb-status="sleeping"') && code.includes('data-udb-status="active"'),
+    'Edit Player drawer includes Active and Sleeping status controls'
   );
 
   runAssertion(
