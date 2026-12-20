@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.71] - 2026-12-20
+- 🔔 Server updates now show directly in Bell Alerts
+- ✕ Added individual dismiss buttons and live badge counts
+
 ## [3.4.70] - 2026-12-20
 - ⚡ Slashed Firebase bandwidth by caching avatars and roster
 - 🛡️ Restricted live bot and activity streams to staff

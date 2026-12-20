@@ -1,15 +1,16 @@
 {
-  "version": "3.4.70",
+  "version": "3.4.71",
   "releaseDate": "2026-12-20",
   "forceReload": false,
-  "title": "What's New in v3.4.70",
+  "title": "What's New in v3.4.71",
   "notes": [
-    "Slashed Firebase bandwidth by caching avatars and roster",
-    "Restricted live bot and activity streams to staff"
+    "Server updates now appear directly in Bell Alerts",
+    "Added dismiss button and live badge counts"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.70",
+    "version": "3.4.71",
     "latestChanges": [
+      "v3.4.71: Show scheduled server updates directly in Bell Alerts with dismiss and badge count",
       "v3.4.70: Slashed Firebase bandwidth by caching avatars/roster and gating bot/activity streams to staff",
       "v3.4.69: Added Option 1 timed Server Updates category to Schedule, Editor, Home warnings, and Bell Alerts",
       "v3.4.68: Redesigned Polar Terror Leaderboard into Option A compact cards with live Missed Days pills",

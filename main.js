@@ -26879,7 +26879,25 @@ window.updateNewMemberBadge = async () => {
     console.warn("Failed to count feedback:", e);
   }
 
-  const totalAlerts = mainAlert + altAlertsCount + countdownCount + standardBroadcastCount + staffAlertCount + feedbackAttentionCount;
+  // 4.5. Check Server Updates flagged for Bell Alerts (single source: schedule_live/serverUpdates)
+  let serverUpdateAlertCount = 0;
+  try {
+    if (typeof window.fetchServerUpdates === 'function') {
+      const suList = await window.fetchServerUpdates(false);
+      const nowSuMs = Date.now();
+      suList.forEach(su => {
+        if (!su || su.notifyBell !== true) return;
+        if (su.endMs > 0 && nowSuMs > su.endMs) return;
+        if (dismissedBellItems.includes(`server_update_${su.id}`)) return;
+        serverUpdateAlertCount++;
+        if (su.isLive) liveCountdownCount++;
+      });
+    }
+  } catch (e) {
+    console.warn("Failed to count server updates:", e);
+  }
+
+  const totalAlerts = mainAlert + altAlertsCount + countdownCount + standardBroadcastCount + staffAlertCount + feedbackAttentionCount + serverUpdateAlertCount;
 
   if (mobileAlertsBtn) {
     if (liveCountdownCount > 0) {
@@ -27400,6 +27418,52 @@ window.openAllianceAlertsModal = async () => {
         html: cardHtml
       });
     });
+
+    // A3.4. Scheduled Server Updates flagged for Bell Alerts (single source: schedule_live/serverUpdates)
+    try {
+      if (typeof window.fetchServerUpdates === 'function') {
+        const suBellList = await window.fetchServerUpdates(false);
+        const nowSuMs = Date.now();
+        suBellList.forEach(su => {
+          if (!su || su.notifyBell !== true) return;
+          if (su.endMs > 0 && nowSuMs > su.endMs) return;
+          const suKey = `server_update_${su.id}`;
+          if (dismissedBellItems.includes(suKey)) return;
+          const suBorder = su.isLive ? '#ef4444' : '#f59e0b';
+          const suPillBg = su.isLive ? 'rgba(239,68,68,0.22)' : 'rgba(245,158,11,0.2)';
+          const suPillBorder = su.isLive ? 'rgba(239,68,68,0.5)' : 'rgba(245,158,11,0.45)';
+          const suPillColor = su.isLive ? '#f87171' : '#fbbf24';
+          const suPillText = su.isLive ? '🔴 LIVE NOW' : `⏳ ${escapeHTML(su.countdownLabel || 'SCHEDULED')}`;
+          const suCardHtml = `
+        <div class="bell-stream-card" data-category="timers" data-server-update-id="${escapeHTML(su.id)}" style="background:linear-gradient(145deg, rgba(245,158,11,0.14), rgba(15,23,42,0.94)); border:1px solid ${suBorder}; border-left:4.5px solid ${suBorder}; border-radius:12px; padding:12px 14px; box-shadow:0 6px 18px rgba(0,0,0,0.4); display:flex; flex-direction:column; gap:6px; position:relative;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span style="background:rgba(245,158,11,0.18); color:#fbbf24; border:1px solid rgba(245,158,11,0.45); padding:2px 8px; border-radius:10px; font-size:10.5px; font-weight:800; display:inline-flex; align-items:center; gap:4px; text-transform:uppercase; letter-spacing:0.5px;">
+                🛠️ SERVER UPDATE
+              </span>
+              <span style="background:${suPillBg}; color:${suPillColor}; border:1px solid ${suPillBorder}; padding:1px 7px; border-radius:10px; font-size:10px; font-weight:800;">
+                ${suPillText}
+              </span>
+            </div>
+            <button onclick="event.stopPropagation(); window.dismissBellItem('${escapeHTML(suKey)}');" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#cbd5e1; border-radius:6px; padding:2px 7px; font-size:10.5px; font-weight:bold; cursor:pointer; transition:0.15s;" title="Dismiss alert">
+              ✕ Dismiss
+            </button>
+          </div>
+          <div style="font-weight:800; font-size:14.5px; color:#fff; line-height:1.3;">
+            ${escapeHTML(su.title)}
+          </div>
+          ${su.notes ? `<div style="font-size:12px; color:var(--text-main); line-height:1.4; white-space:pre-wrap; opacity:0.9;">${escapeHTML(su.notes)}</div>` : ''}
+          <div style="background:rgba(15,23,42,0.85); border:1px solid rgba(245,158,11,0.25); border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:3px; font-size:11.5px;">
+            <div style="color:#fde68a; font-weight:700;">🕒 Local: ${escapeHTML(su.localRangeStr)}</div>
+            <div style="color:var(--text-muted); font-family:monospace;">🌐 UTC: ${escapeHTML(su.utcRangeStr)} UTC</div>
+          </div>
+        </div>`;
+          streamItems.push({ category: 'timers', timestamp: su.startMs || Date.now(), html: suCardHtml });
+        });
+      }
+    } catch (err) {
+      console.warn("Failed to load server updates for alerts modal:", err);
+    }
 
     // A3.5. Google Sheets / Real-time Alliance Scheduled Events (Bear Trap, Castle Battle, Crazy Joe)
     const unifiedEvents = (typeof window.getUnifiedScheduleEvents === 'function') ? window.getUnifiedScheduleEvents() : [];
@@ -34096,11 +34160,16 @@ window.parseServerUpdatesList = (rawData, nowMs = Date.now()) => {
   return results;
 };
 
-window.fetchServerUpdates = async () => {
+window.fetchServerUpdates = async (forceRefresh = false) => {
   try {
+    const now = Date.now();
+    if (!forceRefresh && window._cachedServerUpdates !== undefined && (now - (window._cachedServerUpdatesAt || 0)) < 60000) {
+      return window.parseServerUpdatesList(window._cachedServerUpdates);
+    }
     const snap = await get(ref(db, 'schedule_live/serverUpdates'));
     const raw = (snap && snap.exists && snap.exists()) ? snap.val() : [];
     window._cachedServerUpdates = raw || [];
+    window._cachedServerUpdatesAt = now;
     return window.parseServerUpdatesList(window._cachedServerUpdates);
   } catch (e) {
     return window.parseServerUpdatesList(window._cachedServerUpdates || []);
@@ -56466,18 +56535,8 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
       try {
         await set(ref(db, 'schedule_live/serverUpdates'), currentServerUpdates);
         window._cachedServerUpdates = [...currentServerUpdates];
-        if (notifyBell) {
-          const alertId = `server_update_${newItem.id}`;
-          const authorName = (activeUser && (activeUser.chiefName || activeUser.name)) || 'Admin';
-          await set(ref(db, `broadcastAlerts/${alertId}`), {
-            id: alertId,
-            title: `🛠️ Server Update: ${title}`,
-            message: `${notes ? notes + ' • ' : ''}${date} ${utcStart}–${utcEnd} UTC`,
-            timestamp: Date.now(),
-            author: authorName,
-            alertType: 'server_update'
-          }).catch(() => null);
-        }
+        window._cachedServerUpdatesAt = Date.now();
+        if (typeof window.updateNewMemberBadge === 'function') window.updateNewMemberBadge();
         if (window.showToast) window.showToast('🛠️ Server Update saved!', 'success');
         if (document.getElementById('schedule-content') && views.schedule) views.schedule();
         renderModalContent();
@@ -56489,15 +56548,13 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
     modal.querySelectorAll('.su-delete-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         const idx = parseInt(btn.getAttribute('data-su-idx'), 10);
-        const delId = btn.getAttribute('data-su-id') || '';
         if (!Number.isNaN(idx) && idx >= 0 && idx < currentServerUpdates.length) {
           currentServerUpdates.splice(idx, 1);
           try {
             await set(ref(db, 'schedule_live/serverUpdates'), currentServerUpdates);
             window._cachedServerUpdates = [...currentServerUpdates];
-            if (delId) {
-              await remove(ref(db, `broadcastAlerts/server_update_${delId}`)).catch(() => null);
-            }
+            window._cachedServerUpdatesAt = Date.now();
+            if (typeof window.updateNewMemberBadge === 'function') window.updateNewMemberBadge();
             if (window.showToast) window.showToast('Server update removed.', 'info');
             if (document.getElementById('schedule-content') && views.schedule) views.schedule();
             renderModalContent();
@@ -58727,7 +58784,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.70";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.71";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

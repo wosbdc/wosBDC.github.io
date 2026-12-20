@@ -313,14 +313,14 @@ async function runHeadlessBrowserVerification() {
     assert(contentText.includes('Upcoming Today') || contentText.includes('Coming up:'), 'Today view must display upcoming events section');
     console.log('  ✅ "Upcoming Today" section displayed with upcoming events');
 
-    // Verify Option 1 Server Updates parsing, Schedule Card & Home <24h Warning Banner (v3.4.69)
-    const suTest = await page.evaluate(() => {
+    // Verify Option 1 Server Updates parsing, Schedule Card, Home <24h Warning Banner & Bell Alerts (v3.4.71)
+    const suTest = await page.evaluate(async () => {
       const soonIso = new Date(Date.now() + 6 * 3600000).toISOString();
       const soonDate = soonIso.slice(0, 10);
       const soonUtcStart = soonIso.slice(11, 16);
       const endDate = new Date(Date.now() + 8 * 3600000);
       const soonUtcEnd = String(endDate.getUTCHours()).padStart(2, '0') + ':' + String(endDate.getUTCMinutes()).padStart(2, '0');
-      const parsed = window.parseServerUpdatesList([{
+      const testUpdate = {
         id: 'su_test_1',
         title: 'Game Patch & Maintenance',
         date: soonDate,
@@ -328,16 +328,58 @@ async function runHeadlessBrowserVerification() {
         utcEnd: soonUtcEnd,
         notes: '2h downtime — shield up!',
         notifyBell: true
-      }]);
+      };
+      const parsed = window.parseServerUpdatesList([testUpdate]);
       const cardHtml = window.renderServerUpdatesCardHtml(parsed);
       const homeHtml = window.renderHomeServerUpdateBannerHtml(parsed);
-      return { count: parsed.length, isWithin24h: parsed[0]?.isWithin24h, cardHtml, homeHtml };
+
+      const prevCache = window._cachedServerUpdates;
+      const prevCacheAt = window._cachedServerUpdatesAt;
+      const prevDismissed = localStorage.getItem('dismissed_bell_items');
+      localStorage.removeItem('dismissed_bell_items');
+      window._cachedServerUpdates = [testUpdate];
+      window._cachedServerUpdatesAt = Date.now();
+
+      await window.updateNewMemberBadge();
+      const mobileBtnText = document.getElementById('mobileAlertsBtn')?.textContent || '';
+      const navBadgeText = document.querySelector('#adminAlertsNavBtn .new-member-badge')?.textContent || '';
+
+      await window.openAllianceAlertsModal();
+      const modal = document.getElementById('notificationsModalOverlay');
+      const suCardBefore = modal?.querySelector('[data-server-update-id="su_test_1"]');
+      const suCardText = suCardBefore ? suCardBefore.textContent : '';
+
+      window.dismissBellItem('server_update_su_test_1');
+      await new Promise(r => setTimeout(r, 120));
+      const suCardAfter = document.getElementById('notificationsModalOverlay')?.querySelector('[data-server-update-id="su_test_1"]');
+
+      document.getElementById('notificationsModalOverlay')?.remove();
+      if (prevDismissed === null) localStorage.removeItem('dismissed_bell_items');
+      else localStorage.setItem('dismissed_bell_items', prevDismissed);
+      window._cachedServerUpdates = prevCache;
+      window._cachedServerUpdatesAt = prevCacheAt;
+
+      return {
+        count: parsed.length,
+        isWithin24h: parsed[0]?.isWithin24h,
+        cardHtml,
+        homeHtml,
+        mobileBtnText,
+        navBadgeText,
+        hasSuCardBefore: Boolean(suCardBefore),
+        suCardText,
+        hasSuCardAfter: Boolean(suCardAfter)
+      };
     });
     assert.strictEqual(suTest.count, 1, 'parseServerUpdatesList must return 1 upcoming update');
     assert.strictEqual(suTest.isWithin24h, true, 'Server update 6h out must flag isWithin24h = true');
     assert(suTest.cardHtml.includes('schServerUpdatesCard') && suTest.cardHtml.includes('Local:') && suTest.cardHtml.includes('UTC:') && suTest.cardHtml.includes('Sent to Bell Alerts'), 'Server Updates card must include Local/UTC times and Bell Alerts badge');
     assert(suTest.homeHtml.includes('homeServerUpdateBanner') && suTest.homeHtml.includes('Game Patch'), 'Home <24h banner must render for imminent server updates');
-    console.log('  ✅ Option 1 Server Updates card, Local/UTC split & Home <24h warning verified');
+    assert(suTest.hasSuCardBefore, 'Bell Alerts modal must render Server Update card from schedule_live/serverUpdates');
+    assert(suTest.suCardText.includes('SERVER UPDATE') && suTest.suCardText.includes('Game Patch & Maintenance') && suTest.suCardText.includes('Local:') && suTest.suCardText.includes('UTC:'), 'Bell Server Update card must include header, title, Local, and UTC times');
+    assert(suTest.mobileBtnText.match(/\d+/) || suTest.navBadgeText.length > 0, 'Bell badge must reflect pending Server Update alert');
+    assert.strictEqual(suTest.hasSuCardAfter, false, 'Dismissing Server Update must remove it from Bell Alerts modal');
+    console.log('  ✅ Option 1 Server Updates card, Local/UTC split, Home <24h warning & Bell Alerts sync/dismiss verified');
 
     // Test responsive layout across 375px (mobile), 768px (tablet), 1280px (desktop)
     const viewports = [
