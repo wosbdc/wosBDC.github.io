@@ -33947,6 +33947,180 @@ window.isScheduleJunkItem = (val) => {
   return false;
 };
 
+window.parseServerUpdatesList = (rawData, nowMs = Date.now()) => {
+  if (!rawData) return [];
+  const rawArr = Array.isArray(rawData)
+    ? rawData
+    : (typeof rawData === 'object' ? Object.entries(rawData).map(([k, v]) => (v && typeof v === 'object' ? { id: v.id || k, ...v } : null)) : []);
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const results = [];
+  rawArr.forEach((item, idx) => {
+    if (!item || typeof item !== 'object') return;
+    const title = String(item.title || '').trim();
+    if (!title) return;
+    const id = String(item.id || `su_${idx}_${title.toLowerCase().replace(/[^a-z0-9]/g, '')}`).trim();
+    const dateStr = String(item.date || '').trim(); // YYYY-MM-DD
+    const utcStart = String(item.utcStart || '00:00').trim();
+    const utcEnd = String(item.utcEnd || utcStart).trim();
+    const notes = String(item.notes || '').trim();
+    const notifyBell = Boolean(item.notifyBell !== false);
+
+    let startMs = 0;
+    let endMs = 0;
+    const dMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const sMatch = utcStart.match(/^(\d{1,2}):(\d{2})$/);
+    const eMatch = utcEnd.match(/^(\d{1,2}):(\d{2})$/);
+    if (dMatch && sMatch) {
+      startMs = Date.UTC(Number(dMatch[1]), Number(dMatch[2]) - 1, Number(dMatch[3]), Number(sMatch[1]), Number(sMatch[2]), 0);
+      if (eMatch) {
+        endMs = Date.UTC(Number(dMatch[1]), Number(dMatch[2]) - 1, Number(dMatch[3]), Number(eMatch[1]), Number(eMatch[2]), 0);
+        if (endMs <= startMs) endMs += 24 * 60 * 60 * 1000;
+      } else {
+        endMs = startMs + 60 * 60 * 1000;
+      }
+    }
+
+    // Hide updates more than 2 hours past end time
+    if (endMs > 0 && nowMs > endMs + 2 * 60 * 60 * 1000) return;
+
+    const isLive = startMs > 0 && nowMs >= startMs && nowMs <= endMs;
+    const diffMs = startMs - nowMs;
+    const isWithin24h = !isLive && startMs > 0 && diffMs > 0 && diffMs <= 24 * 60 * 60 * 1000;
+
+    let countdownLabel = 'SCHEDULED';
+    let shortCountdown = '';
+    if (isLive) {
+      countdownLabel = 'LIVE NOW';
+      shortCountdown = 'now';
+    } else if (diffMs > 0) {
+      const totalMins = Math.floor(diffMs / 60000);
+      const days = Math.floor(totalMins / 1440);
+      const hrs = Math.floor((totalMins % 1440) / 60);
+      const mins = totalMins % 60;
+      if (days > 0) {
+        countdownLabel = `IN ${days}D ${hrs}H`;
+        shortCountdown = `in ${days}d ${hrs}h`;
+      } else if (hrs > 0) {
+        countdownLabel = `IN ${hrs}H ${mins}M`;
+        shortCountdown = `in ${hrs}h ${mins}m`;
+      } else {
+        countdownLabel = `IN ${Math.max(1, mins)}M`;
+        shortCountdown = `in ${Math.max(1, mins)}m`;
+      }
+    }
+
+    let localRangeStr = dateStr;
+    let localStartShort = '';
+    let utcRangeStr = `${dateStr} ${pad2(sMatch ? Number(sMatch[1]) : 0)}:${pad2(sMatch ? Number(sMatch[2]) : 0)}–${utcEnd}`;
+    if (startMs > 0) {
+      const sDt = new Date(startMs);
+      const eDt = new Date(endMs);
+      const localDate = sDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const localStartT = sDt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const localEndT = eDt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      localRangeStr = `${localDate}, ${localStartT} – ${localEndT}`;
+      localStartShort = `${localStartT} local`;
+      const utcDate = sDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      utcRangeStr = `${utcDate}, ${pad2(sDt.getUTCHours())}:${pad2(sDt.getUTCMinutes())} – ${pad2(eDt.getUTCHours())}:${pad2(eDt.getUTCMinutes())}`;
+    }
+
+    results.push({
+      id,
+      title,
+      date: dateStr,
+      utcStart,
+      utcEnd,
+      notes,
+      notifyBell,
+      startMs,
+      endMs,
+      isLive,
+      isWithin24h,
+      countdownLabel,
+      shortCountdown,
+      localRangeStr,
+      localStartShort,
+      utcRangeStr
+    });
+  });
+
+  results.sort((a, b) => (a.startMs || 9999999999999) - (b.startMs || 9999999999999));
+  return results;
+};
+
+window.fetchServerUpdates = async () => {
+  try {
+    const snap = await get(ref(db, 'schedule_live/serverUpdates'));
+    const raw = (snap && snap.exists && snap.exists()) ? snap.val() : [];
+    window._cachedServerUpdates = raw || [];
+    return window.parseServerUpdatesList(window._cachedServerUpdates);
+  } catch (e) {
+    return window.parseServerUpdatesList(window._cachedServerUpdates || []);
+  }
+};
+
+window.renderServerUpdatesCardHtml = (updates) => {
+  const list = Array.isArray(updates) ? updates : [];
+  if (list.length === 0) return '';
+  const lead = list[0];
+  const itemsHtml = list.map(u => {
+    const safeTitle = escapeHTML(u.title);
+    const safeNotes = escapeHTML(u.notes);
+    const isRemSet = (typeof window.isEventReminderSet === 'function') && u.startMs > 0 && window.isEventReminderSet(`Server Update: ${u.title}`, u.startMs);
+    const remindJs = u.startMs > 0
+      ? `window.openSetReminderModal && window.openSetReminderModal('${escapeHTML(u.title.replace(/'/g, "\\'"))}', ${u.startMs}, '🛠️')`
+      : `window.showToast && window.showToast('Set a valid date/time to enable reminders.', 'warning')`;
+    return `
+      <div class="sch-su-item">
+        <div class="sch-su-item-head">
+          <div class="sch-su-item-title">${safeTitle}</div>
+          <span class="sch-su-countdown-pill ${u.isLive ? 'is-live' : ''}">${escapeHTML(u.countdownLabel)}</span>
+        </div>
+        <div class="sch-su-time-split">
+          <span><strong>Local:</strong> ${escapeHTML(u.localRangeStr)}</span>
+          <span class="sch-su-time-sep">|</span>
+          <span><strong>UTC:</strong> ${escapeHTML(u.utcRangeStr)}</span>
+        </div>
+        ${safeNotes ? `<div class="sch-su-note">⚠️ ${safeNotes}</div>` : ''}
+        <div class="sch-su-actions">
+          <button type="button" class="sch-su-remind-btn" onclick="${remindJs}">
+            ${isRemSet ? '🔔 Reminder Set ✓' : '🔔 Remind Me'}
+          </button>
+          ${u.notifyBell ? `<span class="sch-su-bell-badge">🔔 Sent to Bell Alerts ✓</span>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <section id="schServerUpdatesCard" class="sch-server-update-card">
+      <div class="sch-su-header">
+        <span class="sch-su-title">🛠️ Server Updates</span>
+        <span class="sch-su-countdown-pill ${lead.isLive ? 'is-live' : ''}">${list.length} ${list.length === 1 ? 'UPDATE' : 'UPDATES'}</span>
+      </div>
+      <div class="sch-su-list">
+        ${itemsHtml}
+      </div>
+    </section>
+  `;
+};
+
+window.renderHomeServerUpdateBannerHtml = (updates) => {
+  const list = Array.isArray(updates) ? updates : [];
+  const urgent = list.find(u => u.isLive || u.isWithin24h);
+  if (!urgent) return '';
+  const leadText = urgent.isLive
+    ? `🛠️ <strong>${escapeHTML(urgent.title)}</strong> is LIVE now`
+    : `🛠️ <strong>${escapeHTML(urgent.title)}</strong> ${escapeHTML(urgent.shortCountdown)}${urgent.localStartShort ? ` (${escapeHTML(urgent.localStartShort)})` : ''}`;
+  const tail = urgent.notes ? ` • ${escapeHTML(urgent.notes)}` : '';
+  return `
+    <button type="button" id="homeServerUpdateBanner" class="home-su-banner" onclick="views.schedule && views.schedule()">
+      <span class="home-su-banner-text">${leadText}${tail}</span>
+      <span class="home-su-banner-arrow">→</span>
+    </button>
+  `;
+};
+
 window.getUnifiedScheduleEvents = () => {
   const events = [];
   const seenKeys = new Set();
@@ -48371,7 +48545,7 @@ window.resetBearTrapEvent = async () => {
       const myGid = activeUser.gameId ? String(activeUser.gameId).trim() : '';
       const myName = (myGid && window.idToNameMap && window.idToNameMap[myGid]) || activeUser.chiefName || activeUser.name || activeUser.displayName || 'Chief';
 
-      const [data, sheetWos, attSnap, sdLiveSnap, sdMetaSnap, btDonSnap, mercBossData, champMatchData] = await Promise.all([
+      const [data, sheetWos, attSnap, sdLiveSnap, sdMetaSnap, btDonSnap, mercBossData, champMatchData, suSnap] = await Promise.all([
         fetchSheet('News').catch(() => null),
         fetchSheet('WhiteOut Survival').catch(() => null),
         (typeof window.fetchAccountAttendanceSnapshot === 'function' ? window.fetchAccountAttendanceSnapshot(myGid, myName).catch(() => null) : Promise.resolve(null)),
@@ -48379,8 +48553,12 @@ window.resetBearTrapEvent = async () => {
         get(ref(db, 'showdown_meta')).catch(() => null),
         get(ref(db, 'beartrap_donations')).catch(() => null),
         (typeof window.fetchMercenaryBossProgress === 'function' ? window.fetchMercenaryBossProgress().catch(() => null) : Promise.resolve(null)),
-        (typeof window.fetchChampionshipMatchups === 'function' ? window.fetchChampionshipMatchups().catch(() => null) : Promise.resolve(null))
+        (typeof window.fetchChampionshipMatchups === 'function' ? window.fetchChampionshipMatchups().catch(() => null) : Promise.resolve(null)),
+        get(ref(db, 'schedule_live/serverUpdates')).catch(() => null)
       ]);
+      const homeServerUpdatesRaw = (suSnap && suSnap.exists && suSnap.exists()) ? suSnap.val() : (window._cachedServerUpdates || []);
+      const homeServerUpdates = (typeof window.parseServerUpdatesList === 'function') ? window.parseServerUpdatesList(homeServerUpdatesRaw) : [];
+      const homeServerUpdateBannerHtml = (typeof window.renderHomeServerUpdateBannerHtml === 'function') ? window.renderHomeServerUpdateBannerHtml(homeServerUpdates) : '';
       
       const allEvents = (typeof window.getUnifiedScheduleEvents === 'function') ? window.getUnifiedScheduleEvents() : [];
       let now = new Date();
@@ -48722,7 +48900,7 @@ window.resetBearTrapEvent = async () => {
         `;
       }
 
-      app.innerHTML = `<div class="home-hybrid-stack">${onboardingBannerHtml}${countdownHtml}${myChecklistHtml}${livePulseHtml}
+      app.innerHTML = `<div class="home-hybrid-stack">${onboardingBannerHtml}${homeServerUpdateBannerHtml}${countdownHtml}${myChecklistHtml}${livePulseHtml}
         <section id="homeNewsBox" class="card lb-section-box lb-accent-amber">
           <div class="lb-section-head">
             <span class="lb-section-title">📢 Alliance News</span>
@@ -51779,6 +51957,12 @@ window.resetBearTrapEvent = async () => {
 
            // ── Query Master Unified Events Resolver ──
            const allUnifiedEvents = (typeof window.getUnifiedScheduleEvents === 'function') ? window.getUnifiedScheduleEvents() : [];
+           const serverUpdatesList = (typeof window.parseServerUpdatesList === 'function')
+             ? window.parseServerUpdatesList((liveSched && liveSched.serverUpdates) ? liveSched.serverUpdates : (window._cachedServerUpdates || []))
+             : [];
+           const serverUpdatesCardHtml = (typeof window.renderServerUpdatesCardHtml === 'function')
+             ? window.renderServerUpdatesCardHtml(serverUpdatesList)
+             : '';
 
            allUnifiedEvents.forEach(ev => {
              const evUtcY = ev.start.getUTCFullYear();
@@ -52090,7 +52274,7 @@ window.resetBearTrapEvent = async () => {
       // ── 4. Final render ──
       contentDiv.innerHTML = `
         <div class="card" style="background:var(--card-bg);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:16px;padding:24px;animation:fadeIn 0.3s ease;">
-
+          ${serverUpdatesCardHtml}
           <div style="background:var(--bg-main);border:1px solid var(--border);border-radius:12px;padding:16px;">
             ${sectionPill('⏰','Events Today','#60a5fa','rgba(96,165,250,0.12)')}
             ${todaySectionContent}
@@ -55578,6 +55762,18 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
   const currentRewards = [...(liveData.rewards || [])];
   const currentAllWeek = [...(liveData.allWeek || [])];
   const currentHolidays = [...(liveData.holidays || [])];
+  let currentServerUpdates = Array.isArray(liveData.serverUpdates)
+    ? [...liveData.serverUpdates]
+    : (liveData.serverUpdates && typeof liveData.serverUpdates === 'object' ? Object.values(liveData.serverUpdates).filter(Boolean) : []);
+  if (currentServerUpdates.length === 0) {
+    try {
+      const suSnap = await get(ref(db, 'schedule_live/serverUpdates'));
+      if (suSnap && suSnap.exists && suSnap.exists()) {
+        const sv = suSnap.val();
+        currentServerUpdates = Array.isArray(sv) ? sv.filter(Boolean) : Object.values(sv || {}).filter(Boolean);
+      }
+    } catch (_) {}
+  }
 
   let customPresets = [];
   try {
@@ -55708,6 +55904,9 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
           </button>
           <button id="schTabBtnCats" style="padding:8px 14px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; background:${activeModalTab === 'cats' ? 'var(--accent)' : 'var(--bg-main)'}; color:${activeModalTab === 'cats' ? '#fff' : 'var(--text-muted)'}; transition:0.2s;">
             📋 Category Lists
+          </button>
+          <button id="schTabBtnServerUpdates" style="padding:8px 14px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; background:${activeModalTab === 'server_updates' ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'var(--bg-main)'}; color:${activeModalTab === 'server_updates' ? '#fff' : '#fbbf24'}; transition:0.2s;">
+            🛠️ Server Updates (${currentServerUpdates.length})
           </button>
         </div>
         ${activeModalTab === 'search' ? `
@@ -56096,7 +56295,7 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
               </tbody>
             </table>
           </div>
-        ` : `
+        ` : activeModalTab === 'cats' ? `
           <!-- Category Lists Tab -->
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:14px;">
             <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:14px;">
@@ -56116,7 +56315,55 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
               <textarea id="schCatHolidays" rows="5" style="width:100%; padding:10px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-family:monospace; font-size:12px; box-sizing:border-box;">${currentHolidays.join('\n')}</textarea>
             </div>
           </div>
-        `}
+        ` : ''}
+        ${activeModalTab === 'server_updates' ? `
+          <div id="schServerUpdatesEditorPanel" style="display:flex; flex-direction:column; gap:14px;">
+            <div style="background:var(--bg-main); border:1px solid rgba(245,158,11,0.35); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
+              <div style="font-weight:800; font-size:14px; color:#fbbf24;">+ Add Server Update</div>
+              <div>
+                <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">Title</label>
+                <input id="suTitleInput" type="text" placeholder="Game Patch &amp; Maintenance" style="width:100%; padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px;">
+                <div>
+                  <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">Date (UTC)</label>
+                  <input id="suDateInput" type="date" value="${new Date().toISOString().slice(0, 10)}" style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+                </div>
+                <div>
+                  <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">UTC Start</label>
+                  <input id="suUtcStartInput" type="time" value="07:00" style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+                </div>
+                <div>
+                  <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">UTC End</label>
+                  <input id="suUtcEndInput" type="time" value="09:00" style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+                </div>
+              </div>
+              <div>
+                <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">Notes (Optional)</label>
+                <input id="suNotesInput" type="text" placeholder="2h downtime — pop shields before rally!" style="width:100%; padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:2px;">
+                <label style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; color:#6ee7b7; cursor:pointer;">
+                  <input id="suNotifyBellToggle" type="checkbox" checked style="width:16px; height:16px; accent-color:#10b981; cursor:pointer;" />
+                  <span>🔔 Notify Bell Alerts</span>
+                </label>
+                <button type="button" id="suSaveBtn" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:9px 18px; border-radius:8px; font-weight:800; font-size:13px; cursor:pointer; box-shadow:0 3px 10px rgba(16,185,129,0.3);">Save Update</button>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${currentServerUpdates.length === 0 ? `<div style="padding:14px; text-align:center; color:var(--text-muted); font-size:12.5px; border:1px dashed var(--border); border-radius:10px;">No scheduled server updates yet.</div>` : currentServerUpdates.map((u, i) => `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:10px 12px;">
+                  <div style="min-width:0;">
+                    <div style="font-weight:700; font-size:13px; color:var(--text-main);">🛠️ ${escapeHTML(u.title || 'Server Update')}</div>
+                    <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${escapeHTML(u.date || '')} • ${escapeHTML(u.utcStart || '')}–${escapeHTML(u.utcEnd || '')} UTC${u.notifyBell ? ' • 🔔 Bell Alert' : ''}</div>
+                    ${u.notes ? `<div style="font-size:11.5px; color:#fbbf24; margin-top:2px;">⚠️ ${escapeHTML(u.notes)}</div>` : ''}
+                  </div>
+                  <button type="button" class="su-delete-btn" data-su-idx="${i}" data-su-id="${escapeHTML(u.id || '')}" style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.4); color:#fca5a5; border-radius:8px; padding:5px 10px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">✕</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
 
       <!-- Modal Footer Controls -->
@@ -56126,7 +56373,7 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
         </div>
         <div style="display:flex; gap:10px;">
           <button id="schCancelBtn" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-muted); padding:8px 16px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:bold;">Close</button>
-          ${activeModalTab !== 'search' ? `
+          ${activeModalTab !== 'search' && activeModalTab !== 'server_updates' ? `
             <button id="schSaveBtn" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:8px 20px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">💾 Save Custom Lists</button>
           ` : ''}
         </div>
@@ -56140,6 +56387,74 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
     modal.querySelector('#schTabBtnTimed')?.addEventListener('click', () => { activeModalTab = 'timed'; renderModalContent(); });
     modal.querySelector('#schTabBtnSearch')?.addEventListener('click', () => { activeModalTab = 'search'; renderModalContent(); });
     modal.querySelector('#schTabBtnCats')?.addEventListener('click', () => { activeModalTab = 'cats'; renderModalContent(); });
+    modal.querySelector('#schTabBtnServerUpdates')?.addEventListener('click', () => { activeModalTab = 'server_updates'; renderModalContent(); });
+
+    modal.querySelector('#suSaveBtn')?.addEventListener('click', async () => {
+      const title = (modal.querySelector('#suTitleInput')?.value || '').trim();
+      const date = (modal.querySelector('#suDateInput')?.value || '').trim();
+      const utcStart = (modal.querySelector('#suUtcStartInput')?.value || '07:00').trim();
+      const utcEnd = (modal.querySelector('#suUtcEndInput')?.value || '09:00').trim();
+      const notes = (modal.querySelector('#suNotesInput')?.value || '').trim();
+      const notifyBell = Boolean(modal.querySelector('#suNotifyBellToggle')?.checked);
+      if (!title || !date) {
+        if (window.showToast) window.showToast('Title and Date are required.', 'error');
+        return;
+      }
+      const newItem = {
+        id: 'su_' + Date.now(),
+        title,
+        date,
+        utcStart,
+        utcEnd,
+        notes,
+        notifyBell,
+        createdAt: Date.now()
+      };
+      currentServerUpdates.push(newItem);
+      try {
+        await set(ref(db, 'schedule_live/serverUpdates'), currentServerUpdates);
+        window._cachedServerUpdates = [...currentServerUpdates];
+        if (notifyBell) {
+          const alertId = `server_update_${newItem.id}`;
+          const authorName = (activeUser && (activeUser.chiefName || activeUser.name)) || 'Admin';
+          await set(ref(db, `broadcastAlerts/${alertId}`), {
+            id: alertId,
+            title: `🛠️ Server Update: ${title}`,
+            message: `${notes ? notes + ' • ' : ''}${date} ${utcStart}–${utcEnd} UTC`,
+            timestamp: Date.now(),
+            author: authorName,
+            alertType: 'server_update'
+          }).catch(() => null);
+        }
+        if (window.showToast) window.showToast('🛠️ Server Update saved!', 'success');
+        if (document.getElementById('schedule-content') && views.schedule) views.schedule();
+        renderModalContent();
+      } catch (err) {
+        if (window.showToast) window.showToast('Failed to save server update: ' + (err.message || err), 'error');
+      }
+    });
+
+    modal.querySelectorAll('.su-delete-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const idx = parseInt(btn.getAttribute('data-su-idx'), 10);
+        const delId = btn.getAttribute('data-su-id') || '';
+        if (!Number.isNaN(idx) && idx >= 0 && idx < currentServerUpdates.length) {
+          currentServerUpdates.splice(idx, 1);
+          try {
+            await set(ref(db, 'schedule_live/serverUpdates'), currentServerUpdates);
+            window._cachedServerUpdates = [...currentServerUpdates];
+            if (delId) {
+              await remove(ref(db, `broadcastAlerts/server_update_${delId}`)).catch(() => null);
+            }
+            if (window.showToast) window.showToast('Server update removed.', 'info');
+            if (document.getElementById('schedule-content') && views.schedule) views.schedule();
+            renderModalContent();
+          } catch (err) {
+            if (window.showToast) window.showToast('Failed to delete update: ' + (err.message || err), 'error');
+          }
+        }
+      });
+    });
 
     // Search Input (preserves focus & cursor position)
     const searchInputEl = modal.querySelector('#schSearchQuery');
@@ -58360,7 +58675,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.68";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.69";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

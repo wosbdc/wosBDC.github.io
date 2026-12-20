@@ -1,15 +1,16 @@
 {
-  "version": "3.4.68",
+  "version": "3.4.69",
   "releaseDate": "2026-12-19",
   "forceReload": true,
-  "title": "What's New in v3.4.68",
+  "title": "What's New in v3.4.69",
   "notes": [
-    "Redesigned Polar Terror Leaderboard into compact Option A cards",
-    "Added live Missed Days pills to Polar Terror Leaderboard"
+    "Added timed Server Updates category to Schedule & Editor",
+    "Wired Server Updates to Bell Alerts and Home warnings"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.68",
+    "version": "3.4.69",
     "latestChanges": [
+      "v3.4.69: Added Option 1 timed Server Updates category to Schedule, Editor, Home warnings, and Bell Alerts",
       "v3.4.68: Redesigned Polar Terror Leaderboard into Option A compact cards with live Missed Days pills",
       "v3.4.67: Fixed Fire Crystal badge icons loading immediately without clicking",
       "v3.4.66: Added editable Managed Events & Roles pills in Edit Player Drawer for R4/R5 staff",

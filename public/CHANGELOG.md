@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.69] - 2026-12-19
+- 🛠️ Added timed Server Updates category to Schedule & Editor
+- 🔔 Wired Server Updates to Bell Alerts and Home warnings
+
 ## [3.4.68] - 2026-12-19
 - 🏆 Redesigned Polar Terror Leaderboard into compact Option A cards
 - ❌ Added live Missed Days pills to Polar Terror Leaderboard
