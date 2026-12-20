@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.70] - 2026-12-20
+- ⚡ Slashed Firebase bandwidth by caching avatars and roster
+- 🛡️ Restricted live bot and activity streams to staff
+
 ## [3.4.69] - 2026-12-19
 - 🛠️ Added timed Server Updates category to Schedule & Editor
 - 🔔 Wired Server Updates to Bell Alerts and Home warnings

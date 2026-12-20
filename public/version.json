@@ -1,15 +1,16 @@
 {
-  "version": "3.4.69",
-  "releaseDate": "2026-12-19",
-  "forceReload": true,
-  "title": "What's New in v3.4.69",
+  "version": "3.4.70",
+  "releaseDate": "2026-12-20",
+  "forceReload": false,
+  "title": "What's New in v3.4.70",
   "notes": [
-    "Added timed Server Updates category to Schedule & Editor",
-    "Wired Server Updates to Bell Alerts and Home warnings"
+    "Slashed Firebase bandwidth by caching avatars and roster",
+    "Restricted live bot and activity streams to staff"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.69",
+    "version": "3.4.70",
     "latestChanges": [
+      "v3.4.70: Slashed Firebase bandwidth by caching avatars/roster and gating bot/activity streams to staff",
       "v3.4.69: Added Option 1 timed Server Updates category to Schedule, Editor, Home warnings, and Bell Alerts",
       "v3.4.68: Redesigned Polar Terror Leaderboard into Option A compact cards with live Missed Days pills",
       "v3.4.67: Fixed Fire Crystal badge icons loading immediately without clicking",

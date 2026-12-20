@@ -8512,11 +8512,38 @@ onValue(ref(db, 'config/admins'), (snap) => {
   if (document.querySelector('.staff-grid')) views.staff();
 });
 
-onValue(ref(db, 'avatars'), (snap) => {
-  avatarMap = snap.val() || {};
-  if (document.querySelector('.staff-grid')) views.staff();
-  if (document.querySelector('.r4-grid')) views.roster();
-});
+// Session-cached one-time fetch for avatars (replaces heavy global onValue broadcast stream)
+window.loadAvatarsOnce = async (force = false) => {
+  const CACHE_KEY = 'wos_avatars_cache_v1';
+  const TTL_MS = 5 * 60 * 1000;
+  if (!force) {
+    try {
+      const raw = sessionStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.ts && (Date.now() - parsed.ts < TTL_MS) && parsed.data && typeof parsed.data === 'object') {
+          avatarMap = parsed.data;
+          if (document.querySelector('.staff-grid')) views.staff();
+          if (document.querySelector('.r4-grid')) views.roster();
+          return avatarMap;
+        }
+      }
+    } catch (_) {}
+  }
+  try {
+    const snap = await get(ref(db, 'avatars'));
+    avatarMap = (snap && snap.exists && snap.exists()) ? (snap.val() || {}) : {};
+    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: avatarMap })); } catch (_) {}
+    if (document.querySelector('.staff-grid')) views.staff();
+    if (document.querySelector('.r4-grid')) views.roster();
+  } catch (e) {
+    console.warn('loadAvatarsOnce error:', e);
+  }
+  return avatarMap;
+};
+if (!window.__WOS_AUTO_SLEEP__) {
+  setTimeout(() => { if (!window.__WOS_AUTO_SLEEP__) window.loadAvatarsOnce(); }, 0);
+}
 
 window.getAvatarUrl = (gameId, name = '', background = '06b6d4') => {
     if (gameId && avatarMap && avatarMap[gameId]) {
@@ -8540,20 +8567,8 @@ onValue(ref(db, 'broadcastAlerts'), (snap) => {
   }
 });
 
-// Realtime listener for live roster and token health updates from Central Command
-onValue(ref(db, 'roster_live'), () => {
-  if (typeof window.invalidateMemberCaches === 'function') {
-    window.invalidateMemberCaches({ refreshView: false });
-  } else {
-    window.rosterCache = null;
-  }
-  if (typeof window.updateNewMemberBadge === 'function') {
-    window.updateNewMemberBadge();
-  }
-  if (document.querySelector('.roster-view-container') && typeof views.roster === 'function') {
-    views.roster();
-  }
-});
+// Removed eager global roster_live onValue() stream (35.4 KB broadcast storm per edit).
+// Roster & member views fetch fresh data on demand via fetchRoster() and invalidateMemberCaches().
 
 // Realtime listener for live Bot Operations Telemetry
 window.latestBotStatus = {
@@ -8918,43 +8933,59 @@ window.isAllianceBotOrActive = (bot, activeAccount = '', cooldownAccount = '') =
 };
 
 let _lastBotBadgeOfflineState = null;
-onValue(ref(db, 'bot_status'), (snap) => {
-  if (snap.exists()) {
-    const val = snap.val();
-    window.latestBotStatus = { ...window.latestBotStatus, ...val, receivedAt: Date.now() };
-    if (val.fleet && Array.isArray(val.fleet) && val.fleet.length > 0) {
-      const activeAcc = val.activeAccount || (val.isExecutingTasks === false && !val.activeAccount ? '' : (val.account || ''));
-      const coolAcc = val.cooldownAccount || '';
-      const liveFiltered = val.fleet
-        .filter(f => window.isAllianceBotOrActive(f, activeAcc, coolAcc))
-        .map(f => window.normalizeDynamicBotEntry(f));
-      if (liveFiltered.length > 0) {
-        window.ALLIANCE_BOT_ROSTER = liveFiltered;
-      }
-      val.fleet.forEach(f => {
-        if (f && f.name && (f.lastActiveEpoch || f.lastActiveTime) && typeof window.recordBotLastActiveTime === 'function') {
-          window.recordBotLastActiveTime(f.name, f.lastActiveEpoch, f.lastActiveTime);
-        }
-      });
-    }
-    const fleetHasActive = Array.isArray(val.fleet) && val.fleet.some(f => (f.status || '').toUpperCase() === 'ACTIVE');
-    const isIdlePayload = Boolean(val.isExecutingTasks === false && !val.activeAccount && (/idle|standby/i.test(val.activeStage || '') || (Array.isArray(val.fleet) && val.fleet.length > 0 && !fleetHasActive)));
-    const liveActAcc = isIdlePayload ? '' : (val.activeAccount || (val.status === 'ACTIVE' ? val.account : ''));
-    if (liveActAcc && !val.isOffline && val.serverOnline !== false && val.status !== 'OFFLINE' && typeof window.recordBotLastActiveTime === 'function') {
-      window.recordBotLastActiveTime(liveActAcc, Math.floor(Date.now() / 1000));
-    }
-    if (typeof window.updateBotOperationsRadarDom === 'function') {
-      window.updateBotOperationsRadarDom();
-    }
-    const nextOffline = Boolean(val.isOffline || val.serverOnline === false || val.status === 'OFFLINE');
-    if (_lastBotBadgeOfflineState !== nextOffline) {
-      _lastBotBadgeOfflineState = nextOffline;
-      if (typeof window.updateNewMemberBadge === 'function') {
-        window.updateNewMemberBadge();
-      }
-    }
+window._botStatusUnsub = null;
+window.teardownBotStatusSubscription = () => {
+  if (typeof window._botStatusUnsub === 'function') {
+    try { window._botStatusUnsub(); } catch (_) {}
   }
-});
+  window._botStatusUnsub = null;
+};
+window.ensureBotStatusSubscription = () => {
+  if (window._botStatusUnsub || window.__WOS_AUTO_SLEEP__) return;
+  const u = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : window.currentUser;
+  const isStaff = Boolean(u && (
+    (typeof window.isAdminUser === 'function' && window.isAdminUser(u)) ||
+    (typeof window.getAdminLevel === 'function' && ['R5', 'R4'].includes(window.getAdminLevel(u)))
+  ));
+  if (!isStaff) return;
+  window._botStatusUnsub = onValue(ref(db, 'bot_status'), (snap) => {
+    if (snap.exists()) {
+      const val = snap.val();
+      window.latestBotStatus = { ...window.latestBotStatus, ...val, receivedAt: Date.now() };
+      if (val.fleet && Array.isArray(val.fleet) && val.fleet.length > 0) {
+        const activeAcc = val.activeAccount || (val.isExecutingTasks === false && !val.activeAccount ? '' : (val.account || ''));
+        const coolAcc = val.cooldownAccount || '';
+        const liveFiltered = val.fleet
+          .filter(f => window.isAllianceBotOrActive(f, activeAcc, coolAcc))
+          .map(f => window.normalizeDynamicBotEntry(f));
+        if (liveFiltered.length > 0) {
+          window.ALLIANCE_BOT_ROSTER = liveFiltered;
+        }
+        val.fleet.forEach(f => {
+          if (f && f.name && (f.lastActiveEpoch || f.lastActiveTime) && typeof window.recordBotLastActiveTime === 'function') {
+            window.recordBotLastActiveTime(f.name, f.lastActiveEpoch, f.lastActiveTime);
+          }
+        });
+      }
+      const fleetHasActive = Array.isArray(val.fleet) && val.fleet.some(f => (f.status || '').toUpperCase() === 'ACTIVE');
+      const isIdlePayload = Boolean(val.isExecutingTasks === false && !val.activeAccount && (/idle|standby/i.test(val.activeStage || '') || (Array.isArray(val.fleet) && val.fleet.length > 0 && !fleetHasActive)));
+      const liveActAcc = isIdlePayload ? '' : (val.activeAccount || (val.status === 'ACTIVE' ? val.account : ''));
+      if (liveActAcc && !val.isOffline && val.serverOnline !== false && val.status !== 'OFFLINE' && typeof window.recordBotLastActiveTime === 'function') {
+        window.recordBotLastActiveTime(liveActAcc, Math.floor(Date.now() / 1000));
+      }
+      if (typeof window.updateBotOperationsRadarDom === 'function') {
+        window.updateBotOperationsRadarDom();
+      }
+      const nextOffline = Boolean(val.isOffline || val.serverOnline === false || val.status === 'OFFLINE');
+      if (_lastBotBadgeOfflineState !== nextOffline) {
+        _lastBotBadgeOfflineState = nextOffline;
+        if (typeof window.updateNewMemberBadge === 'function') {
+          window.updateNewMemberBadge();
+        }
+      }
+    }
+  });
+};
 
 // ── Global Website-Level Auto-Sleep Bandwidth Shield (v3.4.0) ──
 // Drops unattended tabs (hidden >60s or visible idle >15m) to 0 KB/sec Firebase & polling bandwidth.
@@ -9971,6 +10002,12 @@ window.teardownUserRealtimeSync = () => {
     try { window._userRealtimeUnsub(); } catch (_) {}
   }
   window._userRealtimeUnsub = null;
+  if (typeof window.teardownBotStatusSubscription === 'function') {
+    window.teardownBotStatusSubscription();
+  }
+  if (typeof window.teardownActivityLiveSubscription === 'function') {
+    window.teardownActivityLiveSubscription();
+  }
   if (!document.getElementById('ptLeaderboardCard') && typeof window.unmountPolarTerrorsLeaderboardLive === 'function') {
     window.unmountPolarTerrorsLeaderboardLive();
   }
@@ -9998,47 +10035,58 @@ window.setupUserRealtimeSync = (uid) => {
   });
 };
 
-// Global Realtime Master Listener for Live Event Status across all devices
+// Scoped Realtime Listener for Live Event Status (strictly R4/R5 staff trackers — zero broadcast to regular members)
 let _isFirstActivityLoad = true;
-onValue(ref(db, 'activity_live'), async (snap) => {
-  // Skip full-page re-renders and cache clearing while the user is actively clicking/toggling locally
-  if (window._isLocalToggleActive) {
-    return;
+window._activityLiveUnsub = null;
+window.teardownActivityLiveSubscription = () => {
+  if (typeof window._activityLiveUnsub === 'function') {
+    try { window._activityLiveUnsub(); } catch (_) {}
   }
+  window._activityLiveUnsub = null;
+  _isFirstActivityLoad = true;
+};
+window.ensureActivityLiveSubscription = () => {
+  if (window._activityLiveUnsub || window.__WOS_AUTO_SLEEP__) return;
+  window._activityLiveUnsub = onValue(ref(db, 'activity_live'), async (snap) => {
+    // Skip full-page re-renders and cache clearing while the user is actively clicking/toggling locally
+    if (window._isLocalToggleActive) {
+      return;
+    }
 
-  if (typeof window.clearAllEventCaches === 'function') {
-    window.clearAllEventCaches();
-  }
+    if (typeof window.clearAllEventCaches === 'function') {
+      window.clearAllEventCaches();
+    }
 
-  if (_isFirstActivityLoad) {
-    _isFirstActivityLoad = false;
-    return;
-  }
+    if (_isFirstActivityLoad) {
+      _isFirstActivityLoad = false;
+      return;
+    }
 
-  // 1. If Polar Terrors Tracker page is currently open
-  if (document.getElementById('ptTableBody') || document.getElementById('pt-yes-count')) {
-    if (typeof views.polarTerrorsAdmin === 'function') await views.polarTerrorsAdmin();
-  }
-  // 2. If Alliance Championship Tracker page is currently open
-  else if (document.getElementById('champTableBody') || document.getElementById('champ-yes-count')) {
-    if (typeof views.championshipAdmin === 'function') await views.championshipAdmin();
-  }
-  // 3. If Mercenary Prestige Tracker page is currently open
-  else if (document.getElementById('mercTableBody') || document.getElementById('merc-yes-count')) {
-    if (typeof views.mercenaryAdmin === 'function') await views.mercenaryAdmin();
-  }
+    // 1. If Polar Terrors Tracker page is currently open
+    if (document.getElementById('ptTableBody') || document.getElementById('pt-yes-count')) {
+      if (typeof views.polarTerrorsAdmin === 'function') await views.polarTerrorsAdmin();
+    }
+    // 2. If Alliance Championship Tracker page is currently open
+    else if (document.getElementById('champTableBody') || document.getElementById('champ-yes-count')) {
+      if (typeof views.championshipAdmin === 'function') await views.championshipAdmin();
+    }
+    // 3. If Mercenary Prestige Tracker page is currently open
+    else if (document.getElementById('mercTableBody') || document.getElementById('merc-yes-count')) {
+      if (typeof views.mercenaryAdmin === 'function') await views.mercenaryAdmin();
+    }
 
-  // 4. If Activity Matrix subtab is active in Admin Hub
-  const matrixSubtab = document.getElementById('subtab-activity-matrix');
-  if (matrixSubtab && matrixSubtab.style.display !== 'none') {
-    if (typeof window.loadActivityMatrix === 'function') await window.loadActivityMatrix();
-  }
+    // 4. If Activity Matrix subtab is active in Admin Hub
+    const matrixSubtab = document.getElementById('subtab-activity-matrix');
+    if (matrixSubtab && matrixSubtab.style.display !== 'none') {
+      if (typeof window.loadActivityMatrix === 'function') await window.loadActivityMatrix();
+    }
 
-  // 5. If a Player Profile card is currently open
-  if (window.currentRosterChiefName && typeof window.renderCardForChief === 'function') {
-    await window.renderCardForChief(window.currentRosterChiefName);
-  }
-});
+    // 5. If a Player Profile card is currently open
+    if (window.currentRosterChiefName && typeof window.renderCardForChief === 'function') {
+      await window.renderCardForChief(window.currentRosterChiefName);
+    }
+  });
+};
 
 window.unlinkAltAccountPrompt = async (gid) => {
     const confirmed = await window.customConfirm(`Are you sure you want to unlink Game ID ${gid}?`);
@@ -36104,6 +36152,7 @@ const views = {
     `;
   },
   admin: async (initialTab) => {
+    if (typeof window.ensureBotStatusSubscription === 'function') window.ensureBotStatusSubscription();
     try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (_) {}
     const navbar = document.querySelector('.navbar');
     if (navbar) navbar.style.display = 'block';
@@ -43029,6 +43078,7 @@ const views = {
   },
 
   championshipAdmin: async (activeTab = null) => {
+    if (typeof window.ensureActivityLiveSubscription === 'function') window.ensureActivityLiveSubscription();
     const app = document.getElementById('app');
     if (!app) return;
 
@@ -44448,6 +44498,7 @@ const views = {
 
   
   polarTerrorsAdmin: async () => {
+    if (typeof window.ensureActivityLiveSubscription === 'function') window.ensureActivityLiveSubscription();
     const app = document.getElementById('app');
     if (!app) return;
 
@@ -45260,6 +45311,7 @@ const views = {
     }
   },
   mercenaryAdmin: async () => {
+    if (typeof window.ensureActivityLiveSubscription === 'function') window.ensureActivityLiveSubscription();
     const app = document.getElementById('app');
     if (!app) return;
 
@@ -58675,7 +58727,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.69";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.70";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

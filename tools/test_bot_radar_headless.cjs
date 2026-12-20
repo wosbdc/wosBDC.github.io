@@ -116,7 +116,7 @@ function runStaticVerification() {
   assert(code.includes('window.handleFirebaseVisibilityChange ='), 'main.js must expose handleFirebaseVisibilityChange guard');
   assert(code.includes('window._bearTrapLogUnsubs'), 'main.js must track and unsubscribe bearTrapLog listeners');
   const avatarListeners = code.match(/onValue\s*\(\s*ref\s*\(\s*db\s*,\s*['"]avatars['"]\s*\)/g) || [];
-  assert.strictEqual(avatarListeners.length, 1, `Expected 1 global avatars listener, found ${avatarListeners.length}`);
+  assert.strictEqual(avatarListeners.length, 0, `Expected 0 global avatars onValue listeners (cached 1-time get), found ${avatarListeners.length}`);
   console.log('  ✅ Hidden-tab goOffline/goOnline guard and deduplicated listeners verified.');
 
   console.log('\n🎉 ALL STATIC & STRUCTURAL ASSERTIONS PASSED 100%!\n');
