@@ -6991,9 +6991,9 @@ body.user-signed-in .mah-signin-btn {
   display: inline-flex;
   gap: 4px;
   padding: 3px;
-  border-radius: 12px;
-  background: rgba(15, 10, 30, 0.85);
-  border: 1px solid rgba(168, 85, 247, 0.28);
+  border-radius: 10px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
 }
 
 .cal-layout-btn {
@@ -7017,9 +7017,9 @@ body.user-signed-in .mah-signin-btn {
 }
 
 .cal-layout-btn.is-active {
-  background: linear-gradient(135deg, rgba(236, 72, 153, 0.34), rgba(139, 92, 246, 0.42));
+  background: var(--accent);
   color: #fff;
-  box-shadow: 0 2px 10px rgba(236, 72, 153, 0.28);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
 
 .cal-day-strip {
@@ -7044,8 +7044,8 @@ body.user-signed-in .mah-signin-btn {
   max-width: 112px;
   padding: 10px 6px 8px;
   border-radius: 14px;
-  background: rgba(15, 10, 30, 0.78);
-  border: 1px solid rgba(168, 85, 247, 0.24);
+  background: var(--bg-main);
+  border: 1px solid var(--border);
   color: var(--text-muted);
   display: flex;
   flex-direction: column;
@@ -7057,19 +7057,19 @@ body.user-signed-in .mah-signin-btn {
 }
 
 .cal-day-pill:hover {
-  border-color: rgba(168, 85, 247, 0.5);
-  color: #e2e8f0;
+  border-color: var(--accent);
+  color: var(--text-main);
 }
 
 .cal-day-pill.is-today {
-  border-color: rgba(16, 185, 129, 0.5);
+  border-color: rgba(16, 185, 129, 0.55);
 }
 
 .cal-day-pill.is-active {
-  background: linear-gradient(145deg, rgba(236, 72, 153, 0.28), rgba(139, 92, 246, 0.34));
-  border-color: #ec4899;
+  background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
-  box-shadow: 0 4px 16px rgba(236, 72, 153, 0.32);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 
 .cal-pill-dow {
@@ -7108,8 +7108,9 @@ body.user-signed-in .mah-signin-btn {
 
 .cal-day-panel {
   display: none;
-  background: rgba(18, 12, 34, 0.88);
-  border: 1px solid rgba(168, 85, 247, 0.26);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
   border-radius: 16px;
   padding: 16px;
   box-sizing: border-box;
@@ -7200,9 +7201,9 @@ body.user-signed-in .mah-signin-btn {
 .cal-ev-row {
   padding: 10px 12px;
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3.5px solid var(--cat-accent, #38bdf8);
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--cat-accent, var(--accent));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7213,8 +7214,7 @@ body.user-signed-in .mah-signin-btn {
 }
 
 .cal-ev-row:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(168, 85, 247, 0.35);
+  border-color: var(--accent);
 }
 
 .cal-pill-list {
@@ -7260,8 +7260,9 @@ body.user-signed-in .mah-signin-btn {
 .cal-timeline-wrap {
   display: flex;
   flex-direction: column;
-  background: rgba(18, 12, 34, 0.88);
-  border: 1px solid rgba(168, 85, 247, 0.26);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
   border-radius: 16px;
   overflow: hidden;
   width: 100%;
@@ -7335,20 +7336,20 @@ body.user-signed-in .mah-signin-btn {
 .cal-tl-row {
   padding: 8px 10px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-left: 3.5px solid var(--cat-accent, #38bdf8);
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--cat-accent, var(--accent));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   cursor: pointer;
   min-width: 0;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .cal-tl-row:hover {
-  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--accent);
 }
 
 .cal-tl-row.is-su {
@@ -7373,9 +7374,9 @@ body.user-signed-in .mah-signin-btn {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
-  background: rgba(234, 179, 8, 0.14);
-  border: 1px solid rgba(234, 179, 8, 0.35);
-  color: #fde047;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+  color: #10b981;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -7397,9 +7398,9 @@ body.user-signed-in .mah-signin-btn {
 }
 
 .sch-tools-btn {
-  background: rgba(255, 255, 255, 0.06);
-  color: #e2e8f0;
-  border: 1px solid rgba(168, 85, 247, 0.35);
+  background: var(--bg-main);
+  color: var(--text-main);
+  border: 1px solid var(--border);
   border-radius: 9px;
   padding: 6px 10px;
   font-size: 14px;
@@ -7411,12 +7412,12 @@ body.user-signed-in .mah-signin-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .sch-tools-btn:hover {
-  background: rgba(168, 85, 247, 0.22);
-  border-color: rgba(168, 85, 247, 0.6);
+  border-color: var(--accent);
+  color: #fff;
 }
 
 .sch-tools-menu {
@@ -7427,8 +7428,8 @@ body.user-signed-in .mah-signin-btn {
   min-width: 185px;
   padding: 6px;
   border-radius: 12px;
-  background: rgba(18, 12, 34, 0.98);
-  border: 1px solid rgba(168, 85, 247, 0.42);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
   z-index: 900;
   flex-direction: column;
@@ -7450,7 +7451,7 @@ body.user-signed-in .mah-signin-btn {
   border-radius: 8px;
   border: none;
   background: transparent;
-  color: #e2e8f0;
+  color: var(--text-main);
   font-size: 12.5px;
   font-weight: 600;
   text-decoration: none;
@@ -7460,7 +7461,7 @@ body.user-signed-in .mah-signin-btn {
 }
 
 .sch-tools-item:hover {
-  background: rgba(168, 85, 247, 0.22);
+  background: rgba(255, 255, 255, 0.08);
   color: #fff;
 }
 

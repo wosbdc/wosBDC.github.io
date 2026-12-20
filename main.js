@@ -52688,19 +52688,19 @@ window.resetBearTrapEvent = async () => {
       const getCatMeta = (cat) => {
         const catLower = String(cat || '').toLowerCase();
         if (catLower.includes('signup') || catLower.includes('sign-up') || catLower.includes('sign up')) {
-          return { color: '#10b981', icon: '📋', dot: '#10b981', bg: 'rgba(16,185,129,0.14)', border: 'rgba(16,185,129,0.36)', isChip: false, isSignup: true };
+          return { color: '#14b8a6', icon: '📋', dot: '#14b8a6', bg: 'rgba(20,184,166,0.15)', border: 'rgba(20,184,166,0.36)', isChip: false, isSignup: true };
         }
         if (catLower.includes('reward')) {
-          return { color: '#eab308', icon: '🎁', dot: '#eab308', bg: 'rgba(234,179,8,0.14)', border: 'rgba(234,179,8,0.36)', isChip: true, isSignup: false };
+          return { color: '#10b981', icon: '🎁', dot: '#10b981', bg: 'rgba(16,185,129,0.15)', border: 'rgba(16,185,129,0.36)', isChip: true, isSignup: false };
         }
         if (catLower.includes('week')) {
-          return { color: '#818cf8', icon: '📆', dot: '#818cf8', bg: 'rgba(129,140,248,0.14)', border: 'rgba(129,140,248,0.36)', isChip: true, isSignup: false };
+          return { color: '#818cf8', icon: '📆', dot: '#818cf8', bg: 'rgba(129,140,248,0.15)', border: 'rgba(129,140,248,0.36)', isChip: true, isSignup: false };
         }
         if (catLower.includes('holiday')) {
-          return { color: '#f97316', icon: '🎉', dot: '#f97316', bg: 'rgba(249,115,22,0.14)', border: 'rgba(249,115,22,0.36)', isChip: true, isSignup: false };
+          return { color: '#f97316', icon: '🎉', dot: '#f97316', bg: 'rgba(249,115,22,0.15)', border: 'rgba(249,115,22,0.36)', isChip: true, isSignup: false };
         }
         if (catLower.includes('event')) {
-          return { color: '#0ea5e9', icon: '⏰', dot: '#0ea5e9', bg: 'rgba(14,165,233,0.14)', border: 'rgba(14,165,233,0.36)', isChip: false, isSignup: false };
+          return { color: '#38bdf8', icon: '⏰', dot: '#38bdf8', bg: 'rgba(56,189,248,0.15)', border: 'rgba(56,189,248,0.36)', isChip: false, isSignup: false };
         }
         return { color: 'var(--text-main)', icon: '✨', dot: 'var(--accent)', bg: 'rgba(255,255,255,0.06)', border: 'rgba(255,255,255,0.14)', isChip: false, isSignup: false };
       };
@@ -52791,9 +52791,9 @@ window.resetBearTrapEvent = async () => {
       const renderDayDots = (day) => {
         const dots = [];
         if (day.serverUpdates && day.serverUpdates.length > 0) dots.push('#f59e0b');
-        if (day.categories['Sign-Ups'] && day.categories['Sign-Ups'].length > 0) dots.push('#10b981');
+        if (day.categories['Sign-Ups'] && day.categories['Sign-Ups'].length > 0) dots.push('#14b8a6');
         if (day.categories['Events'] && day.categories['Events'].length > 0) dots.push('#38bdf8');
-        if (day.categories['Rewards'] && day.categories['Rewards'].length > 0) dots.push('#eab308');
+        if (day.categories['Rewards'] && day.categories['Rewards'].length > 0) dots.push('#10b981');
         if (day.categories['Holidays'] && day.categories['Holidays'].length > 0) dots.push('#f97316');
         return dots.slice(0, 4).map(c => `<span class="cal-dot" style="background:${c};box-shadow:0 0 5px ${c};"></span>`).join('');
       };
@@ -58974,7 +58974,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.72";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.73";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.73] - 2026-12-20
+- 🎨 Unified card and button colors across all Schedule views
+- 🎁 Matched green Rewards pills across Today, Strip, and Timeline
+
 ## [3.4.72] - 2026-12-20
 - 📆 Added Day Strip calendar view for phones and tablets
 - 📋 Added compact Timeline calendar view switcher
