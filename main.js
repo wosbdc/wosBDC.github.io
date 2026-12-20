@@ -13583,6 +13583,20 @@ window.syncAllSheetsToFirebase = async () => {
                 await set(ref(db, 'schedule_cache'), { data: schedData, lastSynced: Date.now() });
                 const parsedLive = window.parseSheetToScheduleLiveData(schedData);
                 if (parsedLive && parsedLive.events.length > 0) {
+                    try {
+                        const existingSuSnap = await get(ref(db, 'schedule_live/serverUpdates'));
+                        if (existingSuSnap && existingSuSnap.exists() && Array.isArray(existingSuSnap.val())) {
+                            parsedLive.serverUpdates = existingSuSnap.val();
+                        } else if (Array.isArray(window._cachedScheduleLive?.serverUpdates)) {
+                            parsedLive.serverUpdates = window._cachedScheduleLive.serverUpdates;
+                        } else if (Array.isArray(window._cachedServerUpdates)) {
+                            parsedLive.serverUpdates = window._cachedServerUpdates;
+                        }
+                    } catch (suErr) {
+                        if (Array.isArray(window._cachedServerUpdates)) {
+                            parsedLive.serverUpdates = window._cachedServerUpdates;
+                        }
+                    }
                     await set(ref(db, 'schedule_live'), parsedLive);
                 }
                 stats.schedule = Array.isArray(schedData) ? schedData.length : 1;
@@ -13664,7 +13678,26 @@ window.saveFirebaseNodeWithFallback = async (nodePath, payloadObj, method = 'PUT
 
 window.saveScheduleLiveToFirebase = async (scheduleObj) => {
     if (!scheduleObj) return false;
-    return await window.saveFirebaseNodeWithFallback('schedule_live', scheduleObj, 'PUT');
+    let payload = scheduleObj;
+    if (!Array.isArray(payload.serverUpdates)) {
+        let preserved = null;
+        if (Array.isArray(window._cachedScheduleLive?.serverUpdates)) {
+            preserved = window._cachedScheduleLive.serverUpdates;
+        } else if (Array.isArray(window._cachedServerUpdates)) {
+            preserved = window._cachedServerUpdates;
+        } else {
+            try {
+                const suSnap = await get(ref(db, 'schedule_live/serverUpdates'));
+                if (suSnap && suSnap.exists() && Array.isArray(suSnap.val())) {
+                    preserved = suSnap.val();
+                }
+            } catch (e) {}
+        }
+        if (Array.isArray(preserved)) {
+            payload = { ...scheduleObj, serverUpdates: preserved };
+        }
+    }
+    return await window.saveFirebaseNodeWithFallback('schedule_live', payload, 'PUT');
 };
 
 window.syncScheduleDirectly = async () => {
@@ -52615,13 +52648,40 @@ window.resetBearTrapEvent = async () => {
                 categories['Rewards'] = dayRewards;
               }
 
+              // Populate multi-day Sign-Ups & Holidays from catalogItems across all 8 days
+              const daySignups = [];
+              const dayHolidays = [];
+              if (Array.isArray(liveSched.catalogItems)) {
+                liveSched.catalogItems.forEach(it => {
+                  if (!it || !it.startDate) return;
+                  const sIso = String(it.startDate || '').trim();
+                  const eIso = String(it.endDate || sIso).trim();
+                  if (!sIso || sIso > dayIso || eIso < dayIso) return;
+                  const cleanTitle = String(it.title || '').trim();
+                  if (!cleanTitle || window.isScheduleJunkItem(cleanTitle)) return;
+                  if (it.section === 'signups') {
+                    if (!daySignups.includes(cleanTitle)) daySignups.push(cleanTitle);
+                  } else if (it.section === 'holidays' || it.section === 'newyear') {
+                    if (!dayHolidays.includes(cleanTitle)) dayHolidays.push(cleanTitle);
+                  }
+                });
+              }
+              if (daySignups.length > 0) {
+                categories['Sign-Ups'] = daySignups;
+              } else if (isToday && Array.isArray(liveSched.signups) && liveSched.signups.length > 0) {
+                categories['Sign-Ups'] = liveSched.signups;
+              }
+              if (dayHolidays.length > 0) {
+                categories['Holidays'] = dayHolidays;
+              } else if (isToday && Array.isArray(liveSched.holidays) && liveSched.holidays.length > 0) {
+                categories['Holidays'] = liveSched.holidays;
+              }
+
               if (isToday) {
                 const calAllWeek = Array.isArray(liveSched.allWeek)
                   ? liveSched.allWeek.filter(w => !window.isScheduleJunkItem(w) && w.length >= 3)
                   : [];
-                if (liveSched.signups && liveSched.signups.length > 0) categories['Sign-Ups'] = liveSched.signups;
                 if (calAllWeek.length > 0) categories['All Week'] = calAllWeek;
-                if (liveSched.holidays && liveSched.holidays.length > 0) categories['Holidays'] = liveSched.holidays;
               }
 
               days.push({
@@ -55831,10 +55891,15 @@ window.computeScheduleLiveFromRewardsCatalog = (catalogItems, existingLive = {})
     }
   });
 
-  // 5. Preserve valid All-Week items
+  // 5. Preserve valid All-Week items & Server Updates
   const allWeek = Array.isArray(existingLive?.allWeek)
     ? existingLive.allWeek.filter(w => !window.isScheduleJunkItem(w))
     : [];
+  const serverUpdates = Array.isArray(existingLive?.serverUpdates)
+    ? existingLive.serverUpdates
+    : (Array.isArray(window._cachedScheduleLive?.serverUpdates)
+      ? window._cachedScheduleLive.serverUpdates
+      : (Array.isArray(window._cachedServerUpdates) ? window._cachedServerUpdates : []));
 
   return {
     events,
@@ -55843,6 +55908,7 @@ window.computeScheduleLiveFromRewardsCatalog = (catalogItems, existingLive = {})
     signups,
     allWeek,
     holidays,
+    serverUpdates,
     catalogItems: effectiveCatalog,
     fromRewardsEditor: true,
     lastUpdated: Date.now()
@@ -58974,7 +59040,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.73";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.74";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

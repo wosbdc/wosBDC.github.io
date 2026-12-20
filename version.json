@@ -1,15 +1,16 @@
 {
-  "version": "3.4.73",
+  "version": "3.4.74",
   "releaseDate": "2026-12-20",
   "forceReload": false,
-  "title": "What's New in v3.4.73",
+  "title": "What's New in v3.4.74",
   "notes": [
-    "Unified card and button colors across all Schedule views",
-    "Matched green Rewards pills across Today, Strip, and Timeline"
+    "Saving schedule events now keeps all server updates safe",
+    "Sign-ups and holidays now appear across all 8 calendar days"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.73",
+    "version": "3.4.74",
     "latestChanges": [
+      "v3.4.74: Protected Server Updates from Schedule saves/syncs and rendered Sign-Ups/Holidays across all 8 Calendar days",
       "v3.4.73: Unified theme surfaces and category colors across Today's View, Day Strip, and Timeline",
       "v3.4.72: Redesigned Calendar view with Day Strip and compact Timeline switcher plus Server Updates per day",
       "v3.4.71: Show scheduled server updates directly in Bell Alerts with dismiss and badge count",

@@ -389,7 +389,10 @@ async function runHeadlessBrowserVerification() {
     });
     assert.strictEqual(hdrCheck.hasDup, false, 'Duplicate #btnManageSchedule must be removed from Schedule header');
     assert.strictEqual(hdrCheck.hasToolsBtn, true, 'Compact #schToolsMenuBtn must render in Schedule header');
-    await page.click('#schToolsMenuBtn');
+    await page.evaluate(() => {
+      document.querySelectorAll('#toast-container, .toast-container').forEach(el => el.innerHTML = '');
+      document.getElementById('schToolsMenuBtn')?.click();
+    });
     await new Promise(r => setTimeout(r, 80));
     const toolsOpen = await page.evaluate(() => document.getElementById('schToolsMenu')?.classList.contains('is-open'));
     assert.strictEqual(toolsOpen, true, 'Clicking #schToolsMenuBtn must open #schToolsMenu popover');
@@ -449,6 +452,20 @@ async function runHeadlessBrowserVerification() {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       assert(!overflow, `Calendar Timeline view must have zero horizontal overflow on ${vp.name}`);
     }
+
+    // Verify computeScheduleLiveFromRewardsCatalog preserves serverUpdates (v3.4.74)
+    const preserveCheck = await page.evaluate(() => {
+      const res = window.computeScheduleLiveFromRewardsCatalog([], {
+        serverUpdates: [{ id: 'su_keep', title: 'Keep Me', date: '2026-12-21', utcStart: '02:00', utcEnd: '04:00', notifyBell: true }]
+      });
+      return {
+        len: Array.isArray(res.serverUpdates) ? res.serverUpdates.length : -1,
+        id: res.serverUpdates?.[0]?.id || ''
+      };
+    });
+    assert.strictEqual(preserveCheck.len, 1, 'computeScheduleLiveFromRewardsCatalog must preserve serverUpdates array');
+    assert.strictEqual(preserveCheck.id, 'su_keep', 'computeScheduleLiveFromRewardsCatalog must keep existing serverUpdates entries');
+    console.log('  ✅ serverUpdates preservation on Schedule catalog save verified');
 
     // Switch back to Day Strip & clean up localStorage
     await page.click('#calLayoutSwitcher [data-cal-layout="strip"]');

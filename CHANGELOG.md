@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.74] - 2026-12-20
+- 🛡️ Saving schedule events keeps server updates safe
+- 📋 Sign-ups and holidays show across all 8 days
+
 ## [3.4.73] - 2026-12-20
 - 🎨 Unified card and button colors across all Schedule views
 - 🎁 Matched green Rewards pills across Today, Strip, and Timeline
