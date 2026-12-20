@@ -382,7 +382,7 @@ async function runHeadlessVerification() {
         overflow: document.documentElement.scrollWidth > window.innerWidth
       }));
       assert.strictEqual(adminCheck.hasTrackerTable && adminCheck.hasLeaderboard, true);
-      assert.strictEqual(adminCheck.rankedText, '4 Chiefs Ranked');
+      assert(parseInt(adminCheck.rankedText, 10) >= 4 && adminCheck.rankedText.includes('Chiefs Ranked'), `Expected >= 4 Chiefs Ranked (includes live missed-day chiefs), got "${adminCheck.rankedText}"`);
       assert.strictEqual(adminCheck.overflow, false, `Horizontal overflow in views.polarTerrorsAdmin at ${vp.width}px`);
     }
     console.log('  ✅ Admin Polar Terrors Tracker (Tracker + Live Leaderboard Card) verified across 375/768/1280px');

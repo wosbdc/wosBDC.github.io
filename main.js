@@ -6692,9 +6692,10 @@ window.subscribePolarTerrorsLeaderboard = (onData) => {
     });
 };
 
-window.parsePolarTerrorsLeaderboardData = (rawObj) => {
+window.parsePolarTerrorsLeaderboardData = (rawObj, missedStatsOverride = undefined) => {
     const todayUTC = window.getUtcDateString();
     const rootObj = (rawObj && typeof rawObj === 'object') ? rawObj : {};
+    const missedMap = (missedStatsOverride !== undefined ? missedStatsOverride : window._ptLeaderboardMissedStatsMap) || {};
     const meta = (rootObj._meta && typeof rootObj._meta === 'object') ? rootObj._meta : {};
     const firstByDate = (meta.firstFinisherByDate && typeof meta.firstFinisherByDate === 'object') ? meta.firstFinisherByDate : {};
     const firstFinisherToday = (firstByDate[todayUTC] && typeof firstByDate[todayUTC] === 'object') ? firstByDate[todayUTC] : null;
@@ -6706,6 +6707,7 @@ window.parsePolarTerrorsLeaderboardData = (rawObj) => {
         : '';
 
     const entries = [];
+    const seenGids = new Set();
     Object.entries(rootObj).forEach(([key, entry]) => {
         if (!key || key === '_meta' || key.startsWith('_')) return;
         if (!entry || typeof entry !== 'object') return;
@@ -6713,6 +6715,7 @@ window.parsePolarTerrorsLeaderboardData = (rawObj) => {
         const gid = (entry.gameId !== undefined && entry.gameId !== null && String(entry.gameId).trim() !== '')
             ? String(entry.gameId).trim()
             : String(key).trim();
+        if (gid) seenGids.add(gid);
         const rawName = entry.name || entry.chiefName || '';
         const displayName = (typeof window.resolveChiefName === 'function')
             ? window.resolveChiefName(rawName, gid, key, entry.chiefName)
@@ -6724,6 +6727,7 @@ window.parsePolarTerrorsLeaderboardData = (rawObj) => {
                 (!firstGid && firstNameNorm && displayName.toLowerCase().trim() === firstNameNorm)
             )
         );
+        const missedDays = Number((missedMap[gid] && missedMap[gid].missedPolarTerrors) || 0);
 
         entries.push({
             gameId: gid,
@@ -6732,17 +6736,47 @@ window.parsePolarTerrorsLeaderboardData = (rawObj) => {
             firstPlaceCount: Number(entry.firstPlaceCount) || 0,
             currentStreak: Number(entry.currentStreak) || 0,
             bestStreak: Number(entry.bestStreak) || 0,
+            missedDays,
             lastCompletedDate: entry.lastCompletedDate ? String(entry.lastCompletedDate) : '',
             lastUpdated: Number(entry.lastUpdated) || 0,
             isFirstToday
         });
     });
 
+    // Append chiefs with live missedPolarTerrors > 0 when leaderboard has active entries
+    if (entries.length > 0 && missedMap && typeof missedMap === 'object') {
+        Object.entries(missedMap).forEach(([mKey, stat]) => {
+            if (!stat || typeof stat !== 'object') return;
+            const mGid = String(stat.gameId || mKey || '').trim();
+            if (!mGid || seenGids.has(mGid)) return;
+            const mDays = Number(stat.missedPolarTerrors) || 0;
+            if (mDays <= 0) return;
+            const rawMName = stat.name || stat.chiefName || '';
+            const mName = (typeof window.resolveChiefName === 'function')
+                ? window.resolveChiefName(rawMName, mGid, mKey, stat.chiefName)
+                : (String(rawMName || '').trim() || `Chief ${mGid}`);
+            seenGids.add(mGid);
+            entries.push({
+                gameId: mGid,
+                name: mName,
+                totalCompleted: 0,
+                firstPlaceCount: 0,
+                currentStreak: 0,
+                bestStreak: 0,
+                missedDays: mDays,
+                lastCompletedDate: '',
+                lastUpdated: Number(stat.lastUpdated) || 0,
+                isFirstToday: false
+            });
+        });
+    }
+
     entries.sort((a, b) => {
         if (b.totalCompleted !== a.totalCompleted) return b.totalCompleted - a.totalCompleted;
         if (b.firstPlaceCount !== a.firstPlaceCount) return b.firstPlaceCount - a.firstPlaceCount;
         if (b.bestStreak !== a.bestStreak) return b.bestStreak - a.bestStreak;
         if (b.currentStreak !== a.currentStreak) return b.currentStreak - a.currentStreak;
+        if ((a.missedDays || 0) !== (b.missedDays || 0)) return (a.missedDays || 0) - (b.missedDays || 0);
         return (a.name || '').localeCompare(b.name || '');
     });
 
@@ -6846,35 +6880,34 @@ window.updatePolarTerrorsLeaderboardDom = (rawObj) => {
 
     const mobileCardsHtml = filteredEntries.map(entry => {
         const rankLabel = window.formatPolarRankDisplay(entry.rank);
-        const topCls = entry.rank <= 3 ? ` pt-lb-top-${entry.rank}` : '';
+        const topCls = entry.rank <= 3 && entry.totalCompleted > 0 ? ` pt-lb-top-${entry.rank}` : '';
+        const missedCls = entry.totalCompleted === 0 && entry.missedDays > 0 ? ' pt-lb-card-missed' : '';
+        const miniPills = [];
+        if (entry.firstPlaceCount > 0) {
+            miniPills.push(`<span class="pt-lb-mini-pill is-gold">🥇 ${entry.firstPlaceCount.toLocaleString()} First</span>`);
+        }
+        if (entry.currentStreak > 0) {
+            miniPills.push(`<span class="pt-lb-mini-pill is-streak">🔥 ${entry.currentStreak.toLocaleString()} Streak</span>`);
+        }
+        miniPills.push(
+            entry.missedDays > 0
+                ? `<span class="pt-lb-mini-pill is-missed">❌ ${entry.missedDays.toLocaleString()} Missed</span>`
+                : `<span class="pt-lb-mini-pill is-clean">✅ 0 Missed</span>`
+        );
         return `
-          <article class="pt-lb-mobile-card${topCls}" data-gid="${escapeHTML(entry.gameId)}" data-rank="${entry.rank}">
-            <div class="pt-lb-mobile-head">
+          <article class="pt-lb-mobile-card${topCls}${missedCls}" data-gid="${escapeHTML(entry.gameId)}" data-rank="${entry.rank}">
+            <div class="pt-lb-card-top">
               <div class="pt-lb-mobile-left">
                 <span class="lb-mobile-rank-pos pt-lb-rank-pos">${rankLabel}</span>
                 <div class="pt-lb-mobile-identity">
                   <span class="pt-lb-chief-name">${escapeHTML(entry.name)}</span>
-                  ${buildFirstBadge(entry)}
+                  ${entry.isFirstToday ? `<span class="pt-lb-first-badge" title="First finisher today (${escapeHTML(todayUTC)} UTC)">🌅 1st</span>` : ''}
                 </div>
               </div>
+              <span class="pt-lb-done-pill${entry.totalCompleted === 0 ? ' is-zero' : ''}">${entry.totalCompleted.toLocaleString()} Done</span>
             </div>
-            <div class="pt-lb-mobile-stats">
-              <div class="pt-lb-stat-box">
-                <span class="pt-lb-stat-lbl">Completed</span>
-                <span class="pt-lb-stat-val pt-lb-stat-accent">${entry.totalCompleted.toLocaleString()}</span>
-              </div>
-              <div class="pt-lb-stat-box">
-                <span class="pt-lb-stat-lbl">1st Place</span>
-                <span class="pt-lb-stat-val">${entry.firstPlaceCount.toLocaleString()}</span>
-              </div>
-              <div class="pt-lb-stat-box">
-                <span class="pt-lb-stat-lbl">Current</span>
-                <span class="pt-lb-stat-val">${entry.currentStreak > 0 ? '🔥 ' : ''}${entry.currentStreak.toLocaleString()}</span>
-              </div>
-              <div class="pt-lb-stat-box">
-                <span class="pt-lb-stat-lbl">Best</span>
-                <span class="pt-lb-stat-val">${entry.bestStreak > 0 ? '⭐ ' : ''}${entry.bestStreak.toLocaleString()}</span>
-              </div>
+            <div class="pt-lb-card-pills">
+              ${miniPills.join('')}
             </div>
           </article>
         `;
@@ -6939,6 +6972,15 @@ window.mountPolarTerrorsLeaderboardLive = () => {
     window.unmountPolarTerrorsLeaderboardLive();
     const cardEl = document.getElementById('ptLeaderboardCard');
     if (!cardEl) return;
+
+    window._ptLeaderboardMissedStatsMap = {};
+    get(ref(db, 'player_event_stats')).then((snap) => {
+        if (!document.getElementById('ptLeaderboardCard')) return;
+        window._ptLeaderboardMissedStatsMap = (snap && snap.exists && snap.exists()) ? (snap.val() || {}) : {};
+        if (window._ptLeaderboardLastRaw !== undefined) {
+            window.updatePolarTerrorsLeaderboardDom(window._ptLeaderboardLastRaw);
+        }
+    }).catch(() => {});
 
     const unsub = window.subscribePolarTerrorsLeaderboard((rawVal) => {
         if (!document.getElementById('ptLeaderboardCard')) {
@@ -58318,7 +58360,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.67";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.68";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

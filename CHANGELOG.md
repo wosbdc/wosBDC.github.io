@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.68] - 2026-12-19
+- 🏆 Redesigned Polar Terror Leaderboard into compact Option A cards
+- ❌ Added live Missed Days pills to Polar Terror Leaderboard
+
 ## [3.4.67] - 2026-12-19
 - 💎 Fixed Fire Crystal icons not showing until clicked
 

@@ -5696,6 +5696,97 @@ details.sd-player-card[open] .sd-chevron-arrow {
   box-shadow: 0 2px 8px rgba(236, 72, 153, 0.22);
 }
 
+/* Option A — Compact 2-Line Polar Terror Leaderboard Cards (v3.4.68) */
+.pt-lb-mobile-card {
+  padding: 11px 13px !important;
+  border-radius: 14px !important;
+  background: rgba(22, 16, 40, 0.84) !important;
+  border: 1px solid rgba(168, 85, 247, 0.22) !important;
+  gap: 7px !important;
+}
+
+.pt-lb-mobile-card.pt-lb-top-1 {
+  border-color: rgba(251, 191, 36, 0.65) !important;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.14);
+}
+
+.pt-lb-mobile-card.pt-lb-top-2 {
+  border-color: rgba(203, 213, 225, 0.48) !important;
+}
+
+.pt-lb-mobile-card.pt-lb-top-3 {
+  border-color: rgba(217, 119, 6, 0.5) !important;
+}
+
+.pt-lb-mobile-card.pt-lb-card-missed {
+  background: rgba(127, 29, 29, 0.22) !important;
+  border-color: rgba(239, 68, 68, 0.38) !important;
+}
+
+.pt-lb-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pt-lb-done-pill {
+  font-size: 13px;
+  font-weight: 800;
+  color: #38bdf8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pt-lb-done-pill.is-zero {
+  color: var(--text-muted, #94a3b8);
+}
+
+.pt-lb-card-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-left: 34px;
+}
+
+.pt-lb-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(30, 22, 52, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: var(--text-muted, #cbd5e1);
+}
+
+.pt-lb-mini-pill.is-gold {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+}
+
+.pt-lb-mini-pill.is-streak {
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(249, 115, 22, 0.42);
+  color: #fdba74;
+}
+
+.pt-lb-mini-pill.is-clean {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.38);
+  color: #6ee7b7;
+}
+
+.pt-lb-mini-pill.is-missed {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #fca5a5;
+}
+
 .pt-chip-active {
   background: rgba(14, 165, 233, 0.18);
   border-color: rgba(56, 189, 248, 0.42);

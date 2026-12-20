@@ -1,14 +1,16 @@
 {
-  "version": "3.4.67",
+  "version": "3.4.68",
   "releaseDate": "2026-12-19",
   "forceReload": true,
-  "title": "What's New in v3.4.67",
+  "title": "What's New in v3.4.68",
   "notes": [
-    "Fixed Fire Crystal icons not showing until clicked"
+    "Redesigned Polar Terror Leaderboard into compact Option A cards",
+    "Added live Missed Days pills to Polar Terror Leaderboard"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.67",
+    "version": "3.4.68",
     "latestChanges": [
+      "v3.4.68: Redesigned Polar Terror Leaderboard into Option A compact cards with live Missed Days pills",
       "v3.4.67: Fixed Fire Crystal badge icons loading immediately without clicking",
       "v3.4.66: Added editable Managed Events & Roles pills in Edit Player Drawer for R4/R5 staff",
       "v3.4.65: Turned Polar Terrors stat pills into clickable filter buttons and moved Alts/Bots into menu",
