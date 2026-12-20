@@ -1,15 +1,18 @@
 {
-  "version": "3.4.71",
+  "version": "3.4.72",
   "releaseDate": "2026-12-20",
   "forceReload": false,
-  "title": "What's New in v3.4.71",
+  "title": "What's New in v3.4.72",
   "notes": [
-    "Server updates now appear directly in Bell Alerts",
-    "Added dismiss button and live badge counts"
+    "Added Day Strip calendar view for phones and tablets",
+    "Added compact Timeline calendar view switcher",
+    "Server updates now appear directly on calendar days",
+    "Cleaned Schedule header into Reminders, Edit, and menu"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.71",
+    "version": "3.4.72",
     "latestChanges": [
+      "v3.4.72: Redesigned Calendar view with Day Strip and compact Timeline switcher plus Server Updates per day",
       "v3.4.71: Show scheduled server updates directly in Bell Alerts with dismiss and badge count",
       "v3.4.70: Slashed Firebase bandwidth by caching avatars/roster and gating bot/activity streams to staff",
       "v3.4.69: Added Option 1 timed Server Updates category to Schedule, Editor, Home warnings, and Bell Alerts",

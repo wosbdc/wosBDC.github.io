@@ -381,6 +381,84 @@ async function runHeadlessBrowserVerification() {
     assert.strictEqual(suTest.hasSuCardAfter, false, 'Dismissing Server Update must remove it from Bell Alerts modal');
     console.log('  ✅ Option 1 Server Updates card, Local/UTC split, Home <24h warning & Bell Alerts sync/dismiss verified');
 
+    // Verify Schedule header button cleanup (no duplicate #btnManageSchedule, sleek #schToolsMenuBtn popover)
+    const hdrCheck = await page.evaluate(() => {
+      const hasDup = Boolean(document.getElementById('btnManageSchedule'));
+      const hasToolsBtn = Boolean(document.getElementById('schToolsMenuBtn'));
+      return { hasDup, hasToolsBtn };
+    });
+    assert.strictEqual(hdrCheck.hasDup, false, 'Duplicate #btnManageSchedule must be removed from Schedule header');
+    assert.strictEqual(hdrCheck.hasToolsBtn, true, 'Compact #schToolsMenuBtn must render in Schedule header');
+    await page.click('#schToolsMenuBtn');
+    await new Promise(r => setTimeout(r, 80));
+    const toolsOpen = await page.evaluate(() => document.getElementById('schToolsMenu')?.classList.contains('is-open'));
+    assert.strictEqual(toolsOpen, true, 'Clicking #schToolsMenuBtn must open #schToolsMenu popover');
+    await page.evaluate(() => window.toggleScheduleToolsMenu && window.toggleScheduleToolsMenu(true));
+
+    // Verify Calendar View Option A (Day Strip) + Option B (Compact Vertical Timeline) switcher & responsiveness (v3.4.72)
+    await page.evaluate(() => {
+      try { localStorage.removeItem('wos_calendar_layout_mode'); } catch (e) {}
+      document.querySelectorAll('#toast-container, .toast-container').forEach(el => el.innerHTML = '');
+      if (typeof window.switchScheduleTab === 'function') window.switchScheduleTab('calendar');
+    });
+    await new Promise(r => setTimeout(r, 200));
+
+    const stripInfo = await page.evaluate(() => {
+      const switcher = document.getElementById('calLayoutSwitcher');
+      const strip = document.getElementById('calDayStrip');
+      const pills = Array.from(document.querySelectorAll('#calDayStrip .cal-day-pill'));
+      const activePanels = Array.from(document.querySelectorAll('.cal-day-panel.is-active'));
+      return {
+        hasSwitcher: Boolean(switcher),
+        hasStrip: Boolean(strip),
+        pillCount: pills.length,
+        activePanelCount: activePanels.length,
+        initialActiveIdx: activePanels[0]?.getAttribute('data-cal-day-idx') || ''
+      };
+    });
+    assert(stripInfo.hasSwitcher, 'Calendar View must render #calLayoutSwitcher');
+    assert(stripInfo.hasStrip && stripInfo.pillCount >= 7, `Calendar Day Strip must render >= 7 day pills, got ${stripInfo.pillCount}`);
+    assert.strictEqual(stripInfo.activePanelCount, 1, 'Calendar Day Strip must show exactly 1 active day panel');
+    assert.strictEqual(stripInfo.initialActiveIdx, '0', 'Calendar Day Strip must default to day 0 (Today)');
+
+    await page.evaluate(() => {
+      document.querySelectorAll('#toast-container, .toast-container').forEach(el => el.innerHTML = '');
+      const pill = document.querySelector('#calDayStrip .cal-day-pill[data-cal-day-idx="1"]');
+      if (pill) pill.click();
+    });
+    await new Promise(r => setTimeout(r, 120));
+    const afterClickIdx = await page.evaluate(() => document.querySelector('.cal-day-panel.is-active')?.getAttribute('data-cal-day-idx') || '');
+    assert.strictEqual(afterClickIdx, '1', 'Clicking 2nd day pill must activate day panel 1');
+
+    // Responsive check for Day Strip across 375/768/1280
+    for (const vp of [{ width: 375, height: 667, name: 'Mobile (375px)' }, { width: 768, height: 1024, name: 'Tablet (768px)' }, { width: 1280, height: 800, name: 'Desktop (1280px)' }]) {
+      await page.setViewport({ width: vp.width, height: vp.height });
+      await new Promise(r => setTimeout(r, 120));
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      assert(!overflow, `Calendar Day Strip must have zero horizontal overflow on ${vp.name}`);
+    }
+
+    // Switch to Option B (Timeline)
+    await page.click('#calLayoutSwitcher [data-cal-layout="timeline"]');
+    await new Promise(r => setTimeout(r, 150));
+    const tlCount = await page.$$eval('#calTimelineView .cal-tl-day', els => els.length);
+    assert(tlCount >= 7, `Calendar Timeline view must render >= 7 day rows, got ${tlCount}`);
+    for (const vp of [{ width: 375, height: 667, name: 'Mobile (375px)' }, { width: 768, height: 1024, name: 'Tablet (768px)' }, { width: 1280, height: 800, name: 'Desktop (1280px)' }]) {
+      await page.setViewport({ width: vp.width, height: vp.height });
+      await new Promise(r => setTimeout(r, 120));
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      assert(!overflow, `Calendar Timeline view must have zero horizontal overflow on ${vp.name}`);
+    }
+
+    // Switch back to Day Strip & clean up localStorage
+    await page.click('#calLayoutSwitcher [data-cal-layout="strip"]');
+    await page.evaluate(() => {
+      try { localStorage.removeItem('wos_calendar_layout_mode'); } catch (e) {}
+      if (typeof window.switchScheduleTab === 'function') window.switchScheduleTab('today');
+    });
+    await new Promise(r => setTimeout(r, 120));
+    console.log('  ✅ Calendar Option A (Day Strip) & Option B (Timeline) switcher + 375/768/1280px checks verified');
+
     // Test responsive layout across 375px (mobile), 768px (tablet), 1280px (desktop)
     const viewports = [
       { width: 375, height: 667, name: 'Mobile (375px)' },

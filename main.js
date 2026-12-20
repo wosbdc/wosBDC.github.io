@@ -51967,6 +51967,29 @@ window.resetBearTrapEvent = async () => {
       window.renderTabs();
     };
 
+    window.toggleScheduleToolsMenu = (forceClose = false) => {
+      const menu = document.getElementById('schToolsMenu');
+      const btn = document.getElementById('schToolsMenuBtn');
+      if (!menu) return;
+      const shouldOpen = !forceClose && !menu.classList.contains('is-open');
+      menu.classList.toggle('is-open', shouldOpen);
+      if (btn) btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      if (shouldOpen) {
+        setTimeout(() => {
+          const onOutside = (ev) => {
+            if (!ev.target.closest('.sch-tools-wrap')) {
+              const m = document.getElementById('schToolsMenu');
+              const b = document.getElementById('schToolsMenuBtn');
+              if (m) m.classList.remove('is-open');
+              if (b) b.setAttribute('aria-expanded', 'false');
+              document.removeEventListener('click', onOutside);
+            }
+          };
+          document.addEventListener('click', onOutside);
+        }, 0);
+      }
+    };
+
     renderLoading('Loading Schedule');
     try {
       let [weeklyData, todayData, scheduleDataSheet] = await Promise.all([
@@ -52042,25 +52065,25 @@ window.resetBearTrapEvent = async () => {
                 <button onclick="window.switchScheduleTab('calendar')" style="padding:6px 16px; border:none; background:${currentTab === 'calendar' ? 'var(--accent)' : 'transparent'}; color:${currentTab === 'calendar' ? '#fff' : 'var(--text-muted)'}; font-weight:bold; cursor:pointer; font-size:13px; transition:0.2s;">Calendar View</button>
               </div>
             </div>
-            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-              <button onclick="window.openEventRemindersManagerModal()" style="background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; padding:7px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; display:flex; align-items:center; gap:5px; box-shadow:0 2px 8px rgba(56,189,248,0.2);" title="Manage scheduled event reminders & alarms">
-                <span>🔔</span> <span>Event Reminders</span>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button onclick="window.openEventRemindersManagerModal()" style="background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; padding:6px 12px; border-radius:9px; cursor:pointer; font-weight:bold; font-size:12px; display:inline-flex; align-items:center; gap:5px;" title="Manage scheduled event reminders & alarms">
+                <span>🔔</span> <span>Reminders</span>
               </button>
               ${isManager ? `
-                <button id="btnOpenRewardsEditor" onclick="window.openScheduleEditorModal('search')" style="background:linear-gradient(135deg, #f59e0b, #d97706); color:#fff; border:none; padding:7px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; display:flex; align-items:center; gap:5px; box-shadow:0 2px 8px rgba(245,158,11,0.3);" title="Open Rewards & Events Scheduler (Add, Edit Dates, or Delete)">
-                  🗓️ Rewards & Events Editor
-                </button>
-                <button id="btnManageSchedule" onclick="window.openScheduleEditorModal('search')" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:7px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; display:flex; align-items:center; gap:5px; box-shadow:0 2px 8px rgba(16,185,129,0.3);">
-                  ⚙️ Manage Schedule
-                </button>
-                <button onclick="window.syncScheduleDirectly()" style="background:linear-gradient(135deg, #3b82f6, #2563eb); color:#fff; border:none; padding:7px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; display:flex; align-items:center; gap:5px; box-shadow:0 2px 8px rgba(59,130,246,0.3);" title="Sync schedule from Google Sheets formulas live to the website">
-                  ⚡ Sync to Site
+                <button id="btnOpenRewardsEditor" onclick="window.openScheduleEditorModal('search')" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:6px 13px; border-radius:9px; cursor:pointer; font-weight:bold; font-size:12px; display:inline-flex; align-items:center; gap:5px; box-shadow:0 2px 8px rgba(16,185,129,0.28);" title="Edit Events, Rewards & Server Updates">
+                  ✏️ Edit
                 </button>
               ` : ''}
-              <a href="https://www.google.com/url?q=https://calendar.google.com/calendar/u/0?cid%3DMWZkOTI2ZjdkNzVhYWIyMzM1N2IxYjE1NTc5MzE2YTRlYTRjMDI3NjA4NDlmOTRkZjg2MDRlZWY5YjdiMTI1OEBncm91cC5jYWxlbmRhci5nb29nbGUuY29t&sa=D&source=editors&ust=1783297509664500&usg=AOvVaw3Nu5FI78rflI7vvCvxd5MS" target="_blank" style="background:#0ea5e9; color:#fff; padding:7px 14px; border-radius:8px; text-decoration:none; font-weight:bold; font-size:12px;">➕ Google Cal</a>
-              <button onclick="window.refreshSchedule()" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--border); padding:7px 14px; border-radius:8px; cursor:pointer; font-size:12px; font-weight:bold; display:flex; align-items:center; gap:5px;">
-                <span id="schRefreshIcon">🔄</span> Refresh
-              </button>
+              <div class="sch-tools-wrap">
+                <button type="button" id="schToolsMenuBtn" class="sch-tools-btn" aria-haspopup="true" aria-expanded="false" onclick="event.stopPropagation(); window.toggleScheduleToolsMenu();" title="More schedule actions">⋯</button>
+                <div id="schToolsMenu" class="sch-tools-menu" role="menu">
+                  ${isManager ? `
+                    <button type="button" class="sch-tools-item" role="menuitem" onclick="window.toggleScheduleToolsMenu(true); window.syncScheduleDirectly();">⚡ Sync to Site</button>
+                  ` : ''}
+                  <a class="sch-tools-item" role="menuitem" href="https://www.google.com/url?q=https://calendar.google.com/calendar/u/0?cid%3DMWZkOTI2ZjdkNzVhYWIyMzM1N2IxYjE1NTc5MzE2YTRlYTRjMDI3NjA4NDlmOTRkZjg2MDRlZWY5YjdiMTI1OEBncm91cC5jYWxlbmRhci5nb29nbGUuY29t&sa=D&source=editors&ust=1783297509664500&usg=AOvVaw3Nu5FI78rflI7vvCvxd5MS" target="_blank" rel="noopener noreferrer" onclick="window.toggleScheduleToolsMenu(true);">➕ Google Calendar</a>
+                  <button type="button" class="sch-tools-item" role="menuitem" onclick="window.toggleScheduleToolsMenu(true); window.refreshSchedule();"><span id="schRefreshIcon">🔄</span> Refresh</button>
+                </div>
+              </div>
             </div>
           </div>
           <div id="schedule-content"></div>
@@ -52615,181 +52638,348 @@ window.resetBearTrapEvent = async () => {
             return;
           }
       
-      // Render the timeline as Daily Cards
-      window._calendarEventDetailsCache = [];
-      let html = '';
-      html += `<div class="lb-boards-grid" style="display:flex; flex-wrap:wrap; gap:20px;">`;
-      
+      // Attach matching Server Updates to each calendar day
+      const calServerUpdates = (typeof window.parseServerUpdatesList === 'function')
+        ? window.parseServerUpdatesList((liveSched && liveSched.serverUpdates) ? liveSched.serverUpdates : (window._cachedServerUpdates || []))
+        : [];
+      const pad2Cal = (n) => String(n).padStart(2, '0');
       days.forEach(day => {
-        const isTodayHeader = day.isToday || day.dateStr.toLowerCase().includes('today');
-        const headerBg = isTodayHeader ? "linear-gradient(135deg, #10b981, #059669)" : "var(--accent)";
-        const badgeHtml = isTodayHeader ? `<span style="background:rgba(255,255,255,0.25); padding:2px 8px; border-radius:12px; font-size:12px; margin-right:6px;">⭐ TODAY</span> ` : "";
-        html += `<div class="card" style="flex: 1; min-width: 250px; padding:0; overflow:hidden; ${isTodayHeader ? 'border: 2px solid #10b981; box-shadow: 0 0 15px rgba(16,185,129,0.25);' : ''}">
-                   <div style="background:${headerBg}; color:#fff; padding:15px; text-align:center; font-weight:bold; font-size:18px;">
-                     ${badgeHtml}${day.dateStr}
-                   </div>
-                   <div style="padding:15px;">`;
-                   
-        let catKeys = Object.keys(day.categories);
-        catKeys.sort((a, b) => {
-          const aIsSU = a.toLowerCase().includes('sign');
-          const bIsSU = b.toLowerCase().includes('sign');
-          if (aIsSU && !bIsSU) return -1;
-          if (!aIsSU && bIsSU) return 1;
-          return 0;
-        });
-        if (catKeys.length === 0) {
-          html += `<div style="padding:10px 0; color:var(--text-muted); text-align:center; font-style:italic;">No Events</div>`;
+        if (day.dateObj instanceof Date && !Number.isNaN(day.dateObj.getTime())) {
+          const dIso = `${day.dateObj.getFullYear()}-${pad2Cal(day.dateObj.getMonth() + 1)}-${pad2Cal(day.dateObj.getDate())}`;
+          day.isoKey = dIso;
+          day.serverUpdates = calServerUpdates.filter(su => su.date === dIso);
         } else {
-          catKeys.forEach((cat, index) => {
-            let topMargin = index === 0 ? "5px" : "18px";
-            let catLower = cat.toLowerCase();
-            let catColor = "var(--text-main)";
-            let catIcon = "✨";
-            let dotColor = "var(--accent)";
+          day.isoKey = '';
+          day.serverUpdates = [];
+        }
+      });
 
-            if (catLower.includes('signup') || catLower.includes('sign-up') || catLower.includes('sign up')) {
-              catColor = "#10b981"; // Green
-              catIcon = "📋";
-              dotColor = "#10b981";
-            } else if (catLower.includes('reward')) {
-              catColor = "#eab308"; // Yellow
-              catIcon = "🎁";
-              dotColor = "#eab308";
-            } else if (catLower.includes('week')) {
-              catColor = "#818cf8"; // Indigo
-              catIcon = "📆";
-              dotColor = "#818cf8";
-            } else if (catLower.includes('holiday')) {
-              catColor = "#f97316"; // Orange
-              catIcon = "🎉";
-              dotColor = "#f97316";
-            } else if (catLower.includes('event')) {
-              catColor = "#0ea5e9"; // Cyan
-              catIcon = "⏰";
-              dotColor = "#0ea5e9";
-            }
+      let calLayoutMode = 'strip';
+      try {
+        if (localStorage.getItem('wos_calendar_layout_mode') === 'timeline') calLayoutMode = 'timeline';
+      } catch (e) {}
 
-            html += `
-              <div style="margin-top:${topMargin}; margin-bottom:8px;">
-                <div style="font-weight:bold; color:${catColor}; font-size:11px; letter-spacing:1px; text-transform:uppercase; display:flex; align-items:center; gap:6px;">
-                  <span style="width:8px; height:8px; background:${dotColor}; border-radius:50%; display:inline-block; box-shadow:0 0 6px ${dotColor};"></span>
-                  ${catIcon} ${cat}
-                </div>
+      window.setCalendarLayoutMode = function(mode) {
+        const next = mode === 'timeline' ? 'timeline' : 'strip';
+        try { localStorage.setItem('wos_calendar_layout_mode', next); } catch (e) {}
+        if (typeof window.renderTabs === 'function') window.renderTabs();
+      };
+
+      const selectedIdx = Math.min(Math.max(0, Number(window._selectedCalendarDayIdx) || 0), days.length - 1);
+      window._selectedCalendarDayIdx = selectedIdx;
+
+      window.selectCalendarDay = function(idx) {
+        const nextIdx = Math.max(0, Math.min(Number(idx) || 0, days.length - 1));
+        window._selectedCalendarDayIdx = nextIdx;
+        document.querySelectorAll('.cal-day-pill[data-cal-day-idx]').forEach(btn => {
+          const isAct = Number(btn.getAttribute('data-cal-day-idx')) === nextIdx;
+          btn.classList.toggle('is-active', isAct);
+          btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+          if (isAct && typeof btn.scrollIntoView === 'function') {
+            btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          }
+        });
+        document.querySelectorAll('.cal-day-panel[data-cal-day-idx]').forEach(panel => {
+          const isAct = Number(panel.getAttribute('data-cal-day-idx')) === nextIdx;
+          panel.classList.toggle('is-active', isAct);
+        });
+      };
+
+      const getCatMeta = (cat) => {
+        const catLower = String(cat || '').toLowerCase();
+        if (catLower.includes('signup') || catLower.includes('sign-up') || catLower.includes('sign up')) {
+          return { color: '#10b981', icon: '📋', dot: '#10b981', bg: 'rgba(16,185,129,0.14)', border: 'rgba(16,185,129,0.36)', isChip: false, isSignup: true };
+        }
+        if (catLower.includes('reward')) {
+          return { color: '#eab308', icon: '🎁', dot: '#eab308', bg: 'rgba(234,179,8,0.14)', border: 'rgba(234,179,8,0.36)', isChip: true, isSignup: false };
+        }
+        if (catLower.includes('week')) {
+          return { color: '#818cf8', icon: '📆', dot: '#818cf8', bg: 'rgba(129,140,248,0.14)', border: 'rgba(129,140,248,0.36)', isChip: true, isSignup: false };
+        }
+        if (catLower.includes('holiday')) {
+          return { color: '#f97316', icon: '🎉', dot: '#f97316', bg: 'rgba(249,115,22,0.14)', border: 'rgba(249,115,22,0.36)', isChip: true, isSignup: false };
+        }
+        if (catLower.includes('event')) {
+          return { color: '#0ea5e9', icon: '⏰', dot: '#0ea5e9', bg: 'rgba(14,165,233,0.14)', border: 'rgba(14,165,233,0.36)', isChip: false, isSignup: false };
+        }
+        return { color: 'var(--text-main)', icon: '✨', dot: 'var(--accent)', bg: 'rgba(255,255,255,0.06)', border: 'rgba(255,255,255,0.14)', isChip: false, isSignup: false };
+      };
+
+      const sortCatKeys = (keys) => {
+        const rank = (k) => {
+          const l = k.toLowerCase();
+          if (l.includes('sign')) return 1;
+          if (l.includes('event')) return 2;
+          if (l.includes('reward')) return 3;
+          if (l.includes('week')) return 4;
+          if (l.includes('holiday')) return 5;
+          return 6;
+        };
+        return keys.slice().sort((a, b) => rank(a) - rank(b));
+      };
+
+      window._calendarEventDetailsCache = [];
+
+      const registerCalDetail = (day, cat, ev, catMeta) => {
+        const isStruct = ev && typeof ev === 'object' && ev.isStructuredEvent;
+        const evStr = isStruct ? ev.displayTitle : String(ev || '');
+        const isBt = evStr.includes('Bear Trap') || evStr.includes('🪤') || evStr.includes('🐻');
+        const bullet = isStruct ? ev.emoji : (catMeta.isSignup ? '🟢' : (isBt ? '🪤' : '✨'));
+        const timeMatch = isStruct ? (ev.startUtcForRem ? [null, ev.startUtcForRem] : null) : evStr.match(/\((\d{1,2}:\d{2})/);
+        const evCleanName = isStruct
+          ? String(ev.rawTitle || ev.displayTitle || '').trim()
+          : evStr.replace(/\([^\)]*\)/g, '').replace(/^[^\w\s]+/g, '').trim();
+
+        let calRemBtn = '';
+        let evStartMs = 0;
+        let localTimeStr = '';
+        if (timeMatch && day.dateObj) {
+          const parts = timeMatch[1].split(':');
+          const evStart = new Date(day.dateObj);
+          evStart.setUTCHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+          evStartMs = evStart.getTime();
+          const startLocal = evStart.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+          const tzShort = evStart.toLocaleTimeString([], { timeZoneName: 'short' }).split(' ').pop() || '';
+          if (isStruct && ev.endUtcForRem) {
+            const eParts = ev.endUtcForRem.split(':');
+            const evEnd = new Date(day.dateObj);
+            evEnd.setUTCHours(parseInt(eParts[0], 10), parseInt(eParts[1], 10), 0, 0);
+            if (evEnd.getTime() <= evStart.getTime()) evEnd.setUTCDate(evEnd.getUTCDate() + 1);
+            const endLocal = evEnd.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            localTimeStr = `${startLocal} – ${endLocal}${tzShort ? ' ' + tzShort : ''}`;
+          } else {
+            localTimeStr = `${startLocal}${tzShort ? ' ' + tzShort : ''}`;
+          }
+          if (evStartMs > Date.now()) {
+            const isRemSet = (typeof window.isEventReminderSet === 'function') && window.isEventReminderSet(evCleanName, evStartMs);
+            calRemBtn = `
+              <button onclick="event.stopPropagation(); window.openEventReminderModal('${escapeHTML(evCleanName)}', ${evStartMs}, '${isStruct ? ev.emoji : (isBt ? '🪤' : '✨')}', '${escapeHTML(day.dateStr)}', '${timeMatch[1]} UTC')" style="background:${isRemSet ? 'rgba(16,185,129,0.2)' : 'rgba(56,189,248,0.12)'}; border:1px solid ${isRemSet ? '#10b981' : 'rgba(56,189,248,0.35)'}; color:${isRemSet ? '#10b981' : '#38bdf8'}; padding:4px 8px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:2px; margin-left:auto; flex-shrink:0;" title="Set Event Reminder">
+                <span>${isRemSet ? '✓' : '🔔'}</span>
+              </button>`;
+          }
+        }
+
+        let mainTitle = evCleanName || evStr;
+        let dayBadge = '';
+        let subTheme = '';
+        if (isStruct) {
+          const phaseMatch = evStr.match(/^(.*?)\s+—\s+(Day\s+\d+|Results[^:]*):\s*(.*)$/i);
+          mainTitle = phaseMatch ? phaseMatch[1].trim() : evStr;
+          dayBadge = phaseMatch ? phaseMatch[2].trim() : '';
+          subTheme = phaseMatch ? phaseMatch[3].trim() : '';
+        }
+
+        const detailIdx = window._calendarEventDetailsCache.length;
+        window._calendarEventDetailsCache.push({
+          emoji: isStruct ? ev.emoji : (isBt ? '🪤' : (catMeta.isSignup ? '📋' : '✨')),
+          title: mainTitle,
+          cleanName: evCleanName || mainTitle,
+          dayBadge,
+          subTheme,
+          category: cat,
+          dateStr: day.dateStr,
+          utcTimeRange: isStruct ? (ev.timeRange || 'All Day (UTC)') : (timeMatch ? `${timeMatch[1]} UTC` : 'All Day'),
+          localTimeStr: localTimeStr || 'Matches daily reset',
+          repeatDays: isStruct ? (Number(ev.repeatDays) || 0) : 0,
+          startMs: evStartMs,
+          startUtcStr: timeMatch ? `${timeMatch[1]} UTC` : ''
+        });
+
+        return { detailIdx, isStruct, evStr, bullet, mainTitle, dayBadge, subTheme, calRemBtn };
+      };
+
+      const renderDayDots = (day) => {
+        const dots = [];
+        if (day.serverUpdates && day.serverUpdates.length > 0) dots.push('#f59e0b');
+        if (day.categories['Sign-Ups'] && day.categories['Sign-Ups'].length > 0) dots.push('#10b981');
+        if (day.categories['Events'] && day.categories['Events'].length > 0) dots.push('#38bdf8');
+        if (day.categories['Rewards'] && day.categories['Rewards'].length > 0) dots.push('#eab308');
+        if (day.categories['Holidays'] && day.categories['Holidays'].length > 0) dots.push('#f97316');
+        return dots.slice(0, 4).map(c => `<span class="cal-dot" style="background:${c};box-shadow:0 0 5px ${c};"></span>`).join('');
+      };
+
+      const getDaySummaryText = (day) => {
+        const parts = [];
+        const suCount = (day.serverUpdates || []).length;
+        const evCount = (day.categories['Events'] || []).length;
+        const rwCount = (day.categories['Rewards'] || []).length;
+        if (suCount > 0) parts.push(`${suCount} Update${suCount === 1 ? '' : 's'}`);
+        if (evCount > 0) parts.push(`${evCount} Event${evCount === 1 ? '' : 's'}`);
+        if (parts.length === 0 && rwCount > 0) parts.push(`${rwCount} Reward${rwCount === 1 ? '' : 's'}`);
+        return parts.length > 0 ? parts.join(' • ') : 'Rest Day';
+      };
+
+      let html = `<div class="cal-opt-a-shell">
+        <div class="cal-layout-bar">
+          <div id="calLayoutSwitcher" class="cal-layout-switcher" role="tablist" aria-label="Calendar Layout">
+            <button type="button" class="cal-layout-btn ${calLayoutMode === 'strip' ? 'is-active' : ''}" data-cal-layout="strip" onclick="window.setCalendarLayoutMode('strip')">📆 Day Strip</button>
+            <button type="button" class="cal-layout-btn ${calLayoutMode === 'timeline' ? 'is-active' : ''}" data-cal-layout="timeline" onclick="window.setCalendarLayoutMode('timeline')">📋 Timeline</button>
+          </div>
+          <span style="font-size:11.5px; color:var(--text-muted); font-weight:600;">Tap any event for times & reminders</span>
+        </div>`;
+
+      if (calLayoutMode === 'strip') {
+        // ── Option A: Interactive 8-Day Strip + Focused Day Agenda ──
+        html += `<div id="calDayStrip" class="cal-day-strip" role="tablist" aria-label="Select Calendar Day">`;
+        days.forEach((day, idx) => {
+          const isToday = Boolean(day.isToday || day.dateStr.toLowerCase().includes('today'));
+          const isAct = idx === selectedIdx;
+          const dowLabel = day.dateObj ? day.dateObj.toLocaleDateString('en-US', { weekday: 'short' }) : `D${idx + 1}`;
+          const numLabel = day.dateObj ? String(day.dateObj.getDate()) : String(idx + 1);
+          html += `
+            <button type="button" class="cal-day-pill ${isToday ? 'is-today' : ''} ${isAct ? 'is-active' : ''}" data-cal-day-idx="${idx}" role="tab" aria-selected="${isAct ? 'true' : 'false'}" onclick="window.selectCalendarDay(${idx})">
+              <span class="cal-pill-dow">${isToday ? 'TODAY' : escapeHTML(dowLabel)}</span>
+              <span class="cal-pill-num">${escapeHTML(numLabel)}</span>
+              <span class="cal-pill-dots">${renderDayDots(day)}</span>
+            </button>`;
+        });
+        html += `</div>`;
+
+        days.forEach((day, idx) => {
+          const isToday = Boolean(day.isToday || day.dateStr.toLowerCase().includes('today'));
+          const isAct = idx === selectedIdx;
+          const cleanTitle = day.dateStr.replace(/^Today\s*•\s*/i, '');
+          const catKeys = sortCatKeys(Object.keys(day.categories));
+          const hasSu = day.serverUpdates && day.serverUpdates.length > 0;
+
+          html += `<div class="cal-day-panel ${isToday ? 'is-today' : ''} ${isAct ? 'is-active' : ''}" data-cal-day-idx="${idx}">
+            <div class="cal-day-head">
+              <div class="cal-day-title">
+                ${isToday ? `<span class="cal-today-pill">⭐ TODAY</span>` : ''}
+                <span>${escapeHTML(cleanTitle)}</span>
               </div>
-              <ul style="list-style:none; padding:0; margin:0; margin-bottom:12px;">`;
+              <span class="cal-day-summary-pill">${escapeHTML(getDaySummaryText(day))}</span>
+            </div>`;
 
-            day.categories[cat].forEach((ev) => {
-              const isStruct = ev && typeof ev === 'object' && ev.isStructuredEvent;
-              const evStr = isStruct ? ev.displayTitle : String(ev || '');
-              let isBt = evStr.includes('Bear Trap') || evStr.includes('🪤') || evStr.includes('🐻');
-              let isSignupCat = catLower.includes('signup') || catLower.includes('sign-up') || catLower.includes('sign up');
-              let bullet = isStruct ? ev.emoji : (isSignupCat ? '<span style="color:#10b981; font-weight:bold; font-size:11px;">🟢</span>' : (isBt ? '🪤' : '✨'));
-              
-              let timeMatch = isStruct ? (ev.startUtcForRem ? [null, ev.startUtcForRem] : null) : evStr.match(/\((\d{1,2}:\d{2})/);
-              let calRemBtn = '';
-              const evCleanName = isStruct
-                ? String(ev.rawTitle || ev.displayTitle || '').trim()
-                : evStr.replace(/\([^\)]*\)/g, '').replace(/^[^\w\s]+/g, '').trim();
+          if (hasSu) {
+            html += `<div class="cal-cat-section">
+              <div class="cal-cat-label" style="color:#fbbf24;">
+                <span style="width:7px;height:7px;background:#f59e0b;border-radius:50%;display:inline-block;box-shadow:0 0 6px #f59e0b;"></span>
+                🛠️ Server Updates
+              </div>
+              <div style="display:flex;flex-direction:column;gap:7px;">`;
+            day.serverUpdates.forEach(su => {
+              const pillText = su.isLive ? 'LIVE NOW' : escapeHTML(su.countdownLabel || 'SCHEDULED');
+              html += `<div class="cal-su-row">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <span style="font-weight:800;font-size:13px;color:#fef3c7;">${escapeHTML(su.title)}</span>
+                  <span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(245,158,11,0.22);color:#fbbf24;border:1px solid rgba(245,158,11,0.45);">${pillText}</span>
+                </div>
+                <div style="font-size:11.5px;color:#fde68a;">Local: ${escapeHTML(su.localRangeStr)} • ${escapeHTML(su.utcStart)}–${escapeHTML(su.utcEnd)}</div>
+                ${su.notes ? `<div style="font-size:11.5px;color:#cbd5e1;opacity:0.9;">${escapeHTML(su.notes)}</div>` : ''}
+              </div>`;
+            });
+            html += `</div></div>`;
+          }
 
-              if (timeMatch && day.dateObj) {
-                const parts = timeMatch[1].split(':');
-                const evStart = new Date(day.dateObj);
-                evStart.setUTCHours(parseInt(parts[0]), parseInt(parts[1]), 0, 0);
-                if (evStart.getTime() > Date.now()) {
-                  const isRemSet = (typeof window.isEventReminderSet === 'function') && window.isEventReminderSet(evCleanName, evStart.getTime());
-                  calRemBtn = `
-                    <button onclick="event.stopPropagation(); window.openEventReminderModal('${escapeHTML(evCleanName)}', ${evStart.getTime()}, '${isStruct ? ev.emoji : (isBt ? '🪤' : '✨')}', '${escapeHTML(day.dateStr)}', '${timeMatch[1]} UTC')" style="background:${isRemSet ? 'rgba(16,185,129,0.2)' : 'rgba(56,189,248,0.12)'}; border:1px solid ${isRemSet ? '#10b981' : 'rgba(56,189,248,0.35)'}; color:${isRemSet ? '#10b981' : '#38bdf8'}; padding:3px 7px; border-radius:6px; font-size:10.5px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:2px; margin-left:auto; flex-shrink:0;" title="Set Event Reminder">
-                      <span>${isRemSet ? '✓' : '🔔'}</span>
-                    </button>
-                  `;
-                }
-              }
+          if (catKeys.length === 0 && !hasSu) {
+            html += `<div style="padding:18px 0;color:var(--text-muted);text-align:center;font-style:italic;font-size:13px;">🎉 Rest day — no events scheduled.</div>`;
+          } else {
+            catKeys.forEach(cat => {
+              const catMeta = getCatMeta(cat);
+              html += `<div class="cal-cat-section">
+                <div class="cal-cat-label" style="color:${catMeta.color};">
+                  <span style="width:7px;height:7px;background:${catMeta.dot};border-radius:50%;display:inline-block;box-shadow:0 0 6px ${catMeta.dot};"></span>
+                  ${catMeta.icon} ${escapeHTML(cat)}
+                </div>
+                <ul class="${catMeta.isChip ? 'cal-pill-list' : 'cal-ev-list'}">`;
 
-              let rowBodyHtml = '';
-              let mainTitleForModal = evCleanName || evStr;
-              let dayBadgeForModal = '';
-              let subThemeForModal = '';
-              if (isStruct) {
-                const phaseMatch = evStr.match(/^(.*?)\s+—\s+(Day\s+\d+|Results[^:]*):\s*(.*)$/i);
-                const mainTitle = phaseMatch ? phaseMatch[1].trim() : evStr;
-                const dayBadge = phaseMatch ? phaseMatch[2].trim() : '';
-                const subTheme = phaseMatch ? phaseMatch[3].trim() : '';
-                mainTitleForModal = mainTitle;
-                dayBadgeForModal = dayBadge;
-                subThemeForModal = subTheme;
-                const subMeta = subTheme;
-                rowBodyHtml = `
-                  <div style="display:flex; align-items:flex-start; gap:8px; min-width:0; flex:1;">
-                    <span style="font-size:14px; line-height:1.3; flex-shrink:0;">${bullet}</span>
-                    <div style="min-width:0; flex:1;">
-                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                        <span style="font-weight:700; font-size:13px; color:var(--text-main); line-height:1.3;">${escapeHTML(mainTitle)}</span>
-                        ${dayBadge ? `<span style="font-size:10px; font-weight:800; padding:1px 6px; border-radius:999px; background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; white-space:nowrap;">${escapeHTML(dayBadge)}</span>` : ''}
+              day.categories[cat].forEach(ev => {
+                const info = registerCalDetail(day, cat, ev, catMeta);
+                if (catMeta.isChip) {
+                  html += `<li class="cal-chip-item" onclick="window.openCalendarEventDetailsModal(${info.detailIdx})" style="background:${catMeta.bg};border-color:${catMeta.border};color:${catMeta.color};" title="Click for details">
+                    <span>${info.bullet}</span><span>${escapeHTML(info.evStr)}</span>
+                  </li>`;
+                } else {
+                  html += `<li class="cal-ev-row" onclick="window.openCalendarEventDetailsModal(${info.detailIdx})" style="--cat-accent:${catMeta.dot};" title="Click for event details">
+                    <div style="display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1;">
+                      <span style="font-size:14px;line-height:1.3;flex-shrink:0;">${info.bullet}</span>
+                      <div style="min-width:0;flex:1;">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <span style="font-weight:700;font-size:13.5px;color:var(--text-main);line-height:1.3;">${escapeHTML(info.isStruct ? info.mainTitle : info.evStr)}</span>
+                          ${info.dayBadge ? `<span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.35);color:#38bdf8;white-space:nowrap;">${escapeHTML(info.dayBadge)}</span>` : ''}
+                        </div>
+                        ${info.subTheme ? `<div style="font-size:11.5px;color:#a5b4fc;font-weight:600;margin-top:2px;line-height:1.3;">${escapeHTML(info.subTheme)}</div>` : ''}
                       </div>
-                      ${subMeta ? `<div style="font-size:11.5px; color:#a5b4fc; font-weight:600; margin-top:2px; line-height:1.3;">${escapeHTML(subMeta)}</div>` : ''}
+                    </div>
+                    ${info.calRemBtn}
+                  </li>`;
+                }
+              });
+              html += `</ul></div>`;
+            });
+          }
+          html += `</div>`;
+        });
+      } else {
+        // ── Option B: Compact Vertical Timeline (Google Calendar style) ──
+        html += `<div id="calTimelineView" class="cal-timeline-wrap">`;
+        days.forEach((day, idx) => {
+          const isToday = Boolean(day.isToday || day.dateStr.toLowerCase().includes('today'));
+          const dowLabel = day.dateObj ? day.dateObj.toLocaleDateString('en-US', { weekday: 'short' }) : `D${idx + 1}`;
+          const numLabel = day.dateObj ? String(day.dateObj.getDate()) : String(idx + 1);
+          const catKeys = sortCatKeys(Object.keys(day.categories));
+          const hasSu = day.serverUpdates && day.serverUpdates.length > 0;
+          const chipItemsHtml = [];
+
+          html += `<div class="cal-tl-day ${isToday ? 'is-today' : ''}">
+            <div class="cal-tl-date-col">
+              <span class="cal-tl-dow">${escapeHTML(dowLabel)}</span>
+              <span class="cal-tl-num">${escapeHTML(numLabel)}</span>
+              ${isToday ? `<span class="cal-tl-today-tag">TODAY</span>` : ''}
+            </div>
+            <div class="cal-tl-events-col">`;
+
+          if (hasSu) {
+            day.serverUpdates.forEach(su => {
+              const pillText = su.isLive ? 'LIVE' : escapeHTML(su.countdownLabel || 'SCHEDULED');
+              html += `<div class="cal-tl-row is-su">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                  <span style="font-weight:800;font-size:12.5px;color:#fef3c7;">🛠️ ${escapeHTML(su.title)}</span>
+                  <span style="font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(245,158,11,0.22);color:#fbbf24;border:1px solid rgba(245,158,11,0.45);">${pillText}</span>
+                </div>
+                <div style="font-size:11px;color:#fde68a;">${escapeHTML(su.localRangeStr)}</div>
+              </div>`;
+            });
+          }
+
+          catKeys.forEach(cat => {
+            const catMeta = getCatMeta(cat);
+            day.categories[cat].forEach(ev => {
+              const info = registerCalDetail(day, cat, ev, catMeta);
+              if (catMeta.isChip) {
+                chipItemsHtml.push(`<span class="cal-tl-reward-pill" onclick="window.openCalendarEventDetailsModal(${info.detailIdx})" style="background:${catMeta.bg};border-color:${catMeta.border};color:${catMeta.color};">${info.bullet} ${escapeHTML(info.evStr)}</span>`);
+              } else {
+                html += `<div class="cal-tl-row" onclick="window.openCalendarEventDetailsModal(${info.detailIdx})" style="--cat-accent:${catMeta.dot};" title="Click for event details">
+                  <div style="display:flex;align-items:flex-start;gap:7px;min-width:0;flex:1;">
+                    <span style="font-size:13px;line-height:1.3;flex-shrink:0;">${info.bullet}</span>
+                    <div style="min-width:0;flex:1;">
+                      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                        <span style="font-weight:700;font-size:12.5px;color:var(--text-main);line-height:1.25;">${escapeHTML(info.isStruct ? info.mainTitle : info.evStr)}</span>
+                        ${info.dayBadge ? `<span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.35);color:#38bdf8;white-space:nowrap;">${escapeHTML(info.dayBadge)}</span>` : ''}
+                      </div>
+                      ${info.subTheme ? `<div style="font-size:11px;color:#a5b4fc;font-weight:600;margin-top:1px;">${escapeHTML(info.subTheme)}</div>` : ''}
                     </div>
                   </div>
-                `;
-              } else {
-                rowBodyHtml = `
-                  <div style="display:flex; align-items:center; gap:8px;">
-                    <span>${bullet}</span>
-                    <span>${evStr}</span>
-                  </div>
-                `;
+                  ${info.calRemBtn}
+                </div>`;
               }
-
-              let evStartMs = 0;
-              let localTimeStr = '';
-              if (timeMatch && day.dateObj) {
-                const parts = timeMatch[1].split(':');
-                const evStart = new Date(day.dateObj);
-                evStart.setUTCHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
-                evStartMs = evStart.getTime();
-                const startLocal = evStart.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-                const tzShort = evStart.toLocaleTimeString([], { timeZoneName: 'short' }).split(' ').pop() || '';
-                if (isStruct && ev.endUtcForRem) {
-                  const eParts = ev.endUtcForRem.split(':');
-                  const evEnd = new Date(day.dateObj);
-                  evEnd.setUTCHours(parseInt(eParts[0], 10), parseInt(eParts[1], 10), 0, 0);
-                  if (evEnd.getTime() <= evStart.getTime()) {
-                    evEnd.setUTCDate(evEnd.getUTCDate() + 1);
-                  }
-                  const endLocal = evEnd.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-                  localTimeStr = `${startLocal} – ${endLocal}${tzShort ? ' ' + tzShort : ''}`;
-                } else {
-                  localTimeStr = `${startLocal}${tzShort ? ' ' + tzShort : ''}`;
-                }
-              }
-
-              const detailIdx = window._calendarEventDetailsCache.length;
-              window._calendarEventDetailsCache.push({
-                emoji: isStruct ? ev.emoji : (isBt ? '🪤' : (isSignupCat ? '📋' : '✨')),
-                title: mainTitleForModal,
-                cleanName: evCleanName || mainTitleForModal,
-                dayBadge: dayBadgeForModal,
-                subTheme: subThemeForModal,
-                category: cat,
-                dateStr: day.dateStr,
-                utcTimeRange: isStruct ? (ev.timeRange || 'All Day (UTC)') : (timeMatch ? `${timeMatch[1]} UTC` : 'All Day'),
-                localTimeStr: localTimeStr || 'Matches daily reset',
-                repeatDays: isStruct ? (Number(ev.repeatDays) || 0) : 0,
-                startMs: evStartMs,
-                startUtcStr: timeMatch ? `${timeMatch[1]} UTC` : ''
-              });
-
-              html += `<li onclick="window.openCalendarEventDetailsModal(${detailIdx})" style="padding:7px 0; font-size:13px; color:var(--text-main); display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid rgba(255,255,255,0.05); cursor:pointer;" title="Click for event details">
-                         ${rowBodyHtml}
-                         ${calRemBtn}
-                       </li>`;
             });
-            html += `</ul>`;
           });
-        }
-        html += `</div></div>`;
-      });
-      
+
+          if (chipItemsHtml.length > 0) {
+            html += `<div class="cal-tl-rewards-wrap">${chipItemsHtml.join('')}</div>`;
+          }
+
+          if (!hasSu && catKeys.length === 0) {
+            html += `<div class="cal-tl-empty">✨ No timed events</div>`;
+          }
+
+          html += `</div></div>`;
+        });
+        html += `</div>`;
+      }
+
       html += `</div>`;
       contentDiv.innerHTML = html;
     
@@ -58784,7 +58974,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.71";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.72";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

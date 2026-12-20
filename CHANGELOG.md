@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.4.72] - 2026-12-20
+- 📆 Added Day Strip calendar view for phones and tablets
+- 📋 Added compact Timeline calendar view switcher
+- 🛠️ Server updates now appear directly on calendar days
+- 🧹 Cleaned Schedule header buttons into Reminders, Edit, and menu
+
 ## [3.4.71] - 2026-12-20
 - 🔔 Server updates now show directly in Bell Alerts
 - ✕ Added individual dismiss buttons and live badge counts
