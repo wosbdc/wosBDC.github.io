@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.75] - 2026-12-20
+- 💎 Moved FC badge onto its own row
+
 ## [3.4.74] - 2026-12-20
 - 🛡️ Saving schedule events keeps server updates safe
 - 📋 Sign-ups and holidays show across all 8 days

@@ -6650,13 +6650,14 @@ body.user-signed-in .mah-signin-btn {
 
 #adminUsersTable tbody tr.admin-user-row > td:nth-child(3) {
   order: 4;
-  flex: 0 0 auto;
+  flex: 1 0 100%;
   padding-left: 26px !important;
 }
 
 #adminUsersTable tbody tr.admin-user-row > td:nth-child(4) {
   order: 5;
   flex: 0 0 auto;
+  padding-left: 26px !important;
 }
 
 #adminUsersTable tbody tr.admin-user-row > td:nth-child(5) {
@@ -6695,7 +6696,8 @@ body.user-signed-in .mah-signin-btn {
     flex: 1 1 calc(100% - 132px);
   }
 
-  #adminUsersTable tbody tr.admin-user-row > td:nth-child(3) {
+  #adminUsersTable tbody tr.admin-user-row > td:nth-child(3),
+  #adminUsersTable tbody tr.admin-user-row > td:nth-child(4) {
     padding-left: 0 !important;
   }
 }
