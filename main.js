@@ -44742,6 +44742,19 @@ const views = {
           </div>
 
           <div class="pt-admin-body">
+            <div id="ptPostScheduleWrap" class="pt-sched-wrap">
+              <button type="button" id="ptPostScheduleBar" class="pt-sched-bar" aria-expanded="false" onclick="window.togglePtScheduleExpand && window.togglePtScheduleExpand()">
+                <span class="pt-sched-left">⏰ Next PT Post: <strong id="ptSchedNextLabel">...</strong></span>
+                <span class="pt-sched-right">
+                  <span id="ptSchedCountdown" class="pt-sched-countdown">...</span>
+                  <span id="ptSchedChevron" class="pt-sched-chev">▾</span>
+                </span>
+              </button>
+              <div id="ptPostScheduleDrawer" class="pt-sched-drawer">
+                <div id="ptSchedSlotsGrid" class="pt-sched-grid"></div>
+              </div>
+            </div>
+
             <div class="pt-control-bar">
               <input type="text" id="ptSearch" class="pt-search-input" placeholder="🔍 Search chief..." onkeyup="window.filterPolarTerrorsTable()">
               <button id="ptPostPipelineBtn" type="button" class="pt-post-btn" onclick="window.openPolarTerrorsPostPipeline()">📢 Post</button>
@@ -44808,6 +44821,92 @@ const views = {
 
         window.ptRosterList = rosterList;
         window.currentPtFilter = 'all';
+
+        window.getPtPostScheduleState = (nowMs = Date.now()) => {
+            const slotsDef = [
+                { id: 'pt_10pm', utcHour: 6, utcMin: 0, pstLabel: '10:00 PM PST', shortPst: '10 PM', utcLabel: '06:00 UTC' },
+                { id: 'pt_4am',  utcHour: 12, utcMin: 0, pstLabel: '4:00 AM PST',  shortPst: '4 AM',  utcLabel: '12:00 UTC' },
+                { id: 'pt_10am', utcHour: 18, utcMin: 0, pstLabel: '10:00 AM PST', shortPst: '10 AM', utcLabel: '18:00 UTC' },
+                { id: 'pt_2pm',  utcHour: 22, utcMin: 0, pstLabel: '2:00 PM PST',  shortPst: '2 PM',  utcLabel: '22:00 UTC' }
+            ];
+            const nowDt = new Date(nowMs);
+            const y = nowDt.getUTCFullYear();
+            const m = nowDt.getUTCMonth();
+            const d = nowDt.getUTCDate();
+            let postNowSlot = null;
+            const slots = slotsDef.map(s => {
+                const todayTs = Date.UTC(y, m, d, s.utcHour, s.utcMin, 0);
+                const sinceMs = nowMs - todayTs;
+                if (sinceMs >= 0 && sinceMs <= 10 * 60000) postNowSlot = s;
+                const isPassed = todayTs < nowMs && !(sinceMs >= 0 && sinceMs <= 10 * 60000);
+                const nextTs = isPassed ? Date.UTC(y, m, d + 1, s.utcHour, s.utcMin, 0) : todayTs;
+                const localLabel = new Date(todayTs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                return { ...s, todayTs, nextTs, isPassed, localLabel };
+            });
+            let nextSlot = slots.reduce((best, cur) => (cur.nextTs < best.nextTs ? cur : best), slots[0]);
+            let isDueSoon = false;
+            let countdownText = '';
+            let diffMs = Math.max(0, nextSlot.nextTs - nowMs);
+            if (postNowSlot) {
+                nextSlot = slots.find(s => s.id === postNowSlot.id) || nextSlot;
+                diffMs = 0;
+                isDueSoon = true;
+                countdownText = '🔔 POST NOW';
+            } else {
+                const totalMins = Math.max(1, Math.ceil(diffMs / 60000));
+                const hrs = Math.floor(totalMins / 60);
+                const mins = totalMins % 60;
+                isDueSoon = diffMs <= 15 * 60000;
+                countdownText = hrs > 0 ? `in ${hrs}h ${mins}m` : `in ${mins}m`;
+            }
+            return { slots, nextSlot, diffMs, isDueSoon, countdownText };
+        };
+
+        window.refreshPtPostScheduleUi = () => {
+            const bar = document.getElementById('ptPostScheduleBar');
+            if (!bar) {
+                if (window._ptScheduleTicker) {
+                    clearInterval(window._ptScheduleTicker);
+                    window._ptScheduleTicker = null;
+                }
+                return;
+            }
+            const state = window.getPtPostScheduleState(Date.now());
+            const labelEl = document.getElementById('ptSchedNextLabel');
+            const cdEl = document.getElementById('ptSchedCountdown');
+            const gridEl = document.getElementById('ptSchedSlotsGrid');
+            if (labelEl) labelEl.textContent = `${state.nextSlot.pstLabel}`;
+            if (cdEl) {
+                cdEl.textContent = state.countdownText;
+                cdEl.classList.toggle('is-due', state.isDueSoon);
+            }
+            if (gridEl) {
+                gridEl.innerHTML = state.slots.map(s => {
+                    const isNext = s.id === state.nextSlot.id;
+                    const cls = isNext ? 'is-next' : (s.isPassed ? 'is-passed' : '');
+                    const icon = isNext ? (state.isDueSoon ? '🔔' : '⏰') : (s.isPassed ? '✓' : '🕒');
+                    return `<div class="pt-sched-slot ${cls}">
+                        <div class="pt-sched-slot-top">${icon} <strong>${s.pstLabel}</strong></div>
+                        <div class="pt-sched-slot-sub">${s.utcLabel} • ${s.localLabel}</div>
+                    </div>`;
+                }).join('');
+            }
+        };
+
+        window.togglePtScheduleExpand = () => {
+            const wrap = document.getElementById('ptPostScheduleWrap');
+            const bar = document.getElementById('ptPostScheduleBar');
+            if (!wrap || !bar) return;
+            const isOpen = wrap.classList.toggle('is-open');
+            bar.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        };
+
+        window.refreshPtPostScheduleUi();
+        if (window._ptScheduleTicker) clearInterval(window._ptScheduleTicker);
+        window._ptScheduleTicker = setInterval(() => {
+            if (window.__WOS_AUTO_SLEEP__) return;
+            window.refreshPtPostScheduleUi();
+        }, 15000);
 
         window.closePtToolsMenu = () => {
             const menu = document.getElementById('ptToolsMenu');
@@ -59096,7 +59195,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.80";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.81";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

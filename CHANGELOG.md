@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.81] - 2026-12-21
+- ⏰ Added compact PT post schedule countdown bar
+
 ## [3.4.80] - 2026-12-21
 - 🐻 Added pill switcher for Bear Trap and Spear boards
 

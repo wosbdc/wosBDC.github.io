@@ -385,7 +385,39 @@ async function runHeadlessVerification() {
       assert(parseInt(adminCheck.rankedText, 10) >= 4 && adminCheck.rankedText.includes('Chiefs Ranked'), `Expected >= 4 Chiefs Ranked (includes live missed-day chiefs), got "${adminCheck.rankedText}"`);
       assert.strictEqual(adminCheck.overflow, false, `Horizontal overflow in views.polarTerrorsAdmin at ${vp.width}px`);
     }
-    console.log('  ✅ Admin Polar Terrors Tracker (Tracker + Live Leaderboard Card) verified across 375/768/1280px');
+
+    // Verify Option B compact expandable PT Post Schedule bar (v3.4.81)
+    const ptSchedBefore = await page.evaluate(() => {
+      const wrap = document.getElementById('ptPostScheduleWrap');
+      const bar = document.getElementById('ptPostScheduleBar');
+      const drawer = document.getElementById('ptPostScheduleDrawer');
+      return {
+        hasBar: Boolean(bar),
+        barText: bar ? bar.textContent : '',
+        isCollapsed: wrap ? !wrap.classList.contains('is-open') : false,
+        drawerHidden: drawer ? getComputedStyle(drawer).display === 'none' : false
+      };
+    });
+    assert.strictEqual(ptSchedBefore.hasBar, true, 'PT Admin must render #ptPostScheduleBar');
+    assert(ptSchedBefore.barText.includes('Next PT Post:'), `Expected Next PT Post label, got: ${ptSchedBefore.barText}`);
+    assert.strictEqual(ptSchedBefore.isCollapsed && ptSchedBefore.drawerHidden, true, 'PT schedule drawer must start collapsed');
+
+    await page.$eval('#ptPostScheduleBar', el => el.click());
+    const ptSchedAfter = await page.evaluate(() => {
+      const slots = Array.from(document.querySelectorAll('#ptSchedSlotsGrid .pt-sched-slot')).map(s => s.textContent);
+      return {
+        isOpen: document.getElementById('ptPostScheduleWrap')?.classList.contains('is-open'),
+        slotCount: slots.length,
+        joined: slots.join(' | ')
+      };
+    });
+    assert.strictEqual(ptSchedAfter.isOpen, true, 'Clicking #ptPostScheduleBar must expand drawer');
+    assert.strictEqual(ptSchedAfter.slotCount, 4, `Expected 4 PT schedule slots, got ${ptSchedAfter.slotCount}`);
+    ['10:00 PM PST', '4:00 AM PST', '10:00 AM PST', '2:00 PM PST'].forEach(lbl => {
+      assert(ptSchedAfter.joined.includes(lbl), `Missing PT slot ${lbl} in ${ptSchedAfter.joined}`);
+    });
+    await page.$eval('#ptPostScheduleBar', el => el.click());
+    console.log('  ✅ Admin Polar Terrors Tracker (Option B PT Post Schedule + Live Leaderboard Card) verified across 375/768/1280px');
 
     // 7. Verify Unified Event Select navigation & listener cleanup on unmount
     await page.evaluate(async () => {

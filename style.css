@@ -7505,6 +7505,131 @@ body.user-signed-in .mah-signin-btn {
   color: #fff;
 }
 
+/* Polar Terrors Admin — Option B Compact Expandable Post Schedule Bar */
+.pt-sched-wrap {
+  margin-bottom: 10px;
+}
+
+.pt-sched-bar {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.pt-sched-bar:hover {
+  border-color: var(--accent);
+}
+
+.pt-sched-left {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pt-sched-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pt-sched-countdown {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #38bdf8;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pt-sched-countdown.is-due {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #f59e0b;
+  color: #fbbf24;
+  animation: pulse 1.5s infinite;
+}
+
+.pt-sched-chev {
+  color: var(--text-muted);
+  font-size: 12px;
+  transition: transform 0.18s ease;
+}
+
+.pt-sched-wrap.is-open .pt-sched-chev {
+  transform: rotate(180deg);
+}
+
+.pt-sched-drawer {
+  display: none;
+  margin-top: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+}
+
+.pt-sched-wrap.is-open .pt-sched-drawer {
+  display: block;
+  animation: fadeIn 0.16s ease;
+}
+
+.pt-sched-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 600px) {
+  .pt-sched-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.pt-sched-slot {
+  padding: 7px 8px;
+  border-radius: 9px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  text-align: center;
+  min-width: 0;
+}
+
+.pt-sched-slot.is-next {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.pt-sched-slot.is-passed {
+  opacity: 0.62;
+}
+
+.pt-sched-slot-top {
+  font-size: 11.5px;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.pt-sched-slot-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
 
 
 

@@ -1,14 +1,15 @@
 {
-  "version": "3.4.80",
+  "version": "3.4.81",
   "releaseDate": "2026-12-21",
   "forceReload": false,
-  "title": "What's New in v3.4.80",
+  "title": "What's New in v3.4.81",
   "notes": [
-    "Added pill switcher for Bear Trap and Spear boards"
+    "Added compact PT post schedule countdown bar"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.80",
+    "version": "3.4.81",
     "latestChanges": [
+      "v3.4.81: Added expandable 1-line PT post schedule countdown bar (10 PM, 4 AM, 10 AM, 2 PM PST)",
       "v3.4.80: Added pill switchers for Bear Trap (Trap 1, Trap 2, All-Time) and Spear Donations (Current Cycle, All-Time Spears)",
       "v3.4.79: Stacked Bear Trap leaderboard cards at full width to fix smashed mobile layout",
       "v3.4.78: Updated alliance tenure label from m to mo with calendar icon for clarity",
