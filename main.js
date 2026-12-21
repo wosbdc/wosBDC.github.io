@@ -4495,7 +4495,15 @@ window.frostFilter = window.frostFilter || 'all'; // 'all' | 'unshielded' | 'shi
 window.frostSearchQuery = window.frostSearchQuery || '';
 window._frostTargetContainerId = 'frostClanContainer';
 
+window.isFrostOwner = function(u = (typeof currentUser !== 'undefined' ? currentUser : null) || window.currentUser) {
+  if (!u) return false;
+  const gid = String(u.gameId || '').trim();
+  const email = String(u.email || '').trim().toLowerCase();
+  return gid === '318843189' || email.includes('briandivacox');
+};
+
 window.loadFrostClanData = async function(targetContainerId = 'frostClanContainer') {
+  if (!window.isFrostOwner()) return;
   window._frostTargetContainerId = targetContainerId;
   const container = document.getElementById(targetContainerId);
   if (!container) return;
@@ -41984,6 +41992,7 @@ const views = {
       window._frostTargetContainerId = 'frostClanContainer';
 
       window.loadFrostClanData = async function(targetContainerId = 'frostClanContainer') {
+        if (!window.isFrostOwner()) return;
         window._frostTargetContainerId = targetContainerId;
         const container = document.getElementById(targetContainerId);
         if (!container) return;
@@ -46592,6 +46601,10 @@ window.resetBearTrapEvent = async () => {
   },
 
   frost: async () => {
+    if (!window.isFrostOwner(currentUser || window.currentUser)) {
+      if (window.showToast) window.showToast('🔒 Frost Clan Command Center is private.', 'warning');
+      return views.home ? views.home() : null;
+    }
     sessionStorage.setItem('activeView', 'frost');
     window.activeViewFunc = () => views.frost();
     document.querySelectorAll('.nav-link, .sub-link').forEach(l => l.classList.remove('active'));
@@ -46630,7 +46643,7 @@ window.resetBearTrapEvent = async () => {
     }
     if (!currentUser && window.currentUser) currentUser = window.currentUser;
     if (!currentUser) return window.renderMembersOnlyGuard("User Account Hub");
-    const targetTab = (typeof defaultTab === 'string' && defaultTab) ? defaultTab : (window.currentAccountHubTab || sessionStorage.getItem('activeAccountTab') || 'Profile');
+    let targetTab = (typeof defaultTab === 'string' && defaultTab) ? defaultTab : (window.currentAccountHubTab || sessionStorage.getItem('activeAccountTab') || 'Profile');
     window.currentAccountHubTab = targetTab;
     sessionStorage.setItem('activeView', 'account');
     sessionStorage.setItem('activeAccountTab', targetTab);
@@ -46721,14 +46734,12 @@ window.resetBearTrapEvent = async () => {
         ? window.getMemberTokenStatus(currentUser) 
         : { status: 'active', daysLeft: 30, color: '#10b981', icon: '🛡️', label: '30-Day Sync Active' };
 
-    const isFrostAdmin = Boolean(
-      (currentUser && (
-        String(currentUser.gameId).trim() === '318843189' ||
-        (currentUser.email && currentUser.email.toLowerCase().includes('briandivacox')) ||
-        (window.getAdminLevel && window.getAdminLevel(currentUser) === 'R5') ||
-        (window.getAdminLevel && window.getAdminLevel(currentUser) === 'R4')
-      )) || targetTab === 'Frost' || defaultTab === 'Frost'
-    );
+    const isFrostAdmin = window.isFrostOwner(currentUser);
+    if (!isFrostAdmin && targetTab === 'Frost') {
+      targetTab = 'Profile';
+      window.currentAccountHubTab = 'Profile';
+      sessionStorage.setItem('activeAccountTab', 'Profile');
+    }
 
     let isMainEnrolled = false;
     let joinedDateStr = "N/A";
@@ -59040,7 +59051,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.75";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.76";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

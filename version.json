@@ -1,14 +1,15 @@
 {
-  "version": "3.4.75",
-  "releaseDate": "2026-12-20",
+  "version": "3.4.76",
+  "releaseDate": "2026-12-21",
   "forceReload": false,
-  "title": "What's New in v3.4.75",
+  "title": "What's New in v3.4.76",
   "notes": [
-    "Moved FC badge onto its own row"
+    "Locked Frost Clan Command Center to owner only"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.75",
+    "version": "3.4.76",
     "latestChanges": [
+      "v3.4.76: Locked Frost Clan Command Center strictly to owner only (removed R4/R5 and URL bypass access)",
       "v3.4.75: Moved FC furnace badge to its own row under player ID in Alliance Members",
       "v3.4.74: Protected Server Updates from Schedule saves/syncs and rendered Sign-Ups/Holidays across all 8 Calendar days",
       "v3.4.73: Unified theme surfaces and category colors across Today's View, Day Strip, and Timeline",

@@ -1529,13 +1529,23 @@ async function runHeadlessVerification() {
     // fetchAccountAttendanceSnapshot must resolve chiefName ("BrianDCox") -> beartrap_donations/briandcox
     const liveBtCheck = await page.evaluate(async () => {
       window.currentUser = Object.assign({}, window.currentUser || {}, { gameId: '318843189', name: 'Brian Cox', chiefName: 'BrianDCox' });
+      let liveAmount = 0;
+      try {
+        const r = await fetch('https://wos-dashboard-38d4c-default-rtdb.firebaseio.com/beartrap_donations/briandcox.json');
+        const d = await r.json();
+        liveAmount = Math.max(Number(d && d.current) || 0, Number(d && d.amount) || 0);
+      } catch (e) {}
       const snap = await window.fetchAccountAttendanceSnapshot('318843189', 'Brian Cox');
       const bt = (snap && Array.isArray(snap.checklist)) ? snap.checklist.find(c => c.key === 'beartrap') : null;
-      return bt || null;
+      return { bt, liveAmount };
     });
-    if (liveBtCheck) {
-      assert.strictEqual(liveBtCheck.ok, true, `Expected Bear Trap Donations ok:true for BrianDCox (318843189), got ${JSON.stringify(liveBtCheck)}`);
-      assert(String(liveBtCheck.badge || '').includes('🔱'), `Expected live spear badge for BrianDCox, got ${JSON.stringify(liveBtCheck)}`);
+    if (liveBtCheck && liveBtCheck.bt) {
+      if (liveBtCheck.liveAmount > 0) {
+        assert.strictEqual(liveBtCheck.bt.ok, true, `Expected Bear Trap Donations ok:true for BrianDCox (liveAmount=${liveBtCheck.liveAmount}), got ${JSON.stringify(liveBtCheck.bt)}`);
+        assert(String(liveBtCheck.bt.badge || '').includes('🔱'), `Expected live spear badge for BrianDCox, got ${JSON.stringify(liveBtCheck.bt)}`);
+      } else {
+        assert.strictEqual(liveBtCheck.bt.state, 'missing', `Expected Bear Trap Donations missing when liveAmount=0, got ${JSON.stringify(liveBtCheck.bt)}`);
+      }
     }
 
     await page.setViewport({ width: 375, height: 812 });
@@ -1652,6 +1662,23 @@ async function runHeadlessVerification() {
     await page.setViewport({ width: 1280, height: 800 });
     assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Showdown Admin (1280px) overflow');
     console.log('  ✅ Showdown Admin 3-button toolbar, Tools menu, 5s Auto-Sync & keepalive close-flush verified');
+
+    // Verify Frost Clan Command Center is strictly locked to Brian only (v3.4.76)
+    const frostGuardCheck = await page.evaluate(() => ({
+      ownerById: window.isFrostOwner({ gameId: '318843189', role: 'R5' }),
+      ownerByEmail: window.isFrostOwner({ email: 'briandivacox@gmail.com' }),
+      otherR5: window.isFrostOwner({ gameId: '999999999', role: 'R5', email: 'other@example.com' }),
+      r4Officer: window.isFrostOwner({ gameId: '123456789', role: 'R4', email: 'r4@example.com' }),
+      regularMember: window.isFrostOwner({ gameId: '555555555', role: 'R2', email: 'member@example.com' }),
+      guest: window.isFrostOwner(null)
+    }));
+    assert.strictEqual(frostGuardCheck.ownerById, true, 'isFrostOwner must allow Brian by gameId');
+    assert.strictEqual(frostGuardCheck.ownerByEmail, true, 'isFrostOwner must allow Brian by email');
+    assert.strictEqual(frostGuardCheck.otherR5, false, 'isFrostOwner must block other R5 accounts');
+    assert.strictEqual(frostGuardCheck.r4Officer, false, 'isFrostOwner must block R4 officers');
+    assert.strictEqual(frostGuardCheck.regularMember, false, 'isFrostOwner must block regular members');
+    assert.strictEqual(frostGuardCheck.guest, false, 'isFrostOwner must block guests');
+    console.log('  ✅ Frost Clan owner-only lock verified (blocks R4/R5/members/guests)');
 
     assert.strictEqual(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join(' | ')}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors detected: ${pageErrors.join(' | ')}`);

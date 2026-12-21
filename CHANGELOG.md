@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.76] - 2026-12-21
+- 🔒 Locked Frost Clan Command Center to owner only
+
 ## [3.4.75] - 2026-12-20
 - 💎 Moved FC badge onto its own row
 
