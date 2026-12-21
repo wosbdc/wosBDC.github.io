@@ -1,14 +1,15 @@
 {
-  "version": "3.4.79",
+  "version": "3.4.80",
   "releaseDate": "2026-12-21",
   "forceReload": false,
-  "title": "What's New in v3.4.79",
+  "title": "What's New in v3.4.80",
   "notes": [
-    "Fixed smashed Bear Trap leaderboard cards on phones"
+    "Added pill switcher for Bear Trap and Spear boards"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.79",
+    "version": "3.4.80",
     "latestChanges": [
+      "v3.4.80: Added pill switchers for Bear Trap (Trap 1, Trap 2, All-Time) and Spear Donations (Current Cycle, All-Time Spears)",
       "v3.4.79: Stacked Bear Trap leaderboard cards at full width to fix smashed mobile layout",
       "v3.4.78: Updated alliance tenure label from m to mo with calendar icon for clarity",
       "v3.4.77: Upgraded bottom nav bar to Option A floating frosted pill dock with glowing accent border",

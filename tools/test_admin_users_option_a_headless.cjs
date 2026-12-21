@@ -1165,14 +1165,16 @@ async function runHeadlessVerification() {
       const sel = document.getElementById('unifiedEventSelect');
       const cards = Array.from(document.querySelectorAll('.lb-board-card'));
       const visibleSubs = cards.filter(c => !c.classList.contains('lb-hidden')).map(c => c.getAttribute('data-lb-sub'));
-      const hiddenSubs = cards.filter(c => c.classList.contains('lb-hidden')).map(c => c.getAttribute('data-lb-sub'));
+      const visibleBoards = cards.filter(c => !c.classList.contains('lb-hidden')).map(c => c.getAttribute('data-bt-board'));
       const firstMobileList = document.querySelector('.lb-board-card:not(.lb-hidden) .lb-mobile-rank-list');
       const firstDesktopTable = document.querySelector('.lb-board-card:not(.lb-hidden) .lb-desktop-table-wrap');
       const badges = Array.from(document.querySelectorAll('.lb-board-card:not(.lb-hidden) .lb-section-badge')).map(b => b.textContent.trim());
+      const winCards = cards.filter(c => c.getAttribute('data-lb-sub') === 'wins');
       return {
         selectedVal: sel?.value,
-        allVisibleAreDonations: visibleSubs.length > 0 && visibleSubs.every(s => s === 'donations'),
-        allHiddenAreWins: hiddenSubs.length > 0 && hiddenSubs.every(s => s === 'wins'),
+        allVisibleAreDonations: visibleSubs.length === 1 && visibleSubs[0] === 'donations',
+        visibleBoards,
+        allWinsHidden: winCards.length > 0 && winCards.every(c => c.classList.contains('lb-hidden')),
         mobileListVisible: firstMobileList ? getComputedStyle(firstMobileList).display !== 'none' : false,
         desktopTableHidden: firstDesktopTable ? getComputedStyle(firstDesktopTable).display === 'none' : false,
         badges,
@@ -1181,24 +1183,44 @@ async function runHeadlessVerification() {
     });
     assert.strictEqual(bearDefaultCheck.selectedVal, 'beartrap', 'Unified select must show beartrap');
     assert.strictEqual(bearDefaultCheck.allVisibleAreDonations, true, `Spear Donations must be active by default: ${JSON.stringify(bearDefaultCheck)}`);
-    assert.strictEqual(bearDefaultCheck.allHiddenAreWins, true, 'Traps wins cards must be hidden initially');
+    assert.deepStrictEqual(bearDefaultCheck.visibleBoards, ['don_current'], `Only Current Cycle board must show initially: ${JSON.stringify(bearDefaultCheck)}`);
+    assert.strictEqual(bearDefaultCheck.allWinsHidden, true, 'Traps wins cards must be hidden initially');
     assert.strictEqual(bearDefaultCheck.mobileListVisible, true, 'Mobile rank cards must be visible at 375px');
     assert.strictEqual(bearDefaultCheck.desktopTableHidden, true, 'Desktop table must be hidden at 375px');
-    assert(bearDefaultCheck.badges.includes('LIVE') && bearDefaultCheck.badges.includes('ALL-TIME'), `Boxed badges missing: ${JSON.stringify(bearDefaultCheck.badges)}`);
+    assert(bearDefaultCheck.badges.includes('LIVE'), `Default Spear Donations board must show LIVE badge: ${JSON.stringify(bearDefaultCheck.badges)}`);
     assert.strictEqual(bearDefaultCheck.overflow375, false, 'Bear Trap mobile (375px) must have 0 horizontal overflow');
 
-    // Click Traps tab
+    // Switch Spear Donations pill -> All-Time Spears
+    await page.click('#btDonationsPills button[data-bt-board="don_alltime"]');
+    const donAllCheck = await page.evaluate(() => ({
+      visibleBoards: Array.from(document.querySelectorAll('.lb-board-card:not(.lb-hidden)')).map(c => c.getAttribute('data-bt-board')),
+      badges: Array.from(document.querySelectorAll('.lb-board-card:not(.lb-hidden) .lb-section-badge')).map(b => b.textContent.trim())
+    }));
+    assert.deepStrictEqual(donAllCheck.visibleBoards, ['don_alltime'], `All-Time Spears pill must isolate don_alltime board: ${JSON.stringify(donAllCheck)}`);
+    assert(donAllCheck.badges.includes('ALL-TIME'), `All-Time Spears board must show ALL-TIME badge: ${JSON.stringify(donAllCheck)}`);
+
+    // Click Traps tab -> defaults to Trap 1, then test Trap 2 and All-Time pills
     await page.click('#lbSubPills button[data-lb-sub="wins"]');
     const bearTrapsCheck = await page.evaluate(() => {
       const cards = Array.from(document.querySelectorAll('.lb-board-card'));
-      const visibleSubs = cards.filter(c => !c.classList.contains('lb-hidden')).map(c => c.getAttribute('data-lb-sub'));
+      const visible = cards.filter(c => !c.classList.contains('lb-hidden'));
+      const visibleSubs = visible.map(c => c.getAttribute('data-lb-sub'));
+      const visibleBoards = visible.map(c => c.getAttribute('data-bt-board'));
       return {
         allVisibleAreWins: visibleSubs.length > 0 && visibleSubs.every(s => s === 'wins'),
+        visibleBoards,
         trapsPillActive: document.querySelector('#lbSubPills button[data-lb-sub="wins"]')?.classList.contains('active')
       };
     });
     assert.strictEqual(bearTrapsCheck.allVisibleAreWins, true, 'Traps tab must show Bear Trap wins cards');
+    assert.deepStrictEqual(bearTrapsCheck.visibleBoards, ['trap1'], `Traps tab must default to single trap1 board: ${JSON.stringify(bearTrapsCheck)}`);
     assert.strictEqual(bearTrapsCheck.trapsPillActive, true, 'Traps tab must have .active class');
+
+    await page.click('#btWinsPills button[data-bt-board="trap2"]');
+    assert.deepStrictEqual(await page.evaluate(() => Array.from(document.querySelectorAll('.lb-board-card:not(.lb-hidden)')).map(c => c.getAttribute('data-bt-board'))), ['trap2'], 'Trap 2 pill must show only trap2');
+    await page.click('#btWinsPills button[data-bt-board="wins_alltime"]');
+    assert.deepStrictEqual(await page.evaluate(() => Array.from(document.querySelectorAll('.lb-board-card:not(.lb-hidden)')).map(c => c.getAttribute('data-bt-board'))), ['wins_alltime'], 'All-Time pill must show only wins_alltime');
+    assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Bear Trap Traps pills (375px) must have 0 horizontal overflow');
 
     // Switch Unified Event Dropdown to Showdown (Live Data -> Boxed Alliance Progress -> Expand Player Day 1-6 -> Leaderboard -> Goals)
     await page.select('#unifiedEventSelect', 'showdown');

@@ -49227,11 +49227,24 @@ window.resetBearTrapEvent = async () => {
         }
       }
       let lbSubPillsHtml = '';
+      const activeBtDonBoard = window._btActiveDonationBoard || 'don_current';
+      const activeBtWinsBoard = window._btActiveWinsBoard || 'trap1';
       if (activeEventKey === 'bear') {
         lbSubPillsHtml = `
           <div id="lbSubPills" class="ue-mode-tabs">
             <button type="button" class="ue-mode-tab lb-sub-pill${activeSubTab === 'donations' ? ' active' : ''}" data-lb-sub="donations" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('donations')">🔱 Spear Donations</button>
             <button type="button" class="ue-mode-tab lb-sub-pill${activeSubTab === 'wins' ? ' active' : ''}" data-lb-sub="wins" onclick="window.switchLeaderboardSubTab && window.switchLeaderboardSubTab('wins')">🏆 Traps</button>
+          </div>
+          <div id="btBoardPills" class="bt-board-pills-wrap">
+            <div id="btDonationsPills" class="lb-sub-pills bt-board-pills" style="display:${activeSubTab === 'donations' ? 'flex' : 'none'};">
+              <button type="button" class="lb-sub-pill bt-board-pill${activeBtDonBoard === 'don_current' ? ' active' : ''}" data-bt-group="donations" data-bt-board="don_current" onclick="window.switchBearTrapBoardPill && window.switchBearTrapBoardPill('don_current')">⚡ Current Cycle</button>
+              <button type="button" class="lb-sub-pill bt-board-pill${activeBtDonBoard === 'don_alltime' ? ' active' : ''}" data-bt-group="donations" data-bt-board="don_alltime" onclick="window.switchBearTrapBoardPill && window.switchBearTrapBoardPill('don_alltime')">🏛️ All-Time Spears</button>
+            </div>
+            <div id="btWinsPills" class="lb-sub-pills bt-board-pills" style="display:${activeSubTab === 'wins' ? 'flex' : 'none'};">
+              <button type="button" class="lb-sub-pill bt-board-pill${activeBtWinsBoard === 'trap1' ? ' active' : ''}" data-bt-group="wins" data-bt-board="trap1" onclick="window.switchBearTrapBoardPill && window.switchBearTrapBoardPill('trap1')">🐻 Trap 1</button>
+              <button type="button" class="lb-sub-pill bt-board-pill${activeBtWinsBoard === 'trap2' ? ' active' : ''}" data-bt-group="wins" data-bt-board="trap2" onclick="window.switchBearTrapBoardPill && window.switchBearTrapBoardPill('trap2')">🐻 Trap 2</button>
+              <button type="button" class="lb-sub-pill bt-board-pill${activeBtWinsBoard === 'wins_alltime' ? ' active' : ''}" data-bt-group="wins" data-bt-board="wins_alltime" onclick="window.switchBearTrapBoardPill && window.switchBearTrapBoardPill('wins_alltime')">🏆 All-Time</button>
+            </div>
           </div>
         `;
       } else if (activeEventKey === 'showdown') {
@@ -50212,7 +50225,11 @@ window.resetBearTrapEvent = async () => {
            cardStyle = `flex: 1 1 100%;`;
         }
         const subGroup = titleLower.includes('donation') ? 'donations' : 'wins';
-        const hiddenCls = (activeEventKey === 'bear' && activeSubTab !== subGroup) ? ' lb-hidden' : '';
+        const btBoardKey = subGroup === 'donations'
+          ? (titleLower.includes('all-time') ? 'don_alltime' : 'don_current')
+          : (titleLower.includes('bear trap 1') ? 'trap1' : (titleLower.includes('bear trap 2') ? 'trap2' : 'wins_alltime'));
+        const activeBtBoard = activeSubTab === 'donations' ? activeBtDonBoard : activeBtWinsBoard;
+        const hiddenCls = (activeEventKey === 'bear' && (activeSubTab !== subGroup || btBoardKey !== activeBtBoard)) ? ' lb-hidden' : '';
         let secBadge = 'RANKS';
         let secAccent = 'cyan';
         if (titleLower.includes('current') && titleLower.includes('donation')) {
@@ -50229,7 +50246,7 @@ window.resetBearTrapEvent = async () => {
           secAccent = 'cyan';
         }
         
-        html += `<div class="card lb-board-card lb-section-box lb-accent-${secAccent}${hiddenCls}" data-lb-sub="${subGroup}" style="${cardStyle}"><div class="lb-section-head"><span class="lb-section-title">${board.title}</span><span class="lb-section-badge">${secBadge}</span></div><div class="lb-section-body">`;
+        html += `<div class="card lb-board-card lb-section-box lb-accent-${secAccent}${hiddenCls}" data-lb-sub="${subGroup}" data-bt-board="${btBoardKey}" style="${cardStyle}"><div class="lb-section-head"><span class="lb-section-title">${board.title}</span><span class="lb-section-badge">${secBadge}</span></div><div class="lb-section-body">`;
         
         // Champion Banner Logic
         let trapNum = null;
@@ -54335,12 +54352,39 @@ window.switchLeaderboardEvent = (eventVal) => {
   }
 };
 
+window.switchBearTrapBoardPill = (boardKey) => {
+  const target = String(boardKey || '').trim();
+  if (!target) return;
+  if (target.startsWith('don_')) {
+    window._btActiveDonationBoard = target;
+  } else {
+    window._btActiveWinsBoard = target;
+  }
+  document.querySelectorAll('#btBoardPills .bt-board-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-bt-board') === target);
+  });
+  document.querySelectorAll('.lb-board-card[data-bt-board]').forEach(card => {
+    card.classList.toggle('lb-hidden', card.getAttribute('data-bt-board') !== target);
+  });
+};
+
 window.switchLeaderboardSubTab = (subKey) => {
   const target = String(subKey || '').trim().toLowerCase();
   document.querySelectorAll('#lbSubPills .lb-sub-pill').forEach(btn => {
     const isMatch = (btn.getAttribute('data-lb-sub') || '').toLowerCase() === target;
     btn.classList.toggle('active', isMatch);
   });
+  const btWrap = document.getElementById('btBoardPills');
+  if (btWrap && (target === 'donations' || target === 'wins')) {
+    const donPills = document.getElementById('btDonationsPills');
+    const winPills = document.getElementById('btWinsPills');
+    if (donPills) donPills.style.display = target === 'donations' ? 'flex' : 'none';
+    if (winPills) winPills.style.display = target === 'wins' ? 'flex' : 'none';
+    window.switchBearTrapBoardPill(target === 'donations'
+      ? (window._btActiveDonationBoard || 'don_current')
+      : (window._btActiveWinsBoard || 'trap1'));
+    return;
+  }
   document.querySelectorAll('.lb-board-card[data-lb-sub]').forEach(card => {
     const isMatch = (card.getAttribute('data-lb-sub') || '').toLowerCase() === target;
     card.classList.toggle('lb-hidden', !isMatch);
@@ -59052,7 +59096,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.79";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.80";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

@@ -3769,6 +3769,26 @@ dialog.udb-drawer-dialog::backdrop {
   display: none !important;
 }
 
+.bt-board-pills-wrap {
+  margin-top: 8px;
+}
+
+.bt-board-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bt-board-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  padding: 7px 8px;
+  font-size: 12px;
+}
+
 @media (max-width: 768px) {
   .lb-event-select {
     width: 100%;

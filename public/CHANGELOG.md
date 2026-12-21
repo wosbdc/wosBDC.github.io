@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.80] - 2026-12-21
+- 🐻 Added pill switcher for Bear Trap and Spear boards
+
 ## [3.4.79] - 2026-12-21
 - 🐻 Fixed smashed Bear Trap leaderboard cards on phones
 
