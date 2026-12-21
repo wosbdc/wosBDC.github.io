@@ -59051,7 +59051,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.76";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.77";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

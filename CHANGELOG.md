@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.77] - 2026-12-21
+- ✨ Upgraded bottom nav to floating glowing pill dock
+
 ## [3.4.76] - 2026-12-21
 - 🔒 Locked Frost Clan Command Center to owner only
 
