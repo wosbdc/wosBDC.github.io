@@ -1414,9 +1414,11 @@ async function runHeadlessVerification() {
     await page.click('#lbSubPills button[data-lb-sub="goals"]');
     const showdownGoalsCheck = await page.evaluate(() => ({
       visibleSubs: Array.from(document.querySelectorAll('.lb-board-card:not(.lb-hidden)')).map(c => c.getAttribute('data-lb-sub')),
+      minCardWidth: Math.min(...Array.from(document.querySelectorAll('.lb-board-card:not(.lb-hidden)')).map(c => c.getBoundingClientRect().width)),
       overflow375: document.documentElement.scrollWidth > window.innerWidth
     }));
     assert.deepStrictEqual(showdownGoalsCheck.visibleSubs, ['goals'], `Showdown Event Goals must isolate goals card: ${JSON.stringify(showdownGoalsCheck)}`);
+    assert(showdownGoalsCheck.minCardWidth >= 280, `Leaderboard cards must stack full-width on 375px mobile, got minCardWidth=${showdownGoalsCheck.minCardWidth}`);
     assert.strictEqual(showdownGoalsCheck.overflow375, false, 'Showdown mobile (375px) must have 0 horizontal overflow');
 
     // Switch Unified Event Dropdown to Alliance Championship (Live Data -> Leaderboard) & audit 768px + 1280px

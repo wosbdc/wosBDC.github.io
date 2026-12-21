@@ -3776,8 +3776,9 @@ dialog.udb-drawer-dialog::backdrop {
   }
 
   .lb-boards-grid .card {
+    flex: 1 1 100% !important;
     min-width: 0 !important;
-    width: 100%;
+    width: 100% !important;
   }
 
   .lb-desktop-table-wrap {
@@ -6408,6 +6409,20 @@ body.user-signed-in .mah-signin-btn {
 }
 
 /* Universal Modern Cards Everywhere (Retire Legacy Desktop-Only Wide Tables) */
+.lb-boards-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+}
+
+.lb-boards-grid > .card,
+.lb-boards-grid .lb-board-card {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box;
+}
+
 .lb-desktop-table-wrap {
   display: none !important;
 }

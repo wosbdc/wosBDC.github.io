@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.79] - 2026-12-21
+- 🐻 Fixed smashed Bear Trap leaderboard cards on phones
+
 ## [3.4.78] - 2026-12-21
 - 📅 Changed active tenure pill from 10m to 10mo
 
