@@ -442,7 +442,7 @@ async function runHeadlessBrowserVerification() {
     }
 
     // Switch to Option B (Timeline)
-    await page.click('#calLayoutSwitcher [data-cal-layout="timeline"]');
+    await page.$eval('#calLayoutSwitcher [data-cal-layout="timeline"]', el => el.click());
     await new Promise(r => setTimeout(r, 150));
     const tlCount = await page.$$eval('#calTimelineView .cal-tl-day', els => els.length);
     assert(tlCount >= 7, `Calendar Timeline view must render >= 7 day rows, got ${tlCount}`);
@@ -468,7 +468,7 @@ async function runHeadlessBrowserVerification() {
     console.log('  ✅ serverUpdates preservation on Schedule catalog save verified');
 
     // Switch back to Day Strip & clean up localStorage
-    await page.click('#calLayoutSwitcher [data-cal-layout="strip"]');
+    await page.$eval('#calLayoutSwitcher [data-cal-layout="strip"]', el => el.click());
     await page.evaluate(() => {
       try { localStorage.removeItem('wos_calendar_layout_mode'); } catch (e) {}
       if (typeof window.switchScheduleTab === 'function') window.switchScheduleTab('today');

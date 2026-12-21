@@ -1,14 +1,15 @@
 {
-  "version": "3.4.77",
+  "version": "3.4.78",
   "releaseDate": "2026-12-21",
   "forceReload": false,
-  "title": "What's New in v3.4.77",
+  "title": "What's New in v3.4.78",
   "notes": [
-    "Upgraded bottom nav to floating glowing pill dock"
+    "Changed active tenure pill from 10m to 10mo"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.77",
+    "version": "3.4.78",
     "latestChanges": [
+      "v3.4.78: Updated alliance tenure label from m to mo with calendar icon for clarity",
       "v3.4.77: Upgraded bottom nav bar to Option A floating frosted pill dock with glowing accent border",
       "v3.4.76: Locked Frost Clan Command Center strictly to owner only (removed R4/R5 and URL bypass access)",
       "v3.4.75: Moved FC furnace badge to its own row under player ID in Alliance Members",

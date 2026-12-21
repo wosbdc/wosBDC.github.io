@@ -3756,7 +3756,7 @@ window.calculateTimeActive = (dateInput) => {
    
    let parts = [];
    if (years > 0) parts.push(`${years}y`);
-   if (months > 0) parts.push(`${months}m`);
+   if (months > 0) parts.push(`${months}mo`);
    if (days > 0 || parts.length === 0) parts.push(`${days}d`);
    
    return parts.join(' ');
@@ -3769,19 +3769,20 @@ window.formatTimeActiveShort = (str) => {
     if (!str) return 'Unknown';
     
     // If input is a raw date string (e.g. '2024/11/18', '2024-11-18', '11/18/2024', ISO date), calculate elapsed active time
-    if (!/\b(years?|months?|days?|y|m|d)\b/i.test(str)) {
+    if (!/\b(years?|months?|mo|days?|y|m|d)\b/i.test(str)) {
         const parsedD = window.parseDateSafe ? window.parseDateSafe(str) : new Date(str);
         if (parsedD && !isNaN(parsedD.getTime())) return window.calculateTimeActive(str);
     }
 
     let formatted = str.replace(/\s*years?/gi, 'y')
-              .replace(/\s*months?/gi, 'm')
+              .replace(/\s*months?/gi, 'mo')
+              .replace(/(\d+)m\b/gi, '$1mo')
               .replace(/\s*days?/gi, 'd')
               .replace(/,\s*/g, ' ')
               .replace(/\s+/g, ' ')
               .trim();
               
-    let filtered = formatted.split(' ').filter(part => !part.match(/^0[ymd]$/i)).join(' ');
+    let filtered = formatted.split(' ').filter(part => !part.match(/^0(?:y|mo?|d)$/i)).join(' ');
     return filtered === '' ? '0d' : filtered;
 };
 
@@ -57794,7 +57795,7 @@ window.generatePlayerProfileHtml = (chiefName, p, headers, colIsUpcoming, roster
     }
     let taVal = rosterInfo.timeActive || rosterInfo.dateStarted || rosterInfo.joinedDate;
     if (taVal && taVal.toString().trim() !== "") {
-       headerBadgesHtml += '<span style="background:color-mix(in srgb, var(--text-main) 10%, transparent); border:1px solid var(--border); color:var(--text-main); padding:4px 8px; border-radius:12px; font-size:11px; font-weight:bold;">⏱️ '+window.formatTimeActiveShort(taVal)+'</span>';
+       headerBadgesHtml += '<span title="Time active in alliance" style="background:color-mix(in srgb, var(--text-main) 10%, transparent); border:1px solid var(--border); color:var(--text-main); padding:4px 8px; border-radius:12px; font-size:11px; font-weight:bold;">📅 '+window.formatTimeActiveShort(taVal)+'</span>';
     }
   }
   
@@ -59051,7 +59052,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.77";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.78";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

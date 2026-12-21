@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.78] - 2026-12-21
+- 📅 Changed active tenure pill from 10m to 10mo
+
 ## [3.4.77] - 2026-12-21
 - ✨ Upgraded bottom nav to floating glowing pill dock
 
