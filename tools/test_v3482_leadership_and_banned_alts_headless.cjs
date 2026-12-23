@@ -47,13 +47,17 @@ function runStaticVerification() {
   const changelog = fs.readFileSync(path.join(ROOT_DIR, 'CHANGELOG.md'), 'utf8');
   const pubChangelog = fs.readFileSync(path.join(ROOT_DIR, 'public/CHANGELOG.md'), 'utf8');
 
-  // Version sync checks
-  assert.strictEqual(pkg.version, '3.4.82', 'package.json must be 3.4.82');
+  // Version sync checks (allow 3.4.82+ as later releases ship)
+  const verParts = pkg.version.split('.').map(Number);
+  assert(
+    verParts[0] > 3 || (verParts[0] === 3 && (verParts[1] > 4 || (verParts[1] === 4 && verParts[2] >= 82))),
+    `package.json must be >= 3.4.82, got ${pkg.version}`
+  );
   assert.strictEqual(ver.version, pkg.version, 'version.json must match package.json');
   assert.strictEqual(pubVer.version, pkg.version, 'public/version.json must match package.json');
   assert(swJs.includes(`wos-bdc-pwa-v${pkg.version}`), 'public/sw.js cache name must match version');
-  assert(indexHtml.includes(`v${pkg.version}`), 'index.html must include v3.4.82');
-  assert(changelog.includes(`## [${pkg.version}]`), 'CHANGELOG.md must include ## [3.4.82]');
+  assert(indexHtml.includes(`v${pkg.version}`), 'index.html must include current version');
+  assert(changelog.includes(`## [${pkg.version}]`), `CHANGELOG.md must include ## [${pkg.version}]`);
   assert.strictEqual(changelog, pubChangelog, 'CHANGELOG.md and public/CHANGELOG.md must stay synced');
 
   // Strict 10-word limit on v3.4.82 changelog bullets
@@ -394,7 +398,37 @@ async function runHeadlessVerification() {
       // Close drawer cleanly
       document.getElementById('adminPlayerEditorDrawer').close();
 
-      return { wrapVisible, presetTexts, afterEnterInputVal, drawerStillOpen, rolesAfterEnter, committed, rolesAfterCommit };
+      // Verify banned/left alts collapse inside .udb-banned-alts-archive with 1-click Unlink All
+      window.openAdminPlayerEditorDrawer({
+        rowKey: 'user:uid-owner-archive',
+        uid: 'uid-owner-archive',
+        ownerUid: 'uid-owner-archive',
+        ownerName: 'Soulcrusher4217',
+        isAlt: false,
+        isClaimed: true,
+        name: 'Soulcrusher4217',
+        gameId: '697738681',
+        furnace: 'FC 7',
+        membershipStatus: 'active',
+        role: 'R4',
+        hasAvatar: false,
+        syncStatus: 'active',
+        syncDays: 12,
+        alts: [
+          { gameId: '734478972', name: 'Sugardaddy', status: 'active' },
+          { gameId: '859836316', name: 'Daddydiva', status: 'banned' }
+        ]
+      });
+      const chipsContainer = document.getElementById('udbEditAltsChips');
+      const archiveDetails = chipsContainer.querySelector('.udb-banned-alts-archive');
+      const archiveClosedByDefault = Boolean(archiveDetails && archiveDetails.open === false);
+      const topLevelChips = Array.from(chipsContainer.children).filter(el => el.classList && el.classList.contains('udb-chip')).map(el => el.textContent);
+      const archiveHasDaddydiva = Boolean(archiveDetails && archiveDetails.textContent.includes('Daddydiva'));
+      document.getElementById('udbUnlinkAllArchivedAltsBtn')?.click();
+      const removedAfterUnlinkAll = [...window._udbDrawerState.removedAltGids];
+      document.getElementById('adminPlayerEditorDrawer').close();
+
+      return { wrapVisible, presetTexts, afterEnterInputVal, drawerStillOpen, rolesAfterEnter, committed, rolesAfterCommit, archiveClosedByDefault, topLevelChips, archiveHasDaddydiva, removedAfterUnlinkAll };
     });
     assert.strictEqual(roleEditorCheck.wrapVisible, true, 'Managed Events & Roles editor must show for R4 alt account (Guardian)');
     assert(roleEditorCheck.presetTexts.includes('Canyon Clash'), 'Canyon Clash preset pill must exist');
@@ -404,7 +438,12 @@ async function runHeadlessVerification() {
     assert(roleEditorCheck.rolesAfterEnter.includes('Canyon Clash') && roleEditorCheck.rolesAfterEnter.includes('Foundry Battle') && roleEditorCheck.rolesAfterEnter.includes('Event Coordinator'), `Expected Bear Trap/Canyon Clash/Foundry Battle/Event Coordinator, got ${JSON.stringify(roleEditorCheck.rolesAfterEnter)}`);
     assert.strictEqual(roleEditorCheck.committed, true, 'commitUdbCustomStaffRoleInput must commit pending text');
     assert(roleEditorCheck.rolesAfterCommit.includes('Rally Lead'), 'Pending custom role text must be committed into draftStaffRoles');
-    console.log('  ✅ Test 4 PASSED: R4 alt unlocked, Canyon Clash/Foundry Battle presets, Enter & Save auto-commit verified');
+    assert.strictEqual(roleEditorCheck.archiveClosedByDefault, true, 'Banned/departed alts archive inside Edit Player drawer must be collapsed by default');
+    assert(roleEditorCheck.topLevelChips.some(t => t.includes('Sugardaddy')), 'Active alt Sugardaddy must stay visible in top chips');
+    assert(!roleEditorCheck.topLevelChips.some(t => t.includes('Daddydiva')), 'Banned alt Daddydiva must NOT show in top active chips');
+    assert.strictEqual(roleEditorCheck.archiveHasDaddydiva, true, 'Banned alt Daddydiva must be tucked inside collapsed archive');
+    assert(roleEditorCheck.removedAfterUnlinkAll.includes('859836316'), 'Unlink All must stage banned alt IDs in removedAltGids');
+    console.log('  ✅ Test 4 PASSED: R4 alt unlocked, Canyon Clash/Foundry Battle presets, Enter & Save auto-commit, and collapsed banned drawer alts verified');
 
     // ── TEST 5: Responsive Layout Audits (375px, 768px, 1280px) ──
     for (const vp of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }]) {

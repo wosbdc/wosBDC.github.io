@@ -7001,11 +7001,80 @@ body.user-signed-in .mah-signin-btn {
   box-shadow: 0 0 0 1px rgba(236, 72, 153, 0.35), 0 6px 18px rgba(236, 72, 153, 0.16);
 }
 
+/* Option A — Indented Purple Tree Rail for Expanded Alt Accounts */
+#tab-users .udb-table-wrap {
+  padding-left: 2px;
+}
+
+#adminUsersTable tbody tr.admin-user-row.alt-character-row {
+  position: relative;
+  margin-left: 26px;
+  width: calc(100% - 26px) !important;
+  background: rgba(14, 10, 28, 0.92);
+  border: 1px solid rgba(168, 85, 247, 0.28);
+  border-left: 3px solid #a855f7 !important;
+  border-radius: 12px;
+  margin-bottom: 6px;
+  box-shadow: inset 4px 0 14px -6px rgba(168, 85, 247, 0.35);
+}
+
+#adminUsersTable tbody tr.admin-user-row.alt-character-row:hover {
+  background: rgba(24, 16, 46, 0.96);
+  border-color: rgba(168, 85, 247, 0.55);
+  border-left-color: #c084fc !important;
+}
+
+#adminUsersTable tbody tr.admin-user-row.alt-character-row::before {
+  content: '';
+  position: absolute;
+  left: -16px;
+  top: -10px;
+  bottom: -8px;
+  width: 2px;
+  background: linear-gradient(180deg, rgba(168, 85, 247, 0.7), rgba(168, 85, 247, 0.35));
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+#adminUsersTable tbody tr.admin-user-row.alt-character-row::after {
+  content: '';
+  position: absolute;
+  left: -16px;
+  top: 24px;
+  width: 13px;
+  height: 2px;
+  background: rgba(168, 85, 247, 0.65);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+#adminUsersTable tbody tr.admin-user-row.alt-character-row > td:nth-child(2) {
+  padding-left: 0 !important;
+}
+
+#adminUsersTable tbody tr.alt-character-row + tr.admin-user-row:not(.alt-character-row) {
+  margin-top: 12px;
+}
+
 #adminUsersTable tbody tr.admin-user-row > td:nth-child(2) {
   flex: 1 1 calc(100% - 76px) !important;
 }
 
 @media (max-width: 480px) {
+  #adminUsersTable tbody tr.admin-user-row.alt-character-row {
+    margin-left: 18px;
+    width: calc(100% - 18px) !important;
+  }
+
+  #adminUsersTable tbody tr.admin-user-row.alt-character-row::before {
+    left: -11px;
+  }
+
+  #adminUsersTable tbody tr.admin-user-row.alt-character-row::after {
+    left: -11px;
+    width: 9px;
+  }
+
   #adminUsersTable tbody tr.admin-user-row > td:nth-child(2) {
     flex: 1 1 calc(100% - 76px) !important;
   }

@@ -37153,17 +37153,64 @@ const views = {
             container.innerHTML = '';
             return;
         }
-        if (!st.draftAlts || st.draftAlts.length === 0) {
+        const allDraftAlts = Array.isArray(st.draftAlts) ? st.draftAlts : [];
+        if (allDraftAlts.length === 0) {
             container.innerHTML = `<span style="font-size:12px; color:var(--text-muted);">No linked alts</span>`;
             return;
         }
-        container.innerHTML = st.draftAlts.map((a) => `
-          <span class="udb-chip">
-            <span>${escapeHTML(a.name || a.gameId)}</span>
-            <span style="font-family:monospace; font-size:10.5px; color:var(--text-muted);">${escapeHTML(a.gameId || '')}</span>
-            <button type="button" class="udb-chip-rm" data-udb-remove-alt="${escapeHTML(String(a.gameId))}" aria-label="Unlink ${escapeHTML(a.name || a.gameId)}">&times;</button>
-          </span>
-        `).join('');
+
+        const normAltStat = (a) => {
+            const raw = a && (a.status || a.membershipStatus || 'active');
+            return window.normalizeMembershipStatus ? window.normalizeMembershipStatus(raw) : String(raw).toLowerCase();
+        };
+        const activeAlts = allDraftAlts.filter(a => {
+            const s = normAltStat(a);
+            return s !== 'banned' && s !== 'left';
+        });
+        const archivedAlts = allDraftAlts.filter(a => {
+            const s = normAltStat(a);
+            return s === 'banned' || s === 'left';
+        });
+
+        const renderChip = (a, isArchived = false) => {
+            const s = normAltStat(a);
+            const isBanned = s === 'banned';
+            const badgeHtml = isArchived
+                ? `<span style="font-size:9.5px; font-weight:800; padding:1px 5px; border-radius:999px; letter-spacing:0.3px; background:${isBanned ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.2)'}; color:${isBanned ? '#f87171' : '#fbbf24'}; border:1px solid ${isBanned ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)'};">${isBanned ? 'BANNED' : 'LEFT'}</span>`
+                : '';
+            const styleAttr = isArchived
+                ? ` style="border-color:${isBanned ? 'rgba(239,68,68,0.35)' : 'rgba(245,158,11,0.35)'}; opacity:0.82;"`
+                : '';
+            return `
+              <span class="udb-chip"${styleAttr}>
+                <span>${escapeHTML(a.name || a.gameId)}</span>
+                ${badgeHtml}
+                <span style="font-family:monospace; font-size:10.5px; color:var(--text-muted);">${escapeHTML(a.gameId || '')}</span>
+                <button type="button" class="udb-chip-rm" data-udb-remove-alt="${escapeHTML(String(a.gameId))}" aria-label="Unlink ${escapeHTML(a.name || a.gameId)}">&times;</button>
+              </span>
+            `;
+        };
+
+        let html = activeAlts.length > 0
+            ? activeAlts.map(a => renderChip(a, false)).join('')
+            : `<span style="font-size:12px; color:var(--text-muted);">No active linked alts</span>`;
+
+        if (archivedAlts.length > 0) {
+            html += `
+              <details class="udb-banned-alts-archive" style="width:100%; margin-top:6px; background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.24); border-radius:10px; padding:8px 10px; box-sizing:border-box;">
+                <summary style="cursor:pointer; font-size:11.5px; font-weight:700; color:#f87171; display:flex; align-items:center; justify-content:space-between; list-style:none;">
+                  <span>🚫 Banned / Departed Alts (${archivedAlts.length})</span>
+                  <span style="font-size:10.5px; color:var(--text-muted);">Click to view</span>
+                </summary>
+                <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+                  ${archivedAlts.map(a => renderChip(a, true)).join('')}
+                </div>
+                <button type="button" id="udbUnlinkAllArchivedAltsBtn" class="udb-btn udb-btn-sm udb-btn-danger" style="margin-top:8px; font-size:11px;">🧹 Unlink All (${archivedAlts.length})</button>
+              </details>
+            `;
+        }
+
+        container.innerHTML = html;
 
         container.querySelectorAll('[data-udb-remove-alt]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -37174,6 +37221,16 @@ const views = {
                 }
                 window.renderUdbDrawerAltChips();
             });
+        });
+
+        document.getElementById('udbUnlinkAllArchivedAltsBtn')?.addEventListener('click', () => {
+            const archivedIds = archivedAlts.map(a => String(a.gameId || '').trim()).filter(Boolean);
+            const archivedSet = new Set(archivedIds);
+            st.draftAlts = st.draftAlts.filter(x => !archivedSet.has(String(x.gameId || '').trim()));
+            archivedIds.forEach(gid => {
+                if (!st.removedAltGids.includes(gid)) st.removedAltGids.push(gid);
+            });
+            window.renderUdbDrawerAltChips();
         });
     };
 
@@ -41400,6 +41457,8 @@ const views = {
             status: window.normalizeMembershipStatus(aTok.membershipStatus || aTok.status || aData.membershipStatus || aData.status || aDep.membershipStatus || (aREntry && (aREntry.membershipStatus || aREntry.status)) || memStatus)
           });
         });
+        const activeAltsCount = resolvedAltsForIndex.filter(a => a.status !== 'banned' && a.status !== 'left').length;
+        const displayAltsCount = activeAltsCount > 0 ? activeAltsCount : totalAlts;
 
         const tokenStatus = window.getMemberTokenStatus(u);
         let rowTokenStatus = (tokenStatus.status === 'expiring_soon') ? 'expiring' : (tokenStatus.status || 'unverified');
@@ -41508,7 +41567,7 @@ const views = {
                     <span style="font-weight:700; font-size:13.5px; color:var(--text-main);">${escapeHTML(cName)}</span>
                     ${staffRole === 'R5' ? `<span class="udb-tag udb-tag--role-r5">R5</span>` : (staffRole === 'R4' ? `<span class="udb-tag udb-tag--role-r4">R4</span>` : '')}
                     ${isNew ? `<span class="udb-tag" style="color:#38bdf8; border-color:rgba(56,189,248,0.4);">NEW</span>` : ''}
-                    ${totalAlts > 0 ? `<span class="udb-tag udb-tag--alt">${totalAlts} alt${totalAlts === 1 ? '' : 's'}</span>` : ''}
+                    ${totalAlts > 0 ? `<span class="udb-tag udb-tag--alt">${displayAltsCount} alt${displayAltsCount === 1 ? '' : 's'}</span>` : ''}
                   </div>
                   <div style="font-family:monospace; font-size:11.5px; color:var(--text-muted); margin-top:2px;">
                     ID ${escapeHTML(uGidStr || 'N/A')}
@@ -41647,6 +41706,7 @@ const views = {
                     <div style="min-width:0;">
                       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                         <span class="udb-tag udb-tag--alt">ALT</span>
+                        ${altStaffRole === 'R5' ? `<span class="udb-tag udb-tag--role-r5">R5</span>` : (altStaffRole === 'R4' ? `<span class="udb-tag udb-tag--role-r4">R4</span>` : '')}
                         ${isDuplicateAlt ? `<span class="udb-tag udb-duplicate-alt-badge" style="color:#f59e0b; border-color:rgba(245,158,11,0.45); background:rgba(245,158,11,0.14);" title="Also linked to: ${escapeHTML(altDupOwners.map(o => o.name).join(', '))}">⚠️ Duplicate (${altDupOwners.length} mains)</span>` : ''}
                         <span style="font-weight:700; font-size:13px; color:var(--text-main);">${escapeHTML(altName)}</span>
                         <button type="button"
@@ -59411,7 +59471,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.82";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.83";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

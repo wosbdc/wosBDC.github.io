@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.4.83] - 2026-12-23
+- 🌿 Indented expanded alt cards with purple tree rail
+- 🔢 Fixed alt count badge to exclude banned alts
+- 🛡️ Displayed R4 badge on officer alt rows
+- 🚫 Collapsed banned alts inside Edit Player drawer
+
 ## [3.4.82] - 2026-12-23
 - 🚫 Hid 14 banned alts and cleaned gift code bot
 - 👑 Made Leadership page auto-driven by live admins

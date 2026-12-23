@@ -616,6 +616,23 @@ async function runHeadlessVerification() {
     assert.strictEqual(expandedCheck.visibleAlts, 2, '2 linked alts must expand and be visible');
     assert.strictEqual(expandedCheck.popoverClosed, true, 'Tools popover must auto-close on action click');
 
+    // Verify Option A Indented Purple Tree Rail styling & zero overflow with expanded alts
+    const altRailCheck = await page.evaluate(() => {
+      const altRow = Array.from(document.querySelectorAll('.alt-character-row')).find(r => r.style.display !== 'none');
+      if (!altRow) return { ok: false, reason: 'No visible alt row' };
+      const cs = getComputedStyle(altRow);
+      return {
+        ok: true,
+        marginLeft: parseFloat(cs.marginLeft),
+        borderLeftWidth: cs.borderLeftWidth,
+        overflow: document.documentElement.scrollWidth > window.innerWidth
+      };
+    });
+    assert.strictEqual(altRailCheck.ok, true, 'Visible expanded alt row required for Option A tree rail check');
+    assert(altRailCheck.marginLeft >= 18, `Expanded alt card must be indented >= 18px, got ${altRailCheck.marginLeft}px`);
+    assert.strictEqual(altRailCheck.borderLeftWidth, '3px', `Expanded alt card must have 3px purple left border, got ${altRailCheck.borderLeftWidth}`);
+    assert.strictEqual(altRailCheck.overflow, false, 'Expanded alt tree rail must not cause horizontal overflow');
+
     // Collapse back via per-row chevron on Dwarfdaddy (`▸` / `▾`)
     await page.click('#alt-toggle-btn-uid-dwarfdaddy');
     const chevronCollapsed = await page.evaluate(() => ({
