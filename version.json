@@ -1,14 +1,18 @@
 {
-  "version": "3.4.81",
-  "releaseDate": "2026-12-21",
+  "version": "3.4.82",
+  "releaseDate": "2026-12-23",
   "forceReload": false,
-  "title": "What's New in v3.4.81",
+  "title": "What's New in v3.4.82",
   "notes": [
-    "Added compact PT post schedule countdown bar"
+    "Hid 14 banned alts and cleaned gift code bot",
+    "Made Leadership page auto-driven by live admins",
+    "Linked Leadership cards and Chief Profiles both ways",
+    "Fixed custom role saves, added Canyon and Foundry"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.81",
+    "version": "3.4.82",
     "latestChanges": [
+      "v3.4.82: Cleaned 14 banned alts from RTDB/giftcode_bot, auto-driven Leadership page, two-way Leadership/Profile links, custom role save fixes, Canyon Clash & Foundry Battle presets",
       "v3.4.81: Added expandable 1-line PT post schedule countdown bar (10 PM, 4 AM, 10 AM, 2 PM PST)",
       "v3.4.80: Added pill switchers for Bear Trap (Trap 1, Trap 2, All-Time) and Spear Donations (Current Cycle, All-Time Spears)",
       "v3.4.79: Stacked Bear Trap leaderboard cards at full width to fix smashed mobile layout",

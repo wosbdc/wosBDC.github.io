@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.4.82] - 2026-12-23
+- 🚫 Hid 14 banned alts and cleaned gift code bot
+- 👑 Made Leadership page auto-driven by live admins
+- 🔗 Linked Leadership cards and Chief Profiles both ways
+- 🛡️ Fixed custom role saves, added Canyon and Foundry
+
 ## [3.4.81] - 2026-12-21
 - ⏰ Added compact PT post schedule countdown bar
 

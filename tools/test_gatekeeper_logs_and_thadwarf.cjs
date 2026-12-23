@@ -48,10 +48,14 @@ async function main() {
       'cleanChiefName must contain explicit rule forcing thadwarf/tha dwarf/tha_dwarf to "thadwarf"');
   });
 
-  // 3. KNOWN_STAFF has lowercase thadwarf
-  runTest('KNOWN_STAFF maps ID 705413646 to lowercase "thadwarf"', () => {
-    assert(mainJs.includes('"705413646": { name: "thadwarf", role: "R4" }'), 
-      'KNOWN_STAFF 705413646 must be mapped to lowercase "thadwarf"');
+  // 3. Hardcoded R4 IDs removed from KNOWN_STAFF (v3.4.82: 100% auto-driven by config/admins)
+  runTest('KNOWN_STAFF contains only root R5 fallback (no hardcoded R4 IDs)', () => {
+    assert(mainJs.includes('"318843189": { name: "BrianDCox", role: "R5" }'),
+      'KNOWN_STAFF must retain root R5 fallback 318843189');
+    assert(!mainJs.includes('"705413646": { name: "thadwarf", role: "R4" }'),
+      'KNOWN_STAFF must not hardcode R4 officer 705413646');
+    assert(!mainJs.includes('"338675830": { name: "Afu_D", role: "R4" }'),
+      'KNOWN_STAFF must not hardcode removed officer 338675830');
   });
 
   // 4. logAdminAction adminOverride and cleanChiefName integration

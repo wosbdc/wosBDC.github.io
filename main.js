@@ -1128,6 +1128,50 @@ window.normalizeMembershipStatus = (status) => {
     return 'active';
 };
 
+window.resolveAltMembershipStatus = (gid, ownerUser = null, altName = '', extraAltsMap = null, extraRosterMap = null) => {
+    const cleanGid = String(gid || '').trim();
+    const owner = ownerUser || (typeof currentUser !== 'undefined' ? currentUser : null) || window.currentUser || null;
+    const altsMap = extraAltsMap || window.altProfilesMap || {};
+    const rosterMap = extraRosterMap || window.rosterCache || {};
+    const aTok = (owner && owner.altTokens && owner.altTokens[cleanGid]) || {};
+    const aData = (owner && owner.linkedAltsData && owner.linkedAltsData[cleanGid]) || {};
+    const aDep = (owner && owner.departedAlts && owner.departedAlts[cleanGid]) || {};
+    const aSaved = (cleanGid && altsMap && altsMap[cleanGid]) || {};
+    const nameKey = altName || aTok.nickname || aTok.name || aData.name || aDep.name || aSaved.name || (window.idToNameMap && window.idToNameMap[cleanGid]) || '';
+    let rItem = cleanGid && rosterMap ? (rosterMap[cleanGid] || (nameKey ? rosterMap[nameKey] : null)) : null;
+    if (!rItem && cleanGid && rosterMap && typeof rosterMap === 'object') {
+        rItem = Object.values(rosterMap).find(r => r && String(r.gameId || r.id || r.gid || '').trim() === cleanGid) || null;
+    }
+    if (aTok.banned || aTok.isBanned || aData.banned || aData.isBanned || aSaved.banned || aSaved.isBanned || aDep.banned || aDep.isBanned || (rItem && (rItem.banned || rItem.isBanned))) {
+        return 'banned';
+    }
+    const raw = aTok.membershipStatus || aTok.status
+        || aData.membershipStatus || aData.status
+        || aDep.membershipStatus || aDep.status
+        || aSaved.membershipStatus || aSaved.status
+        || (rItem && (rItem.membershipStatus || rItem.status))
+        || 'active';
+    return window.normalizeMembershipStatus(raw);
+};
+
+window.openChiefProfile = async (chiefName, gid = '') => {
+    const cleanGid = String(gid || '').trim();
+    const rawName = (chiefName && String(chiefName).trim()) || (cleanGid && window.idToNameMap && window.idToNameMap[cleanGid]) || '';
+    const resolvedName = (window.cleanChiefName && rawName) ? window.cleanChiefName(rawName) : rawName;
+    if (!resolvedName || resolvedName === 'Unknown Chief') {
+        if (window.showToast) window.showToast('Chief profile is unavailable.', 'warning');
+        return false;
+    }
+    window.currentRosterChiefName = resolvedName;
+    document.querySelectorAll('.nav-link').forEach(l => l.classList.toggle('active', l.getAttribute('data-target') === 'roster'));
+    if (typeof window.setMobileBottomNavActive === 'function') window.setMobileBottomNavActive('roster');
+    try { sessionStorage.setItem('activeView', 'roster'); } catch (_) {}
+    if (window.views && typeof window.views.roster === 'function') {
+        await window.views.roster();
+    }
+    return true;
+};
+
 // =========================================================================
 // 🔄 UNIVERSAL CACHE INVALIDATION & REACTIVE RE-RENDER ENGINE
 // =========================================================================
@@ -1572,6 +1616,9 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
                 }
 
                 if (normStatus && normStatus !== 'active') {
+                    if (uGid && uGid !== '318843189' && (normStatus === 'banned' || normStatus === 'left')) {
+                        userUpdates.role = 'user';
+                    }
                     const altIds = [];
                     if (uData.altTokens) Object.keys(uData.altTokens).forEach(aid => altIds.push(String(aid).trim()));
                     if (uData.linkedGameIds && Array.isArray(uData.linkedGameIds)) {
@@ -1579,7 +1626,15 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
                     }
                     altIds.forEach(agid => {
                         promises.push(update(ref(db, `roster_live/${agid}`), { membershipStatus: normStatus, status: normStatus, statusReason: `Owner ${cleanName || uid} marked ${normStatus}`, statusUpdatedAt: timestamp }).catch(() => null));
-                        promises.push(update(ref(db, `giftcode_bot/${agid}`), { enrolled: false, status: normStatus === 'banned' ? 'Banned' : 'Inactive' }).catch(() => null));
+                        if (normStatus === 'banned' || normStatus === 'left') {
+                            promises.push(remove(ref(db, `giftcode_bot/${agid}`)).catch(() => null));
+                            if (agid && String(agid) !== '318843189') {
+                                promises.push(remove(ref(db, `config/admins/${agid}`)).catch(() => null));
+                                if (window.systemAdmins) delete window.systemAdmins[agid];
+                            }
+                        } else {
+                            promises.push(update(ref(db, `giftcode_bot/${agid}`), { enrolled: false, status: 'Inactive' }).catch(() => null));
+                        }
                     });
                 }
                 break;
@@ -1678,18 +1733,26 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
         promises.push(update(ref(db, `users_alts/${cleanGid}`), altData).catch(() => null));
     }
 
-    // 4. Update giftcode_bot/${cleanGid}
+    // 4. Update or purge giftcode_bot/${cleanGid} (and revoke config/admins if banned/left)
     if (cleanGid) {
-        const gcUpdates = { updatedAt: timestamp };
-        if (cleanName) gcUpdates.name = cleanName;
-        if (cleanFurnace) gcUpdates.furnaceLevel = cleanFurnace;
-        if (normStatus) {
-            gcUpdates.enrolled = (normStatus === 'active' && giftCodesEnrolled !== false);
-            gcUpdates.status = (normStatus === 'active' ? 'Active' : (normStatus === 'banned' ? 'Banned' : 'Inactive'));
-        } else if (giftCodesEnrolled !== undefined) {
-            gcUpdates.enrolled = Boolean(giftCodesEnrolled);
+        if (normStatus === 'banned' || normStatus === 'left') {
+            promises.push(remove(ref(db, `giftcode_bot/${cleanGid}`)).catch(() => null));
+            if (String(cleanGid) !== '318843189') {
+                promises.push(remove(ref(db, `config/admins/${cleanGid}`)).catch(() => null));
+                if (window.systemAdmins) delete window.systemAdmins[cleanGid];
+            }
+        } else {
+            const gcUpdates = { updatedAt: timestamp };
+            if (cleanName) gcUpdates.name = cleanName;
+            if (cleanFurnace) gcUpdates.furnaceLevel = cleanFurnace;
+            if (normStatus) {
+                gcUpdates.enrolled = (normStatus === 'active' && giftCodesEnrolled !== false);
+                gcUpdates.status = (normStatus === 'active' ? 'Active' : 'Inactive');
+            } else if (giftCodesEnrolled !== undefined) {
+                gcUpdates.enrolled = Boolean(giftCodesEnrolled);
+            }
+            promises.push(update(ref(db, `giftcode_bot/${cleanGid}`), gcUpdates).catch(() => null));
         }
-        promises.push(update(ref(db, `giftcode_bot/${cleanGid}`), gcUpdates).catch(() => null));
     }
 
     // 5. Update activity_live/${cleanGid}
@@ -1740,6 +1803,13 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
 
     // Wait for all writes
     await Promise.all(promises);
+
+    if (normStatus === 'banned' || normStatus === 'left') {
+        if (typeof window.renderStaffRoles === 'function') window.renderStaffRoles();
+        if (typeof document !== 'undefined' && document.querySelector('.staff-grid') && window.views && typeof window.views.staff === 'function') {
+            window.views.staff();
+        }
+    }
 
     // 9. Invalidate caches and optionally refresh active view
     window.invalidateMemberCaches({ refreshView: !skipRefresh });
@@ -1798,11 +1868,7 @@ window.selfActivateMembershipStatus = async (gid, name, isAlt = false) => {
     // Check if account is banned (only R4/R5 managers can unban)
     let targetStatus = 'active';
     if (isAlt && cleanGid) {
-        const aTok = (currentUser.altTokens && currentUser.altTokens[cleanGid]) || {};
-        const aData = (currentUser.linkedAltsData && currentUser.linkedAltsData[cleanGid]) || {};
-        const aSaved = (window.altProfilesMap && window.altProfilesMap[cleanGid]) || {};
-        const rItem = window.rosterCache && (window.rosterCache[cleanGid] || window.rosterCache[cleanName]);
-        targetStatus = window.normalizeMembershipStatus(aTok.membershipStatus || aData.membershipStatus || aSaved.membershipStatus || (rItem && (rItem.membershipStatus || rItem.status)) || 'active');
+        targetStatus = window.resolveAltMembershipStatus(cleanGid, currentUser, cleanName);
     } else {
         targetStatus = window.normalizeMembershipStatus(currentUser.membershipStatus || currentUser.status);
     }
@@ -2285,6 +2351,10 @@ window.executeTableBulkDelete = async () => {
                     removals.push(remove(ref(db, `beartrap_donations/${gid}`)).catch(() => null));
                     removals.push(remove(ref(db, `avatars/${gid}`)).catch(() => null));
                     removals.push(remove(ref(db, `staffProfiles/${gid}`)).catch(() => null));
+                    if (String(gid) !== '318843189') {
+                        removals.push(remove(ref(db, `config/admins/${gid}`)).catch(() => null));
+                        if (window.systemAdmins) delete window.systemAdmins[gid];
+                    }
                     if (window.idToNameMap) delete window.idToNameMap[gid];
                 }
                 if (name && window.nameToIdMap) delete window.nameToIdMap[name];
@@ -13983,6 +14053,10 @@ window._executeLogBearTrapWinner = async (name, trap) => {
             eventRemovals.push(remove(ref(db, `player_event_stats/${targetGid}`)).catch(() => null));
             eventRemovals.push(remove(ref(db, `avatars/${targetGid}`)).catch(() => null));
             eventRemovals.push(remove(ref(db, `staffProfiles/${targetGid}`)).catch(() => null));
+            if (String(targetGid) !== '318843189') {
+                eventRemovals.push(remove(ref(db, `config/admins/${targetGid}`)).catch(() => null));
+                if (window.systemAdmins) delete window.systemAdmins[targetGid];
+            }
         }
         if (donKey) {
             eventRemovals.push(remove(ref(db, `beartrap_donations/${donKey}`)).catch(() => null));
@@ -36152,35 +36226,109 @@ const views = {
     let r5Html = '';
     let r4Html = '';
 
+    // Root R5 safety fallback only; all R4 officers come strictly from live Firebase config/admins
     const KNOWN_STAFF = {
-      "318843189": { name: "BrianDCox", role: "R5" },
-      "338675830": { name: "Afu_D", role: "R4" },
-      "628432919": { name: "Guardian", role: "R4" },
-      "697738681": { name: "Soulcrusher4217", role: "R4" },
-      "705413646": { name: "thadwarf", role: "R4" }
+      "318843189": { name: "BrianDCox", role: "R5" }
     };
 
-    // Ensure all leadership team members are always guaranteed in the list
     const allAdmins = {
       "318843189": "R5",
-      "338675830": "R4",
-      "628432919": "R4",
-      "697738681": "R4",
-      "705413646": "R4",
       ...(window.systemAdmins || {})
     };
 
-    Object.entries(allAdmins).forEach(([gid, level]) => {
-      if (gid === "318843189") level = "R5"; 
-      if (level === true) level = "R5"; // legacy fix
+    // Hydrate live account/status nodes so deleted or banned/left officers are auto-hidden
+    let usersMap = null;
+    let altsMap = null;
+    let rosterMap = null;
+    try {
+      const canReadUsers = Boolean(auth && auth.currentUser);
+      const [usersSnap, altsSnap, rosterSnap, spSnap] = await Promise.all([
+        canReadUsers ? get(ref(db, 'users')).catch(() => null) : Promise.resolve(null),
+        get(ref(db, 'users_alts')).catch(() => null),
+        get(ref(db, 'roster_live')).catch(() => null),
+        (!window.staffProfilesMap || Object.keys(window.staffProfilesMap).length === 0)
+          ? get(ref(db, 'staffProfiles')).catch(() => null)
+          : Promise.resolve(null)
+      ]);
+      if (usersSnap && typeof usersSnap.exists === 'function' && usersSnap.exists()) {
+        usersMap = usersSnap.val() || {};
+      }
+      if (altsSnap && typeof altsSnap.exists === 'function' && altsSnap.exists()) {
+        altsMap = altsSnap.val() || {};
+        window.altProfilesMap = altsMap;
+      }
+      if (rosterSnap && typeof rosterSnap.exists === 'function' && rosterSnap.exists()) {
+        rosterMap = rosterSnap.val() || {};
+      }
+      if (spSnap && typeof spSnap.exists === 'function' && spSnap.exists()) {
+        window.staffProfilesMap = { ...(window.staffProfilesMap || {}), ...(spSnap.val() || {}) };
+      }
+    } catch (_) {}
+
+    const effectiveAltsMap = altsMap || window.altProfilesMap || {};
+    const effectiveRosterMap = rosterMap || window.rosterCache || {};
+    const hasLivePresenceSource = Boolean(
+      (usersMap && Object.keys(usersMap).length > 0) ||
+      (altsMap && Object.keys(altsMap).length > 0) ||
+      (rosterMap && Object.keys(rosterMap).length > 0)
+    );
+
+    const findStaffRecord = (gid) => {
+      const cleanGid = String(gid || '').trim();
+      let uRec = null;
+      if (usersMap && typeof usersMap === 'object') {
+        for (const u of Object.values(usersMap)) {
+          if (u && String(u.gameId || '').trim() === cleanGid) {
+            uRec = u;
+            break;
+          }
+        }
+      }
+      const aRec = effectiveAltsMap && effectiveAltsMap[cleanGid] ? effectiveAltsMap[cleanGid] : null;
+      let rRec = effectiveRosterMap && effectiveRosterMap[cleanGid] ? effectiveRosterMap[cleanGid] : null;
+      if (!rRec && effectiveRosterMap && typeof effectiveRosterMap === 'object') {
+        rRec = Object.values(effectiveRosterMap).find(r => r && String(r.gameId || r.id || r.gid || '').trim() === cleanGid) || null;
+      }
+      return { uRec, aRec, rRec };
+    };
+
+    Object.entries(allAdmins).forEach(([rawGid, rawLevel]) => {
+      const gid = String(rawGid || '').trim();
+      if (!gid || rawLevel === null || rawLevel === false || rawLevel === 'Member' || rawLevel === 'user') return;
+      let level = (gid === "318843189" || rawLevel === true || rawLevel === "R5") ? "R5" : "R4";
+
+      const { uRec, aRec, rRec } = findStaffRecord(gid);
+
+      if (gid !== "318843189") {
+        // Hide deleted accounts when live Firebase data has loaded
+        if (hasLivePresenceSource && !uRec && !aRec && !rRec) return;
+
+        // Hide banned, left, or deleted entries
+        const isExplicitlyFlagged = Boolean(
+          (uRec && (uRec.banned || uRec.isBanned || uRec.deleted || uRec.isDeleted)) ||
+          (aRec && (aRec.banned || aRec.isBanned || aRec.deleted || aRec.isDeleted)) ||
+          (rRec && (rRec.banned || rRec.isBanned || rRec.deleted || rRec.isDeleted))
+        );
+        if (isExplicitlyFlagged) return;
+
+        const rawStatus = (uRec && (uRec.membershipStatus || uRec.status))
+          || (aRec && (aRec.membershipStatus || aRec.status))
+          || (rRec && (rRec.membershipStatus || rRec.status))
+          || 'active';
+        const normStatus = window.normalizeMembershipStatus ? window.normalizeMembershipStatus(rawStatus) : String(rawStatus).toLowerCase();
+        if (normStatus === 'banned' || normStatus === 'left') return;
+      }
 
       let rawStaffName = (window.idToNameMap && window.idToNameMap[gid])
+        || (uRec && (uRec.chiefName || uRec.name || uRec.displayName))
+        || (aRec && (aRec.name || aRec.chiefName || aRec.nickname))
+        || (rRec && (rRec.chiefName || rRec.name))
         || (KNOWN_STAFF[gid] && KNOWN_STAFF[gid].name)
         || 'Unknown Chief';
       let name = window.cleanChiefName ? window.cleanChiefName(rawStaffName) : rawStaffName;
-      if (gid === "338675830" && name === 'Unknown Chief') {
-        name = 'Afu_D';
-      }
+      const safeName = window.escapeHTML ? window.escapeHTML(name) : name;
+      const safeNameJs = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const safeGidJs = gid.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       const isR5 = level === 'R5';
       const color = isR5 ? 'fbbf24' : '94a3b8';
       const title = isR5 ? 'R5 Leader' : 'R4 Officer';
@@ -36196,7 +36344,7 @@ const views = {
       
       let deptHtml = '';
       if (profile && profile.department) {
-          const deptArray = profile.department.split(/\n|,/).map(d => d.trim()).filter(d => d.length > 0);
+          const deptArray = String(profile.department).split(/\n|,/).map(d => d.trim()).filter(d => d.length > 0);
           if (deptArray.length > 0) {
               const tagsHtml = deptArray.map(d => `<span style="display:inline-flex; align-items:center; background:rgba(6,182,212,0.15); color:var(--accent); border:1px solid rgba(6,182,212,0.3); padding:5px 11px; border-radius:12px; font-size:11.5px; font-weight:bold; line-height:1.3; word-break:break-word; max-width:100%; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.15);">${window.escapeHTML(d)}</span>`).join('');
               deptHtml = `
@@ -36213,11 +36361,17 @@ const views = {
       }
       
       const cardHtml = `
-          <div class="staff-card rank-${level.toLowerCase()}" onclick="this.classList.toggle('flipped')">
+          <div class="staff-card rank-${level.toLowerCase()}" data-gid="${window.escapeHTML ? window.escapeHTML(gid) : gid}" onclick="this.classList.toggle('flipped')">
             <img src="${avatarSrc}" alt="${level}" class="staff-avatar">
-            <div class="staff-name">${name}</div>
+            <div class="staff-name">${safeName}</div>
             <div class="staff-role" style="font-weight:bold; letter-spacing:0.5px; color:var(--accent);">${title}</div>
             ${bioHtml}
+
+            <div class="staff-card-actions" style="margin-top:12px; display:flex; justify-content:center;">
+              <button type="button" class="staff-view-profile-btn" data-staff-gid="${window.escapeHTML ? window.escapeHTML(gid) : gid}" onclick="event.stopPropagation(); window.openChiefProfile('${safeNameJs}', '${safeGidJs}')" style="background:rgba(6,182,212,0.14); color:#22d3ee; border:1px solid rgba(6,182,212,0.38); padding:6px 14px; border-radius:999px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
+                👤 View Chief Profile
+              </button>
+            </div>
             
             <div class="staff-tap-hint" style="margin-top:10px; font-size:11px; color:var(--text-muted); opacity:0.85; display:flex; align-items:center; justify-content:center; gap:4px;">
               <span class="staff-tap-hint-expand">👆 Tap for Officer Details & Roles</span>
@@ -36227,7 +36381,7 @@ const views = {
             <div class="staff-details">
               <div class="staff-details-row">
                 <span>In-Game ID:</span>
-                <span style="color:var(--text-main); font-weight:bold;">${gid} <button class="copy-id-btn" onclick="event.stopPropagation(); navigator.clipboard.writeText('${gid}'); window.showToast('Copied ID!', 'success')">Copy</button></span>
+                <span style="color:var(--text-main); font-weight:bold;">${gid} <button class="copy-id-btn" onclick="event.stopPropagation(); navigator.clipboard.writeText('${safeGidJs}'); window.showToast('Copied ID!', 'success')">Copy</button></span>
               </div>
               ${locHtml}
               ${tzHtml}
@@ -36787,6 +36941,8 @@ const views = {
             'Alliance Championship',
             'Alliance Showdown',
             'Bear Trap',
+            'Canyon Clash',
+            'Foundry Battle',
             'Mercenary Prestige',
             'Polar Terrors',
             'Banner Deployment',
@@ -36800,7 +36956,7 @@ const views = {
             const badge = document.getElementById('udbStaffRolesCountBadge');
             const st = window._udbDrawerState || {};
             if (!wrap || !pillsEl) return;
-            const show = !st.isAlt && (st.draftRole === 'R4' || st.draftRole === 'R5');
+            const show = (st.draftRole === 'R4' || st.draftRole === 'R5');
             wrap.style.display = show ? 'flex' : 'none';
             if (!show) return;
 
@@ -36835,17 +36991,31 @@ const views = {
             });
         };
 
-        document.getElementById('udbStaffRoleAddBtn')?.addEventListener('click', () => {
+        window.commitUdbCustomStaffRoleInput = () => {
             const inp = document.getElementById('udbStaffRoleCustomInput');
             const val = (inp?.value || '').replace(/,+/g, ' ').replace(/\s+/g, ' ').trim();
-            if (!val) return;
+            if (!val) return false;
             const st = window._udbDrawerState;
+            if (!st) return false;
             st.draftStaffRoles = Array.isArray(st.draftStaffRoles) ? st.draftStaffRoles : [];
             if (!st.draftStaffRoles.some(r => String(r).toLowerCase() === val.toLowerCase())) {
                 st.draftStaffRoles.push(val);
             }
             if (inp) inp.value = '';
             window.renderUdbDrawerStaffRoles();
+            return true;
+        };
+
+        document.getElementById('udbStaffRoleAddBtn')?.addEventListener('click', () => {
+            window.commitUdbCustomStaffRoleInput();
+        });
+
+        document.getElementById('udbStaffRoleCustomInput')?.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                window.commitUdbCustomStaffRoleInput();
+            }
         });
 
         document.getElementById('udbToggleQuickLinkAltBtn')?.addEventListener('click', () => {
@@ -37067,7 +37237,7 @@ const views = {
         const roleLockHint = document.getElementById('udbRoleLockHint');
         const roleBtns = dlg.querySelectorAll('[data-udb-role]');
         if (roleBlock) {
-            roleBlock.style.display = rec.isAlt ? 'none' : 'block';
+            roleBlock.style.display = (rec.isAlt && rec.role !== 'R4' && rec.role !== 'R5') ? 'none' : 'block';
         }
         roleBtns.forEach((b) => {
             const rVal = b.getAttribute('data-udb-role');
@@ -37245,11 +37415,21 @@ const views = {
             });
 
             // 2. Persist explicit name & Game ID updates in users / users_alts / roster_live
-            if (!st.isAlt && targetGid && (newRole === 'R4' || newRole === 'R5')) {
+            if (targetGid && (newRole === 'R4' || newRole === 'R5')) {
+                if (typeof window.commitUdbCustomStaffRoleInput === 'function') {
+                    window.commitUdbCustomStaffRoleInput();
+                }
                 const newDept = (Array.isArray(st.draftStaffRoles) ? st.draftStaffRoles : []).map(r => String(r).trim()).filter(Boolean).join(', ');
-                await update(ref(db, `staffProfiles/${targetGid}`), { department: newDept }).catch(() => null);
-                window.staffProfilesMap = window.staffProfilesMap || {};
-                window.staffProfilesMap[targetGid] = { ...(window.staffProfilesMap[targetGid] || {}), department: newDept };
+                try {
+                    await update(ref(db, `staffProfiles/${targetGid}`), { department: newDept });
+                    window.staffProfilesMap = window.staffProfilesMap || {};
+                    window.staffProfilesMap[targetGid] = { ...(window.staffProfilesMap[targetGid] || {}), department: newDept };
+                } catch (roleErr) {
+                    console.error("Failed to save Managed Events & Roles:", roleErr);
+                    if (window.showToast) window.showToast(`Failed to save Managed Events & Roles: ${roleErr.message || roleErr}`, "error");
+                    if (roleErr && typeof roleErr === 'object') roleErr._toastShown = true;
+                    throw roleErr;
+                }
             }
             if (typeof window.executeAdminDrawerExtraRtdbPersist === 'function') {
                 await window.executeAdminDrawerExtraRtdbPersist({
@@ -37384,7 +37564,9 @@ const views = {
             }
         } catch (err) {
             console.error("saveAdminPlayerDrawerChanges error:", err);
-            if (window.showToast) window.showToast("Failed to save changes: " + err.message, "error");
+            if (!(err && err._toastShown) && window.showToast) {
+                window.showToast("Failed to save changes: " + err.message, "error");
+            }
         } finally {
             if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Changes'; }
         }
@@ -37617,7 +37799,7 @@ const views = {
             const isSpecificSearchMatch = Boolean(searchVal && (name.includes(searchVal) || gid.includes(searchVal)));
 
             let matchesTab = true;
-            if (activeTab === 'active') matchesTab = (!isAlt && memStatus === 'active') || (isAlt && (!isAltCollapsed || isSpecificSearchMatch));
+            if (activeTab === 'active') matchesTab = (!isAlt && memStatus === 'active') || (isAlt && memStatus !== 'banned' && memStatus !== 'left' && (!isAltCollapsed || isSpecificSearchMatch));
             else if (activeTab === 'inactive') matchesTab = (memStatus === 'sleeping' || memStatus === 'left' || memStatus === 'banned');
             else if (activeTab === 'sleeping') matchesTab = (memStatus === 'sleeping');
             else if (activeTab === 'left') matchesTab = (memStatus === 'left');
@@ -41396,6 +41578,10 @@ const views = {
             const safeOwnerNameJs = escapeHTML(cName.replace(/'/g, "\\'"));
             const altHasAvatar = Boolean(typeof avatarMap !== 'undefined' && avatarMap && avatarMap[altGidStr]);
 
+            const altAdminLvl = window.getAdminLevel ? window.getAdminLevel({ gameId: altGidStr }) : false;
+            const altStaffRole = (altAdminLvl === 'R5' || altAdminLvl === 'R4') ? altAdminLvl : 'Member';
+            const isAltStaffAdmin = (altStaffRole === 'R5' || altStaffRole === 'R4');
+
             window._adminUsersDirectoryIndex.set(altRowKey, {
               rowKey: altRowKey,
               uid,
@@ -41408,7 +41594,7 @@ const views = {
               email: u.email || '',
               furnace: altFurnace,
               membershipStatus: altMemStatus,
-              role: 'Member',
+              role: altStaffRole,
               hasAvatar: altHasAvatar,
               syncStatus: altTokenStatus,
               syncDays: altStat.daysLeft || 0,
@@ -41428,14 +41614,14 @@ const views = {
               <tr class="admin-user-row alt-character-row alt-of-${escapeHTML(uid)}"
                   onclick="window.handleAdminUserRowClick(event, '${safeAltRowKeyJs}')"
                   data-row-key="${escapeHTML(altRowKey)}"
-                  data-role="Member"
+                  data-role="${escapeHTML(altStaffRole)}"
                   data-name="${escapeHTML(altName.toLowerCase())}"
                   data-name-raw="${escapeHTML(altName)}"
                   data-gid="${escapeHTML(altGidStr.toLowerCase())}"
                   data-email="${escapeHTML((u.email || '').toString().toLowerCase())}"
                   data-alt-names=""
                   data-is-new="false"
-                  data-is-admin="false"
+                  data-is-admin="${isAltStaffAdmin ? 'true' : 'false'}"
                   data-has-alts="false"
                   data-is-enrolled="false"
                   data-token-status="${altTokenStatus}"
@@ -46808,14 +46994,12 @@ window.resetBearTrapEvent = async () => {
         });
     }
 
+    window.altProfilesMap = altProfilesMap;
     let links = rawLinks.filter(gid => {
         const cleanGid = String(gid).trim();
-        const aTok = (currentUser.altTokens && currentUser.altTokens[cleanGid]) || {};
-        const aData = (currentUser.linkedAltsData && currentUser.linkedAltsData[cleanGid]) || {};
         const aSaved = (altProfilesMap && altProfilesMap[cleanGid]) || {};
-        const rItem = window.rosterCache && (window.rosterCache[cleanGid] || window.rosterCache[aTok.nickname || aData.name]);
-        const altStatus = window.normalizeMembershipStatus(aTok.membershipStatus || aData.membershipStatus || aSaved.membershipStatus || (rItem && (rItem.membershipStatus || rItem.status)) || 'active');
-        return altStatus !== 'banned';
+        const altStatus = window.resolveAltMembershipStatus(cleanGid, currentUser, aSaved.name || '', altProfilesMap, window.rosterCache);
+        return altStatus !== 'banned' && altStatus !== 'left';
     });
 
     let currentChiefName = (currentUser.gameId && idToNameMap[currentUser.gameId] && !/^\d+$/.test(idToNameMap[currentUser.gameId])) 
@@ -47050,8 +47234,7 @@ window.resetBearTrapEvent = async () => {
             }
         }
 
-        const altRawStatus = altTokenData?.membershipStatus || linkedAltData?.membershipStatus || altSaved?.membershipStatus || (window.rosterCache && (window.rosterCache[cleanGid]?.membershipStatus || window.rosterCache[cleanGid]?.status || window.rosterCache[altName]?.membershipStatus || window.rosterCache[altName]?.status)) || 'active';
-        const altMemStatus = window.normalizeMembershipStatus(altRawStatus);
+        const altMemStatus = window.resolveAltMembershipStatus(cleanGid, currentUser, altName, altProfilesMap, window.rosterCache);
 
         const showInEventsVal = (typeof linkedAltData?.showInEvents === 'boolean')
             ? linkedAltData.showInEvents
@@ -51400,19 +51583,33 @@ window.resetBearTrapEvent = async () => {
             );
 
             if (isOwnerOfProfile) {
-                const freshUsersSnap = await get(ref(db, 'users'));
-                if (freshUsersSnap.exists()) {
+                const [freshUsersSnap, freshAltsSnap] = await Promise.all([
+                    get(ref(db, 'users')).catch(() => null),
+                    get(ref(db, 'users_alts')).catch(() => null)
+                ]);
+                if (freshAltsSnap && freshAltsSnap.exists()) {
+                    window.altProfilesMap = freshAltsSnap.val() || {};
+                }
+                if (freshUsersSnap && freshUsersSnap.exists()) {
                     const users = freshUsersSnap.val();
                     if (targetGameId) {
                         for (const u of Object.values(users)) {
                             if (Number(u.gameId) === Number(targetGameId)) {
                                 if (u.linkedGameIds && Array.isArray(u.linkedGameIds)) {
-                                    altAccounts = [...new Set([...altAccounts, ...u.linkedGameIds])];
+                                    const filteredIds = u.linkedGameIds.filter(aid => {
+                                        const st = window.resolveAltMembershipStatus(aid, u, '', window.altProfilesMap, rosterMap);
+                                        return st !== 'banned' && st !== 'left';
+                                    });
+                                    altAccounts = [...new Set([...altAccounts, ...filteredIds])];
                                 }
                             }
                         }
                     }
                 }
+            }
+            if (!window.staffProfilesMap || Object.keys(window.staffProfilesMap).length === 0) {
+                const spSnap = await get(ref(db, 'staffProfiles')).catch(() => null);
+                if (spSnap && spSnap.exists()) window.staffProfilesMap = spSnap.val() || {};
             }
         } catch(e) {}
         
@@ -51461,11 +51658,11 @@ window.resetBearTrapEvent = async () => {
       });
       
       if (window.currentRosterChiefName) {
-        let p = players.find(row => row[0].toString().trim() === window.currentRosterChiefName);
-        if (p) {
-          select.value = window.currentRosterChiefName;
-          renderCardForChief(window.currentRosterChiefName);
-        }
+        const wanted = String(window.currentRosterChiefName).trim().toLowerCase();
+        const p = players.find(row => row && row[0] && row[0].toString().trim().toLowerCase() === wanted);
+        const resolvedLabel = p ? p[0].toString().trim() : window.currentRosterChiefName;
+        select.value = resolvedLabel;
+        renderCardForChief(resolvedLabel);
       }
       
     } catch(e) { renderError(e.message); }
@@ -58172,39 +58369,58 @@ window.generatePlayerProfileHtml = (chiefName, p, headers, colIsUpcoming, roster
   }
   
     let adminBadgeHtml = '';
-    let gid = nameToIdMap[chiefName];
+    let staffRolesHtml = '';
+    let gid = (window.nameToIdMap && (window.nameToIdMap[chiefName] || window.nameToIdMap[chiefName.toLowerCase()])) || (nameToIdMap && (nameToIdMap[chiefName] || nameToIdMap[chiefName.toLowerCase()])) || (rosterInfo && rosterInfo.gameId) || '';
     if (gid) {
-        let level = window.getAdminLevel({ gameId: gid });
+        const cleanGid = String(gid).trim();
+        let level = window.getAdminLevel({ gameId: cleanGid });
         if (level) {
             let lvlColor = (level === "R5") ? "#FFD700" : "var(--accent)";
             let lvlBg = (level === "R5") ? "rgba(255,215,0,0.1)" : "rgba(52,152,219,0.1)";
             adminBadgeHtml = `<span style="font-size:12px; color:${lvlColor}; background:${lvlBg}; border:1px solid ${lvlBg}; padding:2px 6px; border-radius:6px; font-weight:bold; display:flex; align-items:center; gap:4px; margin-left:5px;">👑 ${level}</span>`;
+
+            const staffProfile = (window.staffProfilesMap && window.staffProfilesMap[cleanGid]) ? window.staffProfilesMap[cleanGid] : null;
+            if (staffProfile && staffProfile.department) {
+                const roleArr = String(staffProfile.department).split(/\n|,/).map(d => d.trim()).filter(Boolean);
+                if (roleArr.length > 0) {
+                    const rolePills = roleArr.map(r => `<span class="chief-staff-role-pill" style="display:inline-flex; align-items:center; background:rgba(6,182,212,0.14); color:var(--accent); border:1px solid rgba(6,182,212,0.32); padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; line-height:1.25;">${window.escapeHTML ? window.escapeHTML(r) : r}</span>`).join('');
+                    staffRolesHtml = `<div class="chief-staff-roles-wrap" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px;"><span style="font-size:10.5px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.4px; font-weight:800;">🛡️ Managed Events &amp; Roles</span>${rolePills}</div>`;
+                }
+            }
         }
     }
     
-    let html = '<div class="card" style="margin-bottom:20px; animation: fadeIn 0.3s ease;"><div style="display:flex; align-items:center; gap:20px; margin-bottom:15px; flex-wrap:wrap;"><div style="width:70px; height:70px; border-radius:50%; overflow:hidden; background:var(--accent); color:#fff; font-size:32px; font-weight:bold; display:flex; justify-content:center; align-items:center; border:2px solid var(--border); box-shadow:0 4px 10px rgba(0,0,0,0.1); flex-shrink:0;">' + avatarImgHtml + '</div><div style="flex:1; min-width:200px;"><div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;"><h2 style="margin:0; font-size:24px; color:var(--text-main); display:flex; align-items:center; gap:10px; word-break:break-word;">' + chiefName + adminBadgeHtml + '</h2>' + adminBarHtml + '</div>' + headerBadgesHtml + '</div></div>' + metricsHtml;
+    let html = '<div class="card" style="margin-bottom:20px; animation: fadeIn 0.3s ease;"><div style="display:flex; align-items:center; gap:20px; margin-bottom:15px; flex-wrap:wrap;"><div style="width:70px; height:70px; border-radius:50%; overflow:hidden; background:var(--accent); color:#fff; font-size:32px; font-weight:bold; display:flex; justify-content:center; align-items:center; border:2px solid var(--border); box-shadow:0 4px 10px rgba(0,0,0,0.1); flex-shrink:0;">' + avatarImgHtml + '</div><div style="flex:1; min-width:200px;"><div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;"><h2 style="margin:0; font-size:24px; color:var(--text-main); display:flex; align-items:center; flex-wrap:wrap; gap:10px; word-break:break-word;">' + chiefName + adminBadgeHtml + '</h2>' + adminBarHtml + '</div>' + staffRolesHtml + headerBadgesHtml + '</div></div>' + metricsHtml;
 
-    const targetGid = nameToIdMap[chiefName] || gid || '';
-    const isOwnerOfProfile = currentUser && (
-        (targetGid && currentUser.gameId && Number(currentUser.gameId) === Number(targetGid)) ||
-        (currentUser.name && chiefName && currentUser.name.toString().trim().toLowerCase() === chiefName.toString().trim().toLowerCase()) ||
-        (currentUser.chiefName && chiefName && currentUser.chiefName.toString().trim().toLowerCase() === chiefName.toString().trim().toLowerCase())
+    const targetGid = (window.nameToIdMap && (window.nameToIdMap[chiefName] || window.nameToIdMap[chiefName.toLowerCase()])) || (nameToIdMap && (nameToIdMap[chiefName] || nameToIdMap[chiefName.toLowerCase()])) || gid || '';
+    const profileViewer = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser || null;
+    const isOwnerOfProfile = profileViewer && (
+        (targetGid && profileViewer.gameId && Number(profileViewer.gameId) === Number(targetGid)) ||
+        (profileViewer.name && chiefName && profileViewer.name.toString().trim().toLowerCase() === chiefName.toString().trim().toLowerCase()) ||
+        (profileViewer.chiefName && chiefName && profileViewer.chiefName.toString().trim().toLowerCase() === chiefName.toString().trim().toLowerCase())
     );
 
-    if (isOwnerOfProfile && altAccounts && altAccounts.length > 0) {
+    const visibleAltAccounts = Array.isArray(altAccounts)
+        ? altAccounts.filter(agid => {
+            const st = window.resolveAltMembershipStatus(agid, profileViewer, '', window.altProfilesMap, window.rosterCache);
+            return st !== 'banned' && st !== 'left';
+        })
+        : [];
+
+    if (isOwnerOfProfile && visibleAltAccounts.length > 0) {
         html += `<div style="text-align:left; border-top:1px solid var(--border); padding-top:20px; margin-top:20px;">
          <details style="background:rgba(255,255,255,0.02); border-radius:12px; border:1px solid var(--border); padding:10px; cursor:pointer;" class="alt-accounts-details">
              <summary style="font-weight:bold; font-size:18px; color:var(--text-main); outline:none; display:flex; align-items:center; justify-content:space-between;">
                  <div style="display:flex; align-items:center; gap:8px;">
-                     🔗 Linked Alt Accounts <span style="font-size:14px; color:var(--text-muted); font-weight:normal;">(${altAccounts.length})</span>
+                     🔗 Linked Alt Accounts <span style="font-size:14px; color:var(--text-muted); font-weight:normal;">(${visibleAltAccounts.length})</span>
                  </div>
                  <span class="alt-accounts-arrow" style="font-size:14px; transition:transform 0.3s ease;">▼</span>
              </summary>
              <style>.alt-accounts-details[open] .alt-accounts-arrow { transform: rotate(180deg); }</style>
              <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:20px; margin-top:20px; cursor:default;">`;
         
-        altAccounts.forEach(gid => {
-            let altName = idToNameMap[gid] || `Game ID: ${gid}`;
+        visibleAltAccounts.forEach(gid => {
+            let altName = (window.idToNameMap && window.idToNameMap[gid]) || idToNameMap[gid] || (window.altProfilesMap && window.altProfilesMap[gid] && window.altProfilesMap[gid].name) || `Game ID: ${gid}`;
             let flVal = 'N/A';
             let timeActiveVal = 'Unknown';
             let joinedDateFormatted = 'Active';
@@ -59195,7 +59411,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.81";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.82";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

@@ -985,6 +985,16 @@ tr:hover td {
 .staff-card.flipped .staff-tap-hint-collapse {
   display: inline-flex !important;
 }
+.staff-view-profile-btn:hover {
+  background: rgba(6, 182, 212, 0.26) !important;
+  border-color: rgba(34, 211, 238, 0.7) !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+}
+.staff-view-profile-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .staff-details-row {
   display: flex;
   justify-content: space-between;
