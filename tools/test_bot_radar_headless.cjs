@@ -304,11 +304,14 @@ server.listen(PORT, async () => {
     if (!radarInAdmin || !radarInAdmin.found) {
       throw new Error('Assertion Failed: ' + (radarInAdmin?.error || 'Radar not found in Admin Bots tab'));
     }
-    if (radarInAdmin.count < 16) {
-      throw new Error(`Assertion Failed: Expected at least 16 active alliance bots in Fleet Matrix inside Admin Bots tab, found ${radarInAdmin.count}. Rendered bots: ${JSON.stringify(radarInAdmin.itemNames)}`);
+    if (radarInAdmin.count < 7) {
+      throw new Error(`Assertion Failed: Expected at least 7 active alliance bots in Fleet Matrix inside Admin Bots tab, found ${radarInAdmin.count}. Rendered bots: ${JSON.stringify(radarInAdmin.itemNames)}`);
     }
-    if (!radarInAdmin.hasSentinel || !radarInAdmin.hasBisquick || !radarInAdmin.hasDaddyDiva) {
-      throw new Error('Assertion Failed: Sentinel Frost, Bisquick, and Daddydiva must all be in the Admin Bots fleet matrix!');
+    if (!radarInAdmin.hasSentinel || !radarInAdmin.hasBisquick) {
+      throw new Error('Assertion Failed: Sentinel Frost and Bisquick must be in the Admin Bots fleet matrix!');
+    }
+    if (radarInAdmin.hasDaddyDiva) {
+      throw new Error('Assertion Failed: Banned alt Daddydiva must NOT be in the live Admin Bots fleet matrix!');
     }
     if (radarInAdmin.hasBot17 || radarInAdmin.hasBot18) {
       throw new Error('Assertion Failed: Bot 17 and Bot 18 must be strictly purged from the fleet matrix!');

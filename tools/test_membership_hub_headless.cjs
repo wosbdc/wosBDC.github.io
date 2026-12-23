@@ -203,10 +203,10 @@ async function runHeadlessVerification() {
     // Test 2: DOM existence of Self-Reactivation action button
     const hasRejoinBtn = await page.evaluate(() => {
       const btns = Array.from(document.querySelectorAll('button'));
-      return btns.some(b => b.innerText.includes('Rejoined? Set to Active') || b.innerText.includes('Set to Active'));
+      return btns.some(b => b.innerText.includes('Rejoined? Set to Active') || b.innerText.includes('Set to Active') || b.innerText.trim() === 'Rejoin');
     });
-    assert(hasRejoinBtn, 'Account Hub must render "Rejoined? Set to Active" button when status is left');
-    console.log('  ✅ Primary Chief card renders "👋 Rejoined? Set to Active" button');
+    assert(hasRejoinBtn, 'Account Hub must render Rejoin / "Rejoined? Set to Active" button when status is left');
+    console.log('  ✅ Primary Chief card renders Rejoin / self-reactivation button');
 
     // Test 3: Programmatically trigger selfActivateMembershipStatus for primary chief
     const activationResult = await page.evaluate(async () => {
@@ -220,7 +220,7 @@ async function runHeadlessVerification() {
     assert.strictEqual(lastUpdate?.membershipStatus, 'active', 'Unified update must set membershipStatus to active');
     console.log('  ✅ selfActivateMembershipStatus successfully triggered unified update to "active"');
 
-    // Test 4: Check linked alt card rendering and reactivation button
+    // Test 4: Verify left alt is auto-hidden by default in Account Hub -> Alts (v3.4.82 Option A)
     await page.evaluate(() => {
       // Switch to Characters tab
       const charBtn = document.getElementById('accTabBtnCharacters');
@@ -228,12 +228,11 @@ async function runHeadlessVerification() {
     });
     await new Promise(r => setTimeout(r, 400));
 
-    const altBadgeExists = await page.evaluate(() => {
-      const altCard = document.querySelector('.alt-account-card[data-gid="123456789"]');
-      return altCard ? altCard.innerHTML.includes('Left') : false;
+    const altCardHidden = await page.evaluate(() => {
+      return !document.querySelector('.alt-account-card[data-gid="123456789"]');
     });
-    assert(altBadgeExists, 'Linked Alt Card must render "🚪 Left" badge');
-    console.log('  ✅ Linked Alt Card displays "🚪 Left" badge');
+    assert.strictEqual(altCardHidden, true, 'Left alt must be auto-hidden from Account Hub -> Alts by default (v3.4.82)');
+    console.log('  ✅ Left alt is auto-hidden from Account Hub -> Alts by default (v3.4.82)');
 
     // Test 5: Verify alt self-reactivation button
     const altActivationResult = await page.evaluate(async () => {
