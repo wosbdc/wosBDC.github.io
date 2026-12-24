@@ -7709,6 +7709,175 @@ body.user-signed-in .mah-signin-btn {
   white-space: nowrap;
 }
 
+/* Alliance Championship Admin — Collapsible Post Schedule Countdown Bar */
+.ac-sched-wrap {
+  margin-top: -10px;
+  margin-bottom: 0;
+}
+
+.ac-sched-drawer {
+  padding: 10px;
+}
+
+.ac-sched-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.55px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.ac-sched-section-head.is-rounds {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.ac-sched-grid-signups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ac-sched-grid-rounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ac-sched-grid-rounds .ac-sched-slot.is-final {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .ac-sched-grid-rounds {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .ac-sched-grid-rounds .ac-sched-slot.is-final {
+    grid-column: auto;
+  }
+}
+
+.ac-sched-slot {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 7px;
+  border-radius: 9px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  text-align: center;
+  overflow: hidden;
+}
+
+.ac-sched-slot-top,
+.ac-sched-slot-time,
+.ac-sched-slot-meta {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ac-sched-slot-top {
+  font-size: 11.5px;
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.ac-sched-slot-time {
+  font-size: 10.5px;
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.ac-sched-slot-meta {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.ac-sched-slot.is-next {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+}
+
+.ac-sched-slot.is-due {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.16);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+
+.ac-sched-slot.is-won {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+  opacity: 0.92;
+}
+
+.ac-sched-slot.is-lost {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.08);
+  opacity: 0.92;
+}
+
+.ac-sched-slot.is-draw {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.08);
+  opacity: 0.92;
+}
+
+.ac-sched-slot.is-passed {
+  opacity: 0.62;
+}
+
+.ac-sched-badge {
+  font-size: 10px;
+  font-weight: 800;
+  margin-top: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.ac-sched-badge.is-won {
+  color: #10b981;
+}
+
+.ac-sched-badge.is-lost {
+  color: #f87171;
+}
+
+.ac-sched-badge.is-draw {
+  color: #fbbf24;
+}
+
+.ac-sched-badge.is-next {
+  color: #38bdf8;
+}
+
+.ac-sched-badge.is-due {
+  color: #fbbf24;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-sched-countdown.is-due,
+  .pt-sched-wrap.is-open .pt-sched-drawer {
+    animation: none;
+  }
+}
+
 
 
 

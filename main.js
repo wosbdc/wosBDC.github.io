@@ -20529,6 +20529,336 @@ window.startChampCooldownTicker = (targetStartMs) => {
     window._champCooldownInterval = setInterval(updateDigits, 1000);
 };
 
+window._champScheduleExpanded = Boolean(window._champScheduleExpanded);
+window._champPostScheduleTicker = window._champPostScheduleTicker || null;
+window._champScheduleLatestData = window._champScheduleLatestData || null;
+
+window.getChampPostScheduleState = (champMatchupData, schedStatus, nowMs = Date.now()) => {
+    const DAY_MS = 86400000;
+    const HOUR_MS = 3600000;
+    const MIN_MS = 60000;
+    const ROUND_OFFSET_MS = 40800000; // +11h 20m after round 00:00/12:00 UTC start (matches BotHub.ahk)
+    const MONTH_MAP = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+    const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    const toMondayUtc = (ts) => {
+        const dt = new Date(ts);
+        const dow = dt.getUTCDay();
+        const diffToMon = dow === 0 ? -6 : 1 - dow;
+        return Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() + diffToMon, 0, 0, 0);
+    };
+
+    const formatUtcShort = (ts) => {
+        const dt = new Date(ts);
+        const hh = String(dt.getUTCHours()).padStart(2, '0');
+        const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+        return `${DAY_NAMES[dt.getUTCDay()]} ${hh}:${mm} UTC`;
+    };
+
+    const formatLocalShort = (ts) => {
+        try {
+            return new Date(ts).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+        } catch (e) {
+            return formatUtcShort(ts);
+        }
+    };
+
+    const formatCountdown = (diffMs) => {
+        const totalMins = Math.max(1, Math.ceil(diffMs / MIN_MS));
+        const days = Math.floor(totalMins / 1440);
+        const rem = totalMins % 1440;
+        const hrs = Math.floor(rem / 60);
+        const mins = rem % 60;
+        if (days > 0) return `in ${days}d ${hrs}h`;
+        if (hrs > 0) return `in ${hrs}h ${mins}m`;
+        return `in ${mins}m`;
+    };
+
+    const extractOppTag = (enemyObj) => {
+        if (!enemyObj || typeof enemyObj !== 'object') return 'TBD';
+        const rawTag = String(enemyObj.tag || '').trim();
+        const rawName = String(enemyObj.name || '').trim();
+        const combined = rawTag || rawName;
+        if (!combined || /^Opponent\s*\d*$/i.test(combined) || /^\[?TAG\]?$/i.test(combined)) return 'TBD';
+        const brMatch = rawName.match(/\[([^\]]{1,8})\]/) || rawTag.match(/\[([^\]]{1,8})\]/);
+        if (brMatch) return `[${brMatch[1].trim()}]`;
+        if (rawTag) return rawTag.startsWith('[') ? rawTag : `[${rawTag}]`;
+        const clean = rawName.replace(/\s+/g, ' ').trim();
+        return clean.length > 10 ? `${clean.slice(0, 9)}…` : clean;
+    };
+
+    const nowMondayUtcMs = toMondayUtc(nowMs);
+    let cycleMondayUtcMs = nowMondayUtcMs;
+
+    if (schedStatus && Number.isFinite(schedStatus.targetStartMs) && Math.abs(schedStatus.targetStartMs - nowMondayUtcMs) <= 2 * DAY_MS) {
+        cycleMondayUtcMs = toMondayUtc(schedStatus.targetStartMs);
+    } else if (champMatchupData && champMatchupData.seasonName) {
+        const sn = String(champMatchupData.seasonName);
+        const mNamed = sn.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}).*?(\d{4})/i);
+        const mSlash = sn.match(/(\d{1,2})\/(\d{1,2})/);
+        let parsedStartMs = NaN;
+        if (mNamed) {
+            const mo = MONTH_MAP[mNamed[1].slice(0, 3).toLowerCase()];
+            parsedStartMs = Date.UTC(parseInt(mNamed[3], 10), mo, parseInt(mNamed[2], 10), 0, 0, 0);
+        } else if (mSlash) {
+            const yr = new Date(nowMs).getUTCFullYear();
+            parsedStartMs = Date.UTC(yr, parseInt(mSlash[1], 10) - 1, parseInt(mSlash[2], 10), 0, 0, 0);
+        }
+        if (Number.isFinite(parsedStartMs) && Math.abs(parsedStartMs - nowMs) <= 7 * DAY_MS) {
+            cycleMondayUtcMs = toMondayUtc(parsedStartMs);
+        }
+    }
+
+    const cycleDt = new Date(cycleMondayUtcMs);
+    const cycleYear = cycleDt.getUTCFullYear();
+    const cycleMonth = cycleDt.getUTCMonth();
+
+    const signupSlots = [
+        {
+            id: 'ac_kickoff',
+            kind: 'signup',
+            title: 'Kickoff',
+            headerTitle: 'Sign-Ups Kickoff',
+            ts: cycleMondayUtcMs,
+            utcLabel: 'Mon 00:00 UTC',
+            localLabel: formatLocalShort(cycleMondayUtcMs),
+            subNote: 'Sign-Ups Open',
+            oppLabel: '',
+            hasFlags: false,
+            outcome: 'pending',
+            resultBadge: '',
+            isFinal: false
+        },
+        {
+            id: 'ac_lastcall',
+            kind: 'signup',
+            title: 'Last-Call',
+            headerTitle: 'Sign-Ups Last-Call',
+            ts: cycleMondayUtcMs + 36 * HOUR_MS,
+            utcLabel: 'Tue 12:00 UTC',
+            localLabel: formatLocalShort(cycleMondayUtcMs + 36 * HOUR_MS),
+            subNote: 'Closes Tue 23:59 UTC',
+            oppLabel: '',
+            hasFlags: false,
+            outcome: 'pending',
+            resultBadge: '',
+            isFinal: false
+        }
+    ];
+
+    const defaultRoundOffsets = [
+        (2 * 24 + 11) * HOUR_MS + 20 * MIN_MS, // Wed 11:20 UTC
+        (2 * 24 + 23) * HOUR_MS + 20 * MIN_MS, // Wed 23:20 UTC
+        (3 * 24 + 11) * HOUR_MS + 20 * MIN_MS, // Thu 11:20 UTC
+        (3 * 24 + 23) * HOUR_MS + 20 * MIN_MS, // Thu 23:20 UTC
+        (4 * 24 + 11) * HOUR_MS + 20 * MIN_MS  // Fri 11:20 UTC
+    ];
+
+    const roundsObj = (champMatchupData && champMatchupData.rounds) || {};
+    const roundSlots = [1, 2, 3, 4, 5].map((num, idx) => {
+        const r = roundsObj[`r${num}`] || {};
+        let ts = cycleMondayUtcMs + defaultRoundOffsets[idx];
+        const dateStr = String(r.date || '');
+        const dm = dateStr.match(/(\d{1,2})\/(\d{1,2}).*?\((\d{1,2}):(\d{2})\s*UTC\)/i);
+        if (dm) {
+            const mo = parseInt(dm[1], 10) - 1;
+            const day = parseInt(dm[2], 10);
+            const hh = parseInt(dm[3], 10);
+            const mm = parseInt(dm[4], 10);
+            let yr = cycleYear;
+            if (cycleMonth === 11 && mo === 0) yr += 1;
+            else if (cycleMonth === 0 && mo === 11) yr -= 1;
+            const roundStartMs = Date.UTC(yr, mo, day, hh, mm, 0);
+            if (roundStartMs >= cycleMondayUtcMs && roundStartMs <= cycleMondayUtcMs + 7 * DAY_MS) {
+                ts = roundStartMs + ROUND_OFFSET_MS;
+            }
+        }
+        const ourFlags = (r.ourFlags !== undefined && r.ourFlags !== null && r.ourFlags !== '') ? Number(r.ourFlags) : 0;
+        const enemyFlags = (r.enemyAlliance && r.enemyAlliance.flags !== undefined && r.enemyAlliance.flags !== null && r.enemyAlliance.flags !== '') ? Number(r.enemyAlliance.flags) : 0;
+        const hasFlags = (ourFlags > 0 || enemyFlags > 0);
+        const outcome = hasFlags ? (ourFlags > enemyFlags ? 'won' : (enemyFlags > ourFlags ? 'lost' : 'draw')) : 'pending';
+        const resultBadge = hasFlags
+            ? (outcome === 'won' ? `✓ Won ${ourFlags}-${enemyFlags}` : (outcome === 'lost' ? `✓ Lost ${ourFlags}-${enemyFlags}` : `✓ Draw ${ourFlags}-${enemyFlags}`))
+            : '';
+        const oppLabel = extractOppTag(r.enemyAlliance);
+        const isFinal = num === 5;
+        return {
+            id: `ac_r${num}`,
+            kind: 'round',
+            roundNum: num,
+            title: isFinal ? `R${num} + Final` : `R${num}`,
+            headerTitle: isFinal ? `R${num} Final Report` : `R${num} Report`,
+            ts,
+            utcLabel: formatUtcShort(ts),
+            localLabel: formatLocalShort(ts),
+            subNote: oppLabel,
+            oppLabel,
+            ourFlags,
+            enemyFlags,
+            hasFlags,
+            outcome,
+            resultBadge,
+            isFinal
+        };
+    });
+
+    const allSlots = [...signupSlots, ...roundSlots].map(s => {
+        const sinceMs = nowMs - s.ts;
+        const isPostNow = (sinceMs >= 0 && sinceMs <= 10 * MIN_MS) && !(s.kind === 'round' && s.hasFlags);
+        const isPassed = (s.ts < nowMs && !isPostNow) || (s.kind === 'round' && s.hasFlags);
+        return { ...s, isPostNow, isPassed };
+    });
+
+    const postNowSlot = allSlots.find(s => s.isPostNow) || null;
+    const upcomingSlots = allSlots.filter(s => !s.isPassed && s.ts >= nowMs).sort((a, b) => a.ts - b.ts);
+
+    let nextSlot;
+    let diffMs = 0;
+    let isDueSoon = false;
+    let countdownText = '';
+    let rolledToNextWeek = false;
+
+    if (postNowSlot) {
+        nextSlot = postNowSlot;
+        diffMs = 0;
+        isDueSoon = true;
+        countdownText = '🔔 POST NOW';
+    } else if (upcomingSlots.length > 0) {
+        nextSlot = upcomingSlots[0];
+        diffMs = Math.max(0, nextSlot.ts - nowMs);
+        isDueSoon = diffMs <= 15 * MIN_MS;
+        countdownText = formatCountdown(diffMs);
+    } else {
+        const nextMonTs = cycleMondayUtcMs + 7 * DAY_MS;
+        rolledToNextWeek = true;
+        diffMs = Math.max(0, nextMonTs - nowMs);
+        isDueSoon = diffMs <= 15 * MIN_MS;
+        countdownText = formatCountdown(diffMs);
+        nextSlot = {
+            id: 'ac_next_kickoff',
+            kind: 'signup',
+            title: 'Kickoff',
+            headerTitle: 'Next Kickoff',
+            ts: nextMonTs,
+            utcLabel: 'Mon 00:00 UTC',
+            localLabel: formatLocalShort(nextMonTs),
+            subNote: 'Next Season Open',
+            oppLabel: '',
+            hasFlags: false,
+            outcome: 'pending',
+            resultBadge: '',
+            isFinal: false,
+            isPostNow: false,
+            isPassed: false
+        };
+    }
+
+    const rawSeason = String((champMatchupData && champMatchupData.seasonName) || '').trim();
+    const isPlaceholder = !rawSeason || /^Season\s*\d*$/i.test(rawSeason) || /Upcoming Season/i.test(rawSeason);
+    const seasonLabel = isPlaceholder ? '' : rawSeason;
+
+    return {
+        seasonLabel,
+        cycleMondayUtcMs,
+        signupSlots: allSlots.filter(s => s.kind === 'signup'),
+        roundSlots: allSlots.filter(s => s.kind === 'round'),
+        allSlots,
+        nextSlot,
+        diffMs,
+        isDueSoon,
+        countdownText,
+        rolledToNextWeek
+    };
+};
+
+window.refreshChampPostScheduleUi = (nowMs = Date.now()) => {
+    const bar = document.getElementById('champPostScheduleBar');
+    if (!bar) {
+        if (window._champPostScheduleTicker) {
+            clearInterval(window._champPostScheduleTicker);
+            window._champPostScheduleTicker = null;
+        }
+        return;
+    }
+
+    const safeEsc = (val) => (typeof escapeHTML === 'function' ? escapeHTML(val) : String(val || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
+    const data = window._champScheduleLatestData || {};
+    const state = window.getChampPostScheduleState(data.champMatchupData || null, data.schedStatus || null, nowMs);
+
+    const labelEl = document.getElementById('champSchedNextLabel');
+    const cdEl = document.getElementById('champSchedCountdown');
+    const seasonEl = document.getElementById('champSchedSeasonBadge');
+    const signupsEl = document.getElementById('champSchedSignupsGrid');
+    const roundsEl = document.getElementById('champSchedRoundsGrid');
+
+    if (labelEl) {
+        const ns = state.nextSlot;
+        const vsPart = (ns.kind === 'round' && ns.oppLabel && ns.oppLabel !== 'TBD') ? ` vs ${ns.oppLabel}` : '';
+        labelEl.textContent = `${ns.headerTitle}${vsPart} (${ns.localLabel})`;
+    }
+    if (cdEl) {
+        cdEl.textContent = state.countdownText;
+        cdEl.classList.toggle('is-due', state.isDueSoon);
+    }
+    if (seasonEl) {
+        seasonEl.textContent = state.seasonLabel ? state.seasonLabel : 'Mon–Sun Weekly';
+    }
+
+    if (signupsEl) {
+        signupsEl.innerHTML = state.signupSlots.map(s => {
+            const isNext = !state.rolledToNextWeek && s.id === state.nextSlot.id;
+            const cls = isNext ? (state.isDueSoon ? 'is-due' : 'is-next') : (s.isPassed ? 'is-passed' : '');
+            const icon = isNext ? (state.isDueSoon ? '🔔' : '⏰') : (s.isPassed ? '✓' : '📣');
+            const badgeText = isNext ? (state.isDueSoon ? 'Due Now' : 'Next Post') : (s.isPassed ? 'Sent / Past' : s.subNote);
+            const badgeCls = isNext ? (state.isDueSoon ? 'is-due' : 'is-next') : '';
+            return `<div class="ac-sched-slot ${cls}" data-slot-id="${safeEsc(s.id)}">
+                <div class="ac-sched-slot-top">${icon} ${safeEsc(s.title)}</div>
+                <div class="ac-sched-slot-time">${safeEsc(s.localLabel)}</div>
+                <div class="ac-sched-slot-meta">${safeEsc(s.utcLabel)}</div>
+                <div class="ac-sched-badge ${badgeCls}">${safeEsc(badgeText)}</div>
+            </div>`;
+        }).join('');
+    }
+
+    if (roundsEl) {
+        roundsEl.innerHTML = state.roundSlots.map(s => {
+            const isNext = !state.rolledToNextWeek && s.id === state.nextSlot.id;
+            const outcomeCls = s.hasFlags ? (s.outcome === 'won' ? 'is-won' : (s.outcome === 'lost' ? 'is-lost' : 'is-draw')) : '';
+            const cls = [
+                s.isFinal ? 'is-final' : '',
+                isNext ? (state.isDueSoon ? 'is-due' : 'is-next') : (outcomeCls || (s.isPassed ? 'is-passed' : ''))
+            ].filter(Boolean).join(' ');
+            const icon = isNext ? (state.isDueSoon ? '🔔' : '⏰') : (s.hasFlags ? (s.outcome === 'won' ? '🏆' : (s.outcome === 'lost' ? '💔' : '⚖️')) : (s.isPassed ? '✓' : '⚔️'));
+            let badgeText = '';
+            let badgeCls = '';
+            if (s.hasFlags) {
+                badgeText = s.resultBadge;
+                badgeCls = outcomeCls;
+            } else if (isNext) {
+                badgeText = state.isDueSoon ? 'Due Now' : 'Next Report';
+                badgeCls = state.isDueSoon ? 'is-due' : 'is-next';
+            } else {
+                badgeText = s.isPassed ? 'Past Window' : 'Scheduled';
+            }
+            return `<div class="ac-sched-slot ${cls}" data-slot-id="${safeEsc(s.id)}" title="${safeEsc(s.headerTitle)} • ${safeEsc(s.oppLabel)} • ${safeEsc(s.utcLabel)}">
+                <div class="ac-sched-slot-top">${icon} ${safeEsc(s.title)}</div>
+                <div class="ac-sched-slot-time">${safeEsc(s.localLabel)}</div>
+                <div class="ac-sched-slot-meta">${safeEsc(s.oppLabel)} • ${safeEsc(s.utcLabel.replace(' UTC', ''))}</div>
+                <div class="ac-sched-badge ${badgeCls}">${safeEsc(badgeText)}</div>
+            </div>`;
+        }).join('');
+    }
+};
+
+window.toggleChampScheduleExpand = () => {
+    const wrap = document.getElementById('champPostScheduleWrap');
+    const bar = document.getElementById('champPostScheduleBar');
+    if (!wrap || !bar) return;
+    const isOpen = wrap.classList.toggle('is-open');
+    window._champScheduleExpanded = isOpen;
+    bar.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+};
+
 window.unlockChampSetupEarly = async () => {
     window._champBypassCooldown = false;
     if (window.showToast) {
@@ -44465,6 +44795,29 @@ const views = {
             <!-- Dual Tab Selector -->
             ${tabNavHtml}
 
+            <!-- Alliance Championship Post Schedule Timer Bar -->
+            <div id="champPostScheduleWrap" class="pt-sched-wrap ac-sched-wrap${window._champScheduleExpanded ? ' is-open' : ''}">
+              <button type="button" id="champPostScheduleBar" class="pt-sched-bar ac-sched-bar" aria-expanded="${window._champScheduleExpanded ? 'true' : 'false'}" aria-controls="champPostScheduleDrawer" onclick="window.toggleChampScheduleExpand && window.toggleChampScheduleExpand()">
+                <span class="pt-sched-left">⏰ Next AC Post: <strong id="champSchedNextLabel">...</strong></span>
+                <span class="pt-sched-right">
+                  <span id="champSchedCountdown" class="pt-sched-countdown">...</span>
+                  <span id="champSchedChevron" class="pt-sched-chev">▾</span>
+                </span>
+              </button>
+              <div id="champPostScheduleDrawer" class="pt-sched-drawer ac-sched-drawer">
+                <div class="ac-sched-section-head">
+                  <span>📣 Sign-Up Posts (Mon–Tue • Auto)</span>
+                  <span id="champSchedSeasonBadge"></span>
+                </div>
+                <div id="champSchedSignupsGrid" class="ac-sched-grid-signups"></div>
+                <div class="ac-sched-section-head is-rounds">
+                  <span>⚔️ Battle Round Reports (Wed–Fri • Auto +11h 20m)</span>
+                  <span>Discord + Chat</span>
+                </div>
+                <div id="champSchedRoundsGrid" class="ac-sched-grid-rounds"></div>
+              </div>
+            </div>
+
             <!-- Tab Content Area -->
             <div>
               ${mainContentHtml}
@@ -44474,6 +44827,17 @@ const views = {
         `;
 
         app.innerHTML = html;
+        window._champScheduleLatestData = { champMatchupData, schedStatus };
+        if (typeof window.refreshChampPostScheduleUi === 'function') {
+            window.refreshChampPostScheduleUi();
+        }
+        if (window._champPostScheduleTicker) clearInterval(window._champPostScheduleTicker);
+        window._champPostScheduleTicker = setInterval(() => {
+            if (window.__WOS_AUTO_SLEEP__) return;
+            if (typeof window.refreshChampPostScheduleUi === 'function') {
+                window.refreshChampPostScheduleUi();
+            }
+        }, 15000);
         if (effectiveTab === 'cooldown' && typeof window.startChampCooldownTicker === 'function') {
             window.startChampCooldownTicker(schedStatus.targetStartMs);
         }
@@ -59751,7 +60115,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.84";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.85";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

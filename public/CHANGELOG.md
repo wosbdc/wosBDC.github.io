@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.85] - 2026-12-23
+- ⏰ Added Alliance Championship schedule timer in Admin
+- 📋 Tracks Monday-Tuesday signup kickoff and last-call posts
+- ⚔️ Tracks Wednesday-Friday battle reports with live opponents
+
 ## [3.4.84] - 2026-12-23
 - 🎂 Added optional Birthday field to Account Hub Profile
 - 🛡️ Added Birthday editor to R4/R5 Edit Player drawer
