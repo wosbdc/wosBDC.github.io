@@ -1,17 +1,17 @@
 {
-  "version": "3.4.83",
+  "version": "3.4.84",
   "releaseDate": "2026-12-23",
   "forceReload": false,
-  "title": "What's New in v3.4.83",
+  "title": "What's New in v3.4.84",
   "notes": [
-    "Indented expanded alt cards with purple tree rail",
-    "Fixed alt count badge to exclude banned alts",
-    "Displayed R4 badge on officer alt rows",
-    "Collapsed banned alts inside Edit Player drawer"
+    "Added optional Birthday field to Account Hub Profile",
+    "Added Birthday editor to R4/R5 Edit Player drawer",
+    "Connected member birthdays to alliance birthday celebrations"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.83",
+    "version": "3.4.84",
     "latestChanges": [
+      "v3.4.84: Added optional Birthday field (Month/Day/optional Year) to Account Hub Profile, Edit Member Profile modal, and R4/R5 Edit Player drawer with unified Firebase sync",
       "v3.4.83: Indented expanded alt cards with purple tree rail, excluded banned/left from alt count badge, showed R4 badge on officer alt rows, collapsed banned alts inside Edit Player drawer with Unlink All",
       "v3.4.82: Cleaned 14 banned alts from RTDB/giftcode_bot, auto-driven Leadership page, two-way Leadership/Profile links, custom role save fixes, Canyon Clash & Foundry Battle presets",
       "v3.4.81: Added expandable 1-line PT post schedule countdown bar (10 PM, 4 AM, 10 AM, 2 PM PST)",

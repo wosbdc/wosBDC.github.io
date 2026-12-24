@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.84] - 2026-12-23
+- 🎂 Added optional Birthday field to Account Hub Profile
+- 🛡️ Added Birthday editor to R4/R5 Edit Player drawer
+- 🎉 Connected member birthdays to alliance birthday celebrations
+
 ## [3.4.83] - 2026-12-23
 - 🌿 Indented expanded alt cards with purple tree rail
 - 🔢 Fixed alt count badge to exclude banned alts

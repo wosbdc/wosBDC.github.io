@@ -1487,6 +1487,124 @@ window.resolveMemberData = async (targetNameOrGid, preloaded = {}) => {
 };
 
 // =========================================================================
+// 🎂 BIRTHDAY HELPERS (Optional Year, Zero-Bot Member-Facing Display)
+// =========================================================================
+const BDAY_MONTH_NAMES = [
+    '', 'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+];
+const BDAY_MONTH_SHORT = [
+    '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+];
+
+window.getDaysInBirthdayMonth = (month, year) => {
+    const m = parseInt(month, 10);
+    if (!m || m < 1 || m > 12) return 31;
+    if (m === 2) {
+        const y = parseInt(year, 10);
+        if (!y || Number.isNaN(y)) return 29;
+        return ((y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0)) ? 29 : 28;
+    }
+    if (m === 4 || m === 6 || m === 9 || m === 11) return 30;
+    return 31;
+};
+
+window.parseBirthdayParts = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    let y = '';
+    let m = 0;
+    let d = 0;
+    let match = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (match) {
+        y = match[1];
+        m = parseInt(match[2], 10);
+        d = parseInt(match[3], 10);
+    } else if ((match = s.match(/^(\d{1,2})-(\d{1,2})$/))) {
+        m = parseInt(match[1], 10);
+        d = parseInt(match[2], 10);
+    } else if ((match = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) {
+        m = parseInt(match[1], 10);
+        d = parseInt(match[2], 10);
+        y = match[3];
+    } else if ((match = s.match(/^(\d{1,2})\/(\d{1,2})$/))) {
+        m = parseInt(match[1], 10);
+        d = parseInt(match[2], 10);
+    } else {
+        return null;
+    }
+    if (m < 1 || m > 12) return null;
+    const maxYear = new Date().getFullYear();
+    if (y) {
+        const yi = parseInt(y, 10);
+        if (Number.isNaN(yi) || yi < 1900 || yi > maxYear) return null;
+        y = String(yi);
+    }
+    const maxDay = window.getDaysInBirthdayMonth(m, y);
+    if (d < 1 || d > maxDay) return null;
+    return {
+        month: String(m).padStart(2, '0'),
+        day: String(d).padStart(2, '0'),
+        year: y
+    };
+};
+
+window.normalizeBirthdayValue = (month, day, year) => {
+    const mStr = String(month || '').trim();
+    const dStr = String(day || '').trim();
+    const yStr = String(year || '').trim();
+    if (!mStr && !dStr && !yStr) return '';
+    if (!mStr || !dStr) return null;
+    const m = parseInt(mStr, 10);
+    const d = parseInt(dStr, 10);
+    if (Number.isNaN(m) || m < 1 || m > 12) return null;
+    const maxYear = new Date().getFullYear();
+    let yClean = '';
+    if (yStr) {
+        if (!/^\d{4}$/.test(yStr)) return null;
+        const yi = parseInt(yStr, 10);
+        if (yi < 1900 || yi > maxYear) return null;
+        yClean = String(yi);
+    }
+    const maxDay = window.getDaysInBirthdayMonth(m, yClean);
+    if (Number.isNaN(d) || d < 1 || d > maxDay) return null;
+    const mm = String(m).padStart(2, '0');
+    const dd = String(d).padStart(2, '0');
+    return yClean ? `${yClean}-${mm}-${dd}` : `${mm}-${dd}`;
+};
+
+window.formatBirthdayDisplay = (raw) => {
+    const parts = window.parseBirthdayParts(raw);
+    if (!parts) return '';
+    const mName = BDAY_MONTH_SHORT[parseInt(parts.month, 10)] || '';
+    const dNum = parseInt(parts.day, 10);
+    if (!mName || !dNum) return '';
+    return parts.year ? `${mName} ${dNum}, ${parts.year}` : `${mName} ${dNum}`;
+};
+
+window.getBirthdayMonthOptionsHtml = (selectedMonth = '') => {
+    const sel = String(selectedMonth || '').padStart(2, '0');
+    let html = '<option value="">Month</option>';
+    for (let m = 1; m <= 12; m++) {
+        const mv = String(m).padStart(2, '0');
+        html += `<option value="${mv}"${selectedMonth && mv === sel ? ' selected' : ''}>${BDAY_MONTH_NAMES[m]}</option>`;
+    }
+    return html;
+};
+
+window.getBirthdayDayOptionsHtml = (selectedDay = '', month = '', year = '') => {
+    const selNum = parseInt(selectedDay, 10);
+    const maxDay = month ? window.getDaysInBirthdayMonth(month, year) : 31;
+    let html = '<option value="">Day</option>';
+    for (let d = 1; d <= maxDay; d++) {
+        const dv = String(d).padStart(2, '0');
+        html += `<option value="${dv}"${selectedDay && d === selNum ? ' selected' : ''}>${d}</option>`;
+    }
+    return html;
+};
+
+// =========================================================================
 // ⚡ UNIFIED MULTI-NODE MUTATION ENGINE (Single Source of Truth)
 // =========================================================================
 window.executeUnifiedMemberUpdate = async (options = {}) => {
@@ -1501,6 +1619,7 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
         joinedDate,
         timeActive,
         bio,
+        birthday,
         isAlt: explicitIsAlt,
         ownerUid: explicitOwnerUid,
         actionLog,
@@ -1560,6 +1679,10 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
         updatedRosterEntry.joinedDate = joinedDate;
     }
     if (timeActive) updatedRosterEntry.timeActive = timeActive;
+    if (birthday !== undefined) {
+        const cleanBday = birthday ? String(birthday).trim() : '';
+        updatedRosterEntry.birthday = cleanBday || null;
+    }
     if (giftCodesEnrolled !== undefined) updatedRosterEntry.giftCodes = giftCodesEnrolled ? 'TRUE' : 'FALSE';
 
     const saveKeys = new Set();
@@ -1600,6 +1723,10 @@ window.executeUnifiedMemberUpdate = async (options = {}) => {
                 }
                 if (timeActive) userUpdates.timeActive = timeActive;
                 if (bio !== undefined) userUpdates.bio = bio;
+                if (birthday !== undefined) {
+                    const cleanBday = birthday ? String(birthday).trim() : '';
+                    userUpdates.birthday = cleanBday || null;
+                }
                 if (avatarUrl) {
                     userUpdates.avatar = avatarUrl;
                     if (cleanGid) {
@@ -30136,7 +30263,7 @@ window.openEditProfileHubModal = () => {
              </div>
              <div style="flex:1;">
                 <div style="font-weight:800; font-size:15px; color:#ffffff; margin-bottom:3px;">Chief Member Profile</div>
-                <div style="font-size:12px; color:#94a3b8; line-height:1.3;">Furnace Level, FC Badges, Play Start Date & Status Quote</div>
+                <div style="font-size:12px; color:#94a3b8; line-height:1.3;">Furnace Level, FC Badges, Play Start Date, Birthday &amp; Status Quote</div>
              </div>
              <div style="color:#38bdf8; font-size:18px; font-weight:bold;">➔</div>
           </div>
@@ -30172,21 +30299,41 @@ window.openEditProfileHubModal = () => {
 };
 
 window.openEditProfileModal = async () => {
+  if (!currentUser && window.currentUser) currentUser = window.currentUser;
   if (!currentUser) return;
   
   let currentFurnace = '30';
   let currentJoinedDate = '';
   let currentBio = '';
+  let currentBirthday = (currentUser.birthday || '').toString().trim();
   
   try {
-    const snap = await get(ref(db, `users/${currentUser.uid}`));
-    if (snap.exists()) {
+    const snap = await Promise.race([
+      get(ref(db, `users/${currentUser.uid}`)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1500))
+    ]);
+    if (snap && snap.exists()) {
       const uData = snap.val();
       if (uData.stove_lv || uData.furnaceLevel) currentFurnace = (uData.stove_lv || uData.furnaceLevel).toString();
       if (uData.dateStarted || uData.joinedDate) currentJoinedDate = (uData.dateStarted || uData.joinedDate).toString();
       if (uData.bio) currentBio = uData.bio;
+      if (uData.birthday !== undefined) currentBirthday = String(uData.birthday || '').trim();
     }
-  } catch(e) { console.error("Firebase fetch error in edit profile:", e); }
+  } catch(e) { console.warn("Firebase fetch skipped/timeout in edit profile:", e && e.message ? e.message : e); }
+  
+  if (!currentBirthday && window.rosterCache) {
+    const rMatch = Object.values(window.rosterCache).find(rp =>
+      rp && (
+        (currentUser.gameId && rp.gameId && String(rp.gameId).trim() === String(currentUser.gameId).trim()) ||
+        (rp.name && currentUser.name && rp.name.toLowerCase() === currentUser.name.toLowerCase())
+      )
+    );
+    if (rMatch && rMatch.birthday) currentBirthday = String(rMatch.birthday).trim();
+  }
+  const bdayParts = window.parseBirthdayParts(currentBirthday) || { month: '', day: '', year: '' };
+  const bdayMonthOptsHtml = window.getBirthdayMonthOptionsHtml(bdayParts.month);
+  const bdayDayOptsHtml = window.getBirthdayDayOptionsHtml(bdayParts.day, bdayParts.month, bdayParts.year);
+  const maxBdayYear = new Date().getFullYear();
   
   if (currentFurnace === '30' || !currentJoinedDate) {
     const rosterData = window.liveData["Chief's List"];
@@ -30247,6 +30394,19 @@ window.openEditProfileModal = async () => {
           </div>
 
           <div>
+             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="font-size:13px; font-weight:bold; color:#cbd5e1; text-transform:uppercase; letter-spacing:0.5px;">🎂 Birthday</label>
+                <button type="button" id="editProfileBirthdayClearBtn" style="background:none; border:none; color:#94a3b8; font-size:11.5px; cursor:pointer; padding:2px 4px;">Clear</button>
+             </div>
+             <div style="display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,0.85fr) minmax(0,1.05fr); gap:8px;">
+                <select id="editProfileBirthdayMonth" style="padding:11px 8px; border-radius:10px; border:1px solid rgba(255,255,255,0.15); background:rgba(15,23,42,0.7); color:#fff; font-size:14px; font-weight:600; box-sizing:border-box; width:100%;">${bdayMonthOptsHtml}</select>
+                <select id="editProfileBirthdayDay" style="padding:11px 8px; border-radius:10px; border:1px solid rgba(255,255,255,0.15); background:rgba(15,23,42,0.7); color:#fff; font-size:14px; font-weight:600; box-sizing:border-box; width:100%;">${bdayDayOptsHtml}</select>
+                <input type="number" id="editProfileBirthdayYear" min="1900" max="${maxBdayYear}" placeholder="Year (Opt)" value="${window.escapeHTML(bdayParts.year || '')}" style="padding:11px 8px; border-radius:10px; border:1px solid rgba(255,255,255,0.15); background:rgba(15,23,42,0.7); color:#fff; font-size:14px; font-weight:600; box-sizing:border-box; width:100%;" />
+             </div>
+             <div style="font-size:11.5px; color:#94a3b8; margin-top:5px;">Year is optional — share your birthday with the alliance.</div>
+          </div>
+
+          <div>
              <label style="display:block; font-size:13px; font-weight:bold; color:#cbd5e1; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px;">🔥 Furnace Level</label>
              <div style="display:flex; gap:14px; align-items:center;">
                 <div style="flex:1;">
@@ -30278,6 +30438,29 @@ window.openEditProfileModal = async () => {
      fSelect.addEventListener('change', (e) => {
         bPreview.innerHTML = window.getFurnaceIconHtml(e.target.value, 76);
      });
+  }
+
+  const bMonthSel = document.getElementById('editProfileBirthdayMonth');
+  const bDaySel = document.getElementById('editProfileBirthdayDay');
+  const bYearInp = document.getElementById('editProfileBirthdayYear');
+  const bClearBtn = document.getElementById('editProfileBirthdayClearBtn');
+  const syncEditProfileBdayDays = () => {
+     if (!bDaySel) return;
+     const prev = bDaySel.value;
+     const mVal = bMonthSel ? bMonthSel.value : '';
+     const yVal = bYearInp ? bYearInp.value : '';
+     const maxD = mVal ? window.getDaysInBirthdayMonth(mVal, yVal) : 31;
+     const keep = (prev && parseInt(prev, 10) <= maxD) ? prev : '';
+     bDaySel.innerHTML = window.getBirthdayDayOptionsHtml(keep, mVal, yVal);
+  };
+  if (bMonthSel) bMonthSel.addEventListener('change', syncEditProfileBdayDays);
+  if (bYearInp) bYearInp.addEventListener('change', syncEditProfileBdayDays);
+  if (bClearBtn) {
+     bClearBtn.onclick = () => {
+        if (bMonthSel) bMonthSel.value = '';
+        if (bYearInp) bYearInp.value = '';
+        if (bDaySel) bDaySel.innerHTML = window.getBirthdayDayOptionsHtml('', '', '');
+     };
   }
 
   const syncFromGameBtn = document.getElementById('btnEditProfileSyncFromGame');
@@ -30386,6 +30569,14 @@ window.openEditProfileModal = async () => {
         const newJoinedDate = document.getElementById('editProfileJoinedDateInput').value;
         const newFurnace = document.getElementById('editProfileFurnaceSelect').value || currentFurnace;
         const newBio = document.getElementById('editProfileBioInput').value.trim();
+        const bMonthVal = document.getElementById('editProfileBirthdayMonth')?.value || '';
+        const bDayVal = document.getElementById('editProfileBirthdayDay')?.value || '';
+        const bYearVal = document.getElementById('editProfileBirthdayYear')?.value || '';
+        const newBirthday = window.normalizeBirthdayValue(bMonthVal, bDayVal, bYearVal);
+        if (newBirthday === null) {
+           window.showToast("Please enter a valid birthday (both Month and Day, and optional 4-digit Year).", "warning");
+           return;
+        }
 
         saveBtn.disabled = true;
         saveBtn.textContent = 'Saving...';
@@ -30401,9 +30592,14 @@ window.openEditProfileModal = async () => {
               dateStarted: newJoinedDate,
               joinedDate: newJoinedDate,
               bio: newBio,
+              birthday: newBirthday,
               source: 'account_hub_profile_modal',
               refreshViews: false
            });
+
+           if (currentUser && currentUser.uid) {
+              await update(ref(db, `users/${currentUser.uid}`), { birthday: newBirthday || null }).catch(() => null);
+           }
 
            currentUser.stove_lv = newFurnace;
            currentUser.furnaceLevel = newFurnace;
@@ -30411,6 +30607,7 @@ window.openEditProfileModal = async () => {
            currentUser.joinedDate = newJoinedDate;
            currentUser.timeActive = window.calculateTimeActive(newJoinedDate);
            currentUser.bio = newBio;
+           currentUser.birthday = newBirthday;
            try { localStorage.setItem('cached_current_user', JSON.stringify(currentUser)); } catch(e) {}
 
            window.invalidateMemberCaches({ refreshView: false });
@@ -36826,6 +37023,18 @@ const views = {
                 </div>
               </div>
 
+              <div id="udbEditBirthdayBlock">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                  <span class="udb-field-label" style="margin:0;">🎂 Birthday</span>
+                  <button type="button" id="udbEditBirthdayClearBtn" style="background:none; border:none; color:var(--text-muted); font-size:11px; cursor:pointer; padding:2px 4px;">Clear</button>
+                </div>
+                <div style="display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,0.85fr) minmax(0,1.05fr); gap:6px;">
+                  <select id="udbEditBirthdayMonth" class="udb-select" style="font-size:12.5px;">${window.getBirthdayMonthOptionsHtml('')}</select>
+                  <select id="udbEditBirthdayDay" class="udb-select" style="font-size:12.5px;">${window.getBirthdayDayOptionsHtml('')}</select>
+                  <input id="udbEditBirthdayYear" type="number" min="1900" max="${new Date().getFullYear()}" placeholder="Year (Opt)" class="udb-input" style="font-size:12.5px;" />
+                </div>
+              </div>
+
               <div>
                 <span class="udb-field-label">Membership Status</span>
                 <div id="udbEditStatusPills" class="udb-seg-group udb-seg-group--4">
@@ -37289,6 +37498,45 @@ const views = {
             furnaceSel.value = window.normalizeAdminDrawerFurnaceValue(rec.furnace || '');
         }
 
+        // Birthday editor (hidden for linked alts)
+        const bdayBlock = document.getElementById('udbEditBirthdayBlock');
+        const bdayMonthSel = document.getElementById('udbEditBirthdayMonth');
+        const bdayDaySel = document.getElementById('udbEditBirthdayDay');
+        const bdayYearInp = document.getElementById('udbEditBirthdayYear');
+        const bdayClearBtn = document.getElementById('udbEditBirthdayClearBtn');
+        if (bdayBlock) {
+            bdayBlock.style.display = rec.isAlt ? 'none' : 'block';
+        }
+        if (!rec.isAlt) {
+            let recBday = String(rec.birthday || '').trim();
+            if (!recBday && window.rosterCache && rec.gameId) {
+                const rm = Object.values(window.rosterCache).find(r => r && String(r.gameId || '').trim() === String(rec.gameId).trim());
+                if (rm && rm.birthday) recBday = String(rm.birthday).trim();
+            }
+            const bp = window.parseBirthdayParts(recBday) || { month: '', day: '', year: '' };
+            if (bdayMonthSel) bdayMonthSel.innerHTML = window.getBirthdayMonthOptionsHtml(bp.month);
+            if (bdayYearInp) bdayYearInp.value = bp.year || '';
+            if (bdayDaySel) bdayDaySel.innerHTML = window.getBirthdayDayOptionsHtml(bp.day, bp.month, bp.year);
+            const syncDrawerBdayDays = () => {
+                if (!bdayDaySel) return;
+                const prev = bdayDaySel.value;
+                const mVal = bdayMonthSel ? bdayMonthSel.value : '';
+                const yVal = bdayYearInp ? bdayYearInp.value : '';
+                const maxD = mVal ? window.getDaysInBirthdayMonth(mVal, yVal) : 31;
+                const keep = (prev && parseInt(prev, 10) <= maxD) ? prev : '';
+                bdayDaySel.innerHTML = window.getBirthdayDayOptionsHtml(keep, mVal, yVal);
+            };
+            if (bdayMonthSel) bdayMonthSel.onchange = syncDrawerBdayDays;
+            if (bdayYearInp) bdayYearInp.onchange = syncDrawerBdayDays;
+            if (bdayClearBtn) {
+                bdayClearBtn.onclick = () => {
+                    if (bdayMonthSel) bdayMonthSel.value = '';
+                    if (bdayYearInp) bdayYearInp.value = '';
+                    if (bdayDaySel) bdayDaySel.innerHTML = window.getBirthdayDayOptionsHtml('', '', '');
+                };
+            }
+        }
+
         // Staff role controls & R5 protection
         const roleBlock = document.getElementById('udbEditRoleBlock');
         const roleLockHint = document.getElementById('udbRoleLockHint');
@@ -37444,6 +37692,17 @@ const views = {
         const newFurnace = (document.getElementById('udbEditFurnace')?.value || '').trim();
         const newStatus = window.normalizeMembershipStatus(st.draftStatus || 'active');
         const newRole = st.draftRole || 'Member';
+        let newBirthday = undefined;
+        if (!st.isAlt) {
+            const bMonth = document.getElementById('udbEditBirthdayMonth')?.value || '';
+            const bDay = document.getElementById('udbEditBirthdayDay')?.value || '';
+            const bYear = document.getElementById('udbEditBirthdayYear')?.value || '';
+            newBirthday = window.normalizeBirthdayValue(bMonth, bDay, bYear);
+            if (newBirthday === null) {
+                if (window.showToast) window.showToast("Please enter a valid birthday (both Month and Day, and optional 4-digit Year).", "warning");
+                return;
+            }
+        }
 
         if (!newName) {
             if (window.showToast) window.showToast("Chief Name is required.", "error");
@@ -37456,12 +37715,13 @@ const views = {
             const targetGid = newGid;
             const gidChanged = Boolean(st.origGid && newGid && String(st.origGid) !== String(newGid));
 
-            // 1. Persist unified profile fields (name, furnace, membership status) across roster_live, users, users_alts, giftcode_bot, activity_live, showdown_live
+            // 1. Persist unified profile fields (name, furnace, membership status, birthday) across roster_live, users, users_alts, giftcode_bot, activity_live, showdown_live
             await window.executeUnifiedMemberUpdate({
                 gameId: targetGid || st.origGid,
                 name: newName,
                 furnaceLevel: newFurnace || undefined,
                 membershipStatus: newStatus,
+                birthday: !st.isAlt ? newBirthday : undefined,
                 isAlt: Boolean(st.isAlt),
                 ownerUid: st.ownerUid || st.uid || null,
                 skipRefresh: true,
@@ -37516,6 +37776,7 @@ const views = {
                     const userPatch = {
                         name: newName,
                         chiefName: newName,
+                        birthday: newBirthday || null,
                         updatedAt: new Date().toISOString()
                     };
                     if (gidChanged && String(st.origGid) !== '318843189') {
@@ -37610,6 +37871,7 @@ const views = {
                 rec.furnace = newFurnace || rec.furnace;
                 rec.membershipStatus = newStatus;
                 rec.role = (String(targetGid) === '318843189') ? 'R5' : newRole;
+                if (!st.isAlt && newBirthday !== undefined) rec.birthday = newBirthday;
                 rec.alts = st.draftAlts.map(a => ({ ...a }));
                 rec.showInEvents = Boolean(st.draftShowInEvents);
             }
@@ -41505,6 +41767,7 @@ const views = {
           gameId: uGidStr,
           email: u.email || '',
           furnace: furnaceLv,
+          birthday: (u.birthday || (rEntry && rEntry.birthday) || '').toString().trim(),
           membershipStatus: memStatus,
           role: staffRole,
           hasAvatar,
@@ -41783,6 +42046,7 @@ const views = {
             gameId: uGid,
             email: 'unclaimed',
             furnace: flVal || '',
+            birthday: (p && p.birthday ? String(p.birthday).trim() : ''),
             membershipStatus: unclaimMemStatus,
             role: 'Member',
             hasAvatar: false,
@@ -47045,6 +47309,9 @@ window.resetBearTrapEvent = async () => {
         }
     } catch(e) {}
 
+    if (!currentUser && window.currentUser) currentUser = window.currentUser;
+    if (!currentUser) return window.renderMembersOnlyGuard("User Account Hub");
+
     // Exclude departed (left) or banned alts from the account holder's active characters lineup
     const rawLinks = Array.isArray(currentUser.linkedGameIds) ? [...currentUser.linkedGameIds] : [];
     if (currentUser.altTokens && typeof currentUser.altTokens === 'object') {
@@ -47148,6 +47415,10 @@ window.resetBearTrapEvent = async () => {
     }
 
     const userBio = currentUser.bio || '';
+    const rawUserBirthday = (currentUser.birthday || (rosterPlayer && rosterPlayer.birthday) || '').toString().trim();
+    const userBirthdayDisplay = (typeof window.formatBirthdayDisplay === 'function')
+        ? window.formatBirthdayDisplay(rawUserBirthday)
+        : rawUserBirthday;
     const avatarSrc = window.getAvatarUrl(currentUser.gameId || '', currentChiefName);
     const isEnrolled = isMainEnrolled || (currentUser.gameId && (
         (window.enrolledGameIds && window.enrolledGameIds.has(currentUser.gameId.toString())) ||
@@ -47812,6 +48083,15 @@ window.resetBearTrapEvent = async () => {
                   <div class="id-card-stat-row" style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.03); padding:8px 12px; border-radius:8px;">
                       <span style="color:var(--text-muted); font-size:13px; text-transform:uppercase; letter-spacing:1px;">Time Active</span>
                       <span style="color:var(--text-main); font-weight:bold; font-size:13px; text-align:right;">${timeActiveStr}</span>
+                  </div>
+                  <div id="accHubBirthdayRow" class="id-card-stat-row" style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.03); padding:8px 12px; border-radius:8px;">
+                      <span style="color:var(--text-muted); font-size:13px; text-transform:uppercase; letter-spacing:1px;">🎂 Birthday</span>
+                      ${userBirthdayDisplay
+                        ? `<div style="display:inline-flex; align-items:center; gap:8px;">
+                             <span id="accHubBirthdayValue" style="color:#fff; font-weight:bold; font-size:14px;">${window.escapeHTML(userBirthdayDisplay)}</span>
+                             <button type="button" id="accHubEditBirthdayBtn" onclick="window.openEditProfileModal();" title="Edit Birthday" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:var(--text-muted); border-radius:6px; padding:2px 6px; font-size:11px; cursor:pointer;">✏️</button>
+                           </div>`
+                        : `<button type="button" id="accHubAddBirthdayBtn" onclick="window.openEditProfileModal();" style="background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.4); color:#38bdf8; border-radius:8px; padding:4px 10px; font-size:12px; font-weight:700; cursor:pointer;">+ Add Birthday</button>`}
                   </div>
                   <div class="id-card-stat-row" style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.03); padding:8px 12px; border-radius:8px;">
                       <span style="color:var(--text-muted); font-size:13px; text-transform:uppercase; letter-spacing:1px;">Alliance Status</span>
@@ -59471,7 +59751,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.83";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.84";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;
