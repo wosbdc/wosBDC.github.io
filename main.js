@@ -53680,6 +53680,7 @@ window.resetBearTrapEvent = async () => {
               // Populate multi-day Sign-Ups & Holidays from catalogItems across all 8 days
               const daySignups = [];
               const dayHolidays = [];
+              const dayHolidayMeta = {};
               if (Array.isArray(liveSched.catalogItems)) {
                 liveSched.catalogItems.forEach(it => {
                   if (!it || !it.startDate) return;
@@ -53692,6 +53693,7 @@ window.resetBearTrapEvent = async () => {
                     if (!daySignups.includes(cleanTitle)) daySignups.push(cleanTitle);
                   } else if (it.section === 'holidays' || it.section === 'newyear') {
                     if (!dayHolidays.includes(cleanTitle)) dayHolidays.push(cleanTitle);
+                    if (!dayHolidayMeta[cleanTitle]) dayHolidayMeta[cleanTitle] = { startDate: sIso, endDate: eIso };
                   }
                 });
               }
@@ -53717,7 +53719,8 @@ window.resetBearTrapEvent = async () => {
                 dateStr: isToday ? `Today • ${dayStr}` : dayStr,
                 dateObj: dayObj,
                 isToday: isToday,
-                categories: categories
+                categories: categories,
+                holidayDateMeta: dayHolidayMeta
               });
             }
           }
@@ -53777,7 +53780,7 @@ window.resetBearTrapEvent = async () => {
       const getCatMeta = (cat) => {
         const catLower = String(cat || '').toLowerCase();
         if (catLower.includes('signup') || catLower.includes('sign-up') || catLower.includes('sign up')) {
-          return { color: '#14b8a6', icon: '📋', dot: '#14b8a6', bg: 'rgba(20,184,166,0.15)', border: 'rgba(20,184,166,0.36)', isChip: false, isSignup: true };
+          return { color: '#a855f7', icon: '📋', dot: '#a855f7', bg: 'rgba(168,85,247,0.15)', border: 'rgba(168,85,247,0.38)', isChip: false, isSignup: true };
         }
         if (catLower.includes('reward')) {
           return { color: '#10b981', icon: '🎁', dot: '#10b981', bg: 'rgba(16,185,129,0.15)', border: 'rgba(16,185,129,0.36)', isChip: true, isSignup: false };
@@ -53813,7 +53816,27 @@ window.resetBearTrapEvent = async () => {
         const isStruct = ev && typeof ev === 'object' && ev.isStructuredEvent;
         const evStr = isStruct ? ev.displayTitle : String(ev || '');
         const isBt = evStr.includes('Bear Trap') || evStr.includes('🪤') || evStr.includes('🐻');
-        const bullet = isStruct ? ev.emoji : (catMeta.isSignup ? '🟢' : (isBt ? '🪤' : '✨'));
+        const isHolidayCat = String(cat || '').toLowerCase().includes('holiday');
+        const bullet = isStruct ? ev.emoji : (catMeta.isSignup ? '🟣' : (isHolidayCat ? '🎉' : (isBt ? '🪤' : '✨')));
+        const fmtShortMd = (iso) => {
+          const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+          if (!m) return '';
+          const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+          return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+        };
+        let holidayDateBadge = '';
+        if (isHolidayCat && day.holidayDateMeta && day.holidayDateMeta[evStr]) {
+          const hm = day.holidayDateMeta[evStr];
+          const sLbl = fmtShortMd(hm.startDate);
+          const eLbl = fmtShortMd(hm.endDate || hm.startDate);
+          if (hm.startDate && hm.endDate && hm.startDate !== hm.endDate) {
+            holidayDateBadge = `Ends ${eLbl}`;
+          } else if (eLbl) {
+            holidayDateBadge = eLbl;
+          } else if (sLbl) {
+            holidayDateBadge = sLbl;
+          }
+        }
         const timeMatch = isStruct ? (ev.startUtcForRem ? [null, ev.startUtcForRem] : null) : evStr.match(/\((\d{1,2}:\d{2})/);
         const evCleanName = isStruct
           ? String(ev.rawTitle || ev.displayTitle || '').trim()
@@ -53874,26 +53897,28 @@ window.resetBearTrapEvent = async () => {
           startUtcStr: timeMatch ? `${timeMatch[1]} UTC` : ''
         });
 
-        return { detailIdx, isStruct, evStr, bullet, mainTitle, dayBadge, subTheme, calRemBtn };
+        return { detailIdx, isStruct, evStr, bullet, mainTitle, dayBadge, subTheme, calRemBtn, holidayDateBadge };
       };
 
       const renderDayDots = (day) => {
         const dots = [];
         if (day.serverUpdates && day.serverUpdates.length > 0) dots.push('#f59e0b');
-        if (day.categories['Sign-Ups'] && day.categories['Sign-Ups'].length > 0) dots.push('#14b8a6');
+        if (day.categories['Sign-Ups'] && day.categories['Sign-Ups'].length > 0) dots.push('#a855f7');
         if (day.categories['Events'] && day.categories['Events'].length > 0) dots.push('#38bdf8');
         if (day.categories['Rewards'] && day.categories['Rewards'].length > 0) dots.push('#10b981');
         if (day.categories['Holidays'] && day.categories['Holidays'].length > 0) dots.push('#f97316');
-        return dots.slice(0, 4).map(c => `<span class="cal-dot" style="background:${c};box-shadow:0 0 5px ${c};"></span>`).join('');
+        return dots.slice(0, 5).map(c => `<span class="cal-dot" style="background:${c};box-shadow:0 0 5px ${c};"></span>`).join('');
       };
 
       const getDaySummaryText = (day) => {
         const parts = [];
         const suCount = (day.serverUpdates || []).length;
         const evCount = (day.categories['Events'] || []).length;
+        const holCount = (day.categories['Holidays'] || []).length;
         const rwCount = (day.categories['Rewards'] || []).length;
         if (suCount > 0) parts.push(`${suCount} Update${suCount === 1 ? '' : 's'}`);
         if (evCount > 0) parts.push(`${evCount} Event${evCount === 1 ? '' : 's'}`);
+        if (holCount > 0) parts.push(`${holCount} Holiday${holCount === 1 ? '' : 's'}`);
         if (parts.length === 0 && rwCount > 0) parts.push(`${rwCount} Reward${rwCount === 1 ? '' : 's'}`);
         return parts.length > 0 ? parts.join(' • ') : 'Rest Day';
       };
@@ -53977,7 +54002,7 @@ window.resetBearTrapEvent = async () => {
                 const info = registerCalDetail(day, cat, ev, catMeta);
                 if (catMeta.isChip) {
                   html += `<li class="cal-chip-item" onclick="window.openCalendarEventDetailsModal(${info.detailIdx})" style="background:${catMeta.bg};border-color:${catMeta.border};color:${catMeta.color};" title="Click for details">
-                    <span>${info.bullet}</span><span>${escapeHTML(info.evStr)}</span>
+                    <span>${info.bullet}</span><span>${escapeHTML(info.evStr)}</span>${info.holidayDateBadge ? `<span class="cal-hol-end-badge">${escapeHTML(info.holidayDateBadge)}</span>` : ''}
                   </li>`;
                 } else {
                   html += `<li class="cal-ev-row" onclick="window.openCalendarEventDetailsModal(${info.detailIdx})" style="--cat-accent:${catMeta.dot};" title="Click for event details">
@@ -54037,7 +54062,7 @@ window.resetBearTrapEvent = async () => {
             day.categories[cat].forEach(ev => {
               const info = registerCalDetail(day, cat, ev, catMeta);
               if (catMeta.isChip) {
-                chipItemsHtml.push(`<span class="cal-tl-reward-pill" onclick="window.openCalendarEventDetailsModal(${info.detailIdx})" style="background:${catMeta.bg};border-color:${catMeta.border};color:${catMeta.color};">${info.bullet} ${escapeHTML(info.evStr)}</span>`);
+                chipItemsHtml.push(`<span class="cal-tl-reward-pill" onclick="window.openCalendarEventDetailsModal(${info.detailIdx})" style="background:${catMeta.bg};border-color:${catMeta.border};color:${catMeta.color};">${info.bullet} ${escapeHTML(info.evStr)}${info.holidayDateBadge ? `<span class="cal-hol-end-badge">${escapeHTML(info.holidayDateBadge)}</span>` : ''}</span>`);
               } else {
                 html += `<div class="cal-tl-row" onclick="window.openCalendarEventDetailsModal(${info.detailIdx})" style="--cat-accent:${catMeta.dot};" title="Click for event details">
                   <div style="display:flex;align-items:flex-start;gap:7px;min-width:0;flex:1;">
@@ -57148,6 +57173,153 @@ window.isItemSyncedToGoogleCalendar = (item) => {
   return window.DEFAULT_GCAL_SYNC_TITLES.includes(norm);
 };
 
+window.parseBulkHolidayLines = (rawText, defaultStartIso, defaultEndIso, defaultYear) => {
+  const safeDefaultStart = /^\d{4}-\d{2}-\d{2}$/.test(String(defaultStartIso || '').trim())
+    ? String(defaultStartIso).trim()
+    : (typeof window.getLocalTodayIsoStr === 'function' ? window.getLocalTodayIsoStr() : new Date().toISOString().slice(0, 10));
+  const safeDefaultEnd = /^\d{4}-\d{2}-\d{2}$/.test(String(defaultEndIso || '').trim())
+    ? String(defaultEndIso).trim()
+    : safeDefaultStart;
+  const fallbackYear = Number(defaultYear) || Number(safeDefaultStart.slice(0, 4)) || new Date().getFullYear();
+
+  const MONTH_MAP = {
+    jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+    may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+    sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+  };
+  const fmtIso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const parseDateTok = (tok, yearHint) => {
+    const t = String(tok || '').trim();
+    if (!t) return null;
+    let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return { y: Number(m[1]), mo: Number(m[2]), d: Number(m[3]), hasYear: true };
+    m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+    if (m) {
+      let y = m[3] ? Number(m[3]) : yearHint;
+      if (m[3] && y < 100) y += 2000;
+      return { y, mo: Number(m[1]), d: Number(m[2]), hasYear: Boolean(m[3]) };
+    }
+    m = t.match(/^([a-zA-Z]+)\s+(\d{1,2})(?:,?\s*(\d{4}))?$/);
+    if (m && MONTH_MAP[m[1].toLowerCase()]) {
+      const y = m[3] ? Number(m[3]) : yearHint;
+      return { y, mo: MONTH_MAP[m[1].toLowerCase()], d: Number(m[2]), hasYear: Boolean(m[3]) };
+    }
+    return null;
+  };
+  const daysBetweenInclusive = (sIso, eIso) => {
+    const [sy, sm, sd] = sIso.split('-').map(Number);
+    const [ey, em, ed] = eIso.split('-').map(Number);
+    const diff = Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000);
+    return Math.max(1, diff + 1);
+  };
+
+  const results = [];
+  const seenTitles = new Set();
+  String(rawText || '').split(/\r?\n/).forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (!line) return;
+    const pipeIdx = line.indexOf('|');
+    const title = (pipeIdx >= 0 ? line.slice(0, pipeIdx) : line).trim();
+    if (!title) return;
+    const key = title.toLowerCase();
+    if (seenTitles.has(key)) return;
+    seenTitles.add(key);
+
+    let startDate = safeDefaultStart;
+    let endDate = safeDefaultEnd;
+    let isCustomDates = false;
+    if (pipeIdx >= 0) {
+      const rangeRaw = line.slice(pipeIdx + 1).trim();
+      if (rangeRaw) {
+        const parts = rangeRaw.split(/\s+(?:to|–|—|-)\s+/i).map(p => p.trim()).filter(Boolean);
+        let p1 = null;
+        let p2 = null;
+        if (parts.length >= 2) {
+          p1 = parseDateTok(parts[0], fallbackYear);
+          p2 = parseDateTok(parts[1], p1 ? p1.y : fallbackYear);
+        } else {
+          const compactMatch = rangeRaw.match(/^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s*[-–]\s*(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)$/);
+          if (compactMatch) {
+            p1 = parseDateTok(compactMatch[1], fallbackYear);
+            p2 = parseDateTok(compactMatch[2], p1 ? p1.y : fallbackYear);
+          } else {
+            p1 = parseDateTok(rangeRaw, fallbackYear);
+            p2 = p1;
+          }
+        }
+        if (p1 && p1.mo >= 1 && p1.mo <= 12 && p1.d >= 1 && p1.d <= 31) {
+          if (p2 && p2.mo >= 1 && p2.mo <= 12 && p2.d >= 1 && p2.d <= 31) {
+            if (!p1.hasYear && !p2.hasYear && p2.mo < p1.mo) {
+              p2.y = p1.y + 1;
+            }
+            startDate = fmtIso(p1.y, p1.mo, p1.d);
+            endDate = fmtIso(p2.y, p2.mo, p2.d);
+          } else {
+            startDate = fmtIso(p1.y, p1.mo, p1.d);
+            endDate = startDate;
+          }
+          if (endDate < startDate) endDate = startDate;
+          isCustomDates = true;
+        }
+      }
+    }
+    if (endDate < startDate) endDate = startDate;
+    results.push({
+      title,
+      startDate,
+      endDate,
+      dayCount: daysBetweenInclusive(startDate, endDate),
+      isCustomDates
+    });
+  });
+  return results;
+};
+
+window.identifyOutdatedCatalogItems = (items, todayIso) => {
+  const refToday = /^\d{4}-\d{2}-\d{2}$/.test(String(todayIso || '').trim())
+    ? String(todayIso).trim()
+    : (typeof window.getLocalTodayIsoStr === 'function' ? window.getLocalTodayIsoStr() : new Date().toISOString().slice(0, 10));
+  const corePattern = /\b(castle battle|sheild|shield|bear trap|crazy joe|fortress|foundry|canyon clash|alliance champ|showdown|brothers in arms|polar terror|mercenary|frostfire|king of icefield|hero rally|lucky wheel|armament|armanment|officer project|alliance mobili|hall of heroes|defeat nearby beasts)\b/i;
+  const list = Array.isArray(items) ? items : [];
+  const activeTitles = new Set(
+    list
+      .filter(it => it && ((it.endDate || it.startDate || '') >= refToday))
+      .map(it => String(it.title || '').trim().toLowerCase())
+  );
+
+  const recommended = [];
+  const optionalReview = [];
+  list.forEach(it => {
+    if (!it) return;
+    const s = String(it.startDate || '').trim();
+    const e = String(it.endDate || '').trim();
+    const effectiveStatus = (!s && !e) ? 'nodates' : (((e || s) < refToday) ? 'expired' : 'active');
+    if (effectiveStatus === 'active') return;
+    const titleStr = String(it.title || '').trim();
+    const normTitle = titleStr.toLowerCase();
+    const isTestJunk = normTitle === 'testing' || normTitle === 'test' || normTitle === 'test event';
+    const isHolidaySec = it.section === 'holidays' || it.section === 'newyear';
+    const isCore = corePattern.test(titleStr);
+    const hasActiveDup = activeTitles.has(normTitle);
+    const rDays = Math.max(0, parseInt(it.repeatDays, 10) || 0);
+
+    let reason = effectiveStatus === 'nodates' ? 'No dates set' : `Expired (${e || s})`;
+    if (isTestJunk) reason = 'Test placeholder';
+    else if (hasActiveDup) reason = 'Duplicate of active event';
+    else if (isHolidaySec) reason = effectiveStatus === 'nodates' ? 'Stale undated holiday' : `Past seasonal (${e || s})`;
+
+    const entry = { ...it, status: effectiveStatus, reason };
+    if (isTestJunk || isHolidaySec || hasActiveDup || (!isCore && rDays === 0)) {
+      entry.recommended = true;
+      recommended.push(entry);
+    } else {
+      entry.recommended = false;
+      optionalReview.push(entry);
+    }
+  });
+  return { recommended, optionalReview };
+};
+
 window.openScheduleEditorModal = async (initialTab = 'search') => {
   const activeUser = currentUser || window.currentUser;
   const isManager = window.getAdminLevel(activeUser) === 'R5' || window.getAdminLevel(activeUser) === 'R4';
@@ -57166,7 +57338,21 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
 
   let catalogItems = await window.fetchRewardsEditorCatalog(false);
 
-  let activeModalTab = initialTab || 'search';
+  const shiftIsoByDays = (baseIso, deltaDays) => {
+    const [y, m, d] = String(baseIso || window.getLocalTodayIsoStr()).split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+  };
+  const fmtShortRangeLabel = (sIso, eIso) => {
+    const fmtOne = (iso) => {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return iso || '?';
+      return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    };
+    return sIso === eIso ? fmtOne(sIso) : `${fmtOne(sIso)} – ${fmtOne(eIso)}`;
+  };
+
+  let activeModalTab = (initialTab === 'server_updates') ? 'server_updates' : 'search';
   let activeSectionFilter = 'all';
   let activeStatusFilter = 'all';
   let currentSearchQuery = '';
@@ -57175,6 +57361,16 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
   let isTimesUnlocked = false;
   let pendingDeleteConfirm = false;
   let selectedRewardRow = catalogItems.length > 0 ? catalogItems[0].row : -1;
+  let isBulkAddOpen = false;
+  let bulkSection = 'holidays';
+  let bulkStartDate = window.getLocalTodayIsoStr();
+  let bulkEndDate = shiftIsoByDays(bulkStartDate, 7);
+  let bulkLinesText = '';
+  let bulkClearStaleHolidays = true;
+  let bulkSyncGCal = false;
+  let isCleanOutdatedOpen = false;
+  let cleanSelectedRows = new Set();
+  let isAddServerUpdateOpen = false;
 
   const modalId = 'scheduleEditorModal';
   const overlayId = 'scheduleEditorModalOverlay';
@@ -57309,9 +57505,55 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
 
     const sectionBadgeMeta = (sec) => {
       if (sec === 'timed') return { icon: '⏱️', label: 'Timed Event', color: '#38bdf8', bg: 'rgba(56,189,248,0.12)' };
-      if (sec === 'signups') return { icon: '📝', label: 'Sign-Ups', color: '#10b981', bg: 'rgba(16,185,129,0.12)' };
+      if (sec === 'signups') return { icon: '📋', label: 'Sign-Ups', color: '#a855f7', bg: 'rgba(168,85,247,0.14)' };
       if (sec === 'holidays' || sec === 'newyear') return { icon: '🎉', label: 'Holiday', color: '#f97316', bg: 'rgba(249,115,22,0.12)' };
-      return { icon: '🎁', label: 'Rewards', color: '#eab308', bg: 'rgba(234,179,8,0.12)' };
+      return { icon: '🎁', label: 'Rewards', color: '#10b981', bg: 'rgba(16,185,129,0.14)' };
+    };
+
+    const outdatedMeta = window.identifyOutdatedCatalogItems(catalogItems, todayIso);
+    const staleHolidayItems = catalogItems.filter(it => (it.section === 'holidays' || it.section === 'newyear') && it.status !== 'active');
+    const parsedBulkPreview = isBulkAddOpen ? window.parseBulkHolidayLines(bulkLinesText, bulkStartDate, bulkEndDate) : [];
+    const totalOutdatedCount = expiredCount + noDatesCount;
+
+    const buildBulkPreviewInnerHtml = (parsedList) => {
+      if (!parsedList.length) {
+        return `<div style="padding:18px; text-align:center; color:var(--text-muted); font-size:12px; border:1px dashed var(--border); border-radius:8px;">Type or paste event names on the left to preview them here.</div>`;
+      }
+      const secMeta = sectionBadgeMeta(bulkSection);
+      return parsedList.map((p, idx) => `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:8px; background:rgba(15,23,42,0.7); border:1px solid var(--border); border-left:3px solid ${secMeta.color};">
+          <div style="min-width:0; display:flex; flex-direction:column; gap:2px;">
+            <span style="font-size:12.5px; font-weight:700; color:var(--text-main); overflow-wrap:anywhere;">${escapeHTML(p.title)}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:5px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;">
+            <span style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:${secMeta.bg}; color:${secMeta.color};">${secMeta.label}</span>
+            <span style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px; background:${p.isCustomDates ? 'rgba(56,189,248,0.18)' : 'rgba(249,115,22,0.16)'}; color:${p.isCustomDates ? '#38bdf8' : '#fdba74'};">${escapeHTML(fmtShortRangeLabel(p.startDate, p.endDate))} (${p.dayCount}d)</span>
+            <button type="button" class="sch-bulk-remove-line" data-bulk-idx="${idx}" title="Remove line" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; font-size:14px; line-height:1; padding:0 2px;">×</button>
+          </div>
+        </div>
+      `).join('');
+    };
+
+    const buildBulkMiniPublicHtml = (parsedList) => {
+      const samplePills = parsedList.slice(0, 2).map(p => `<span style="background:rgba(249,115,22,0.18); color:#fb923c; border:1px solid rgba(249,115,22,0.35); padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:700;">${escapeHTML(p.title)}</span>`).join('');
+      const extraCnt = Math.max(0, parsedList.length - 2);
+      const dayChips = Array.from({ length: 5 }, (_, i) => {
+        const dIso = shiftIsoByDays(bulkStartDate || todayIso, i);
+        const dayNum = Number(dIso.slice(8, 10));
+        const hasAny = parsedList.some(p => p.startDate <= dIso && p.endDate >= dIso);
+        return `<div class="sch-hol-mini-day" style="opacity:${hasAny ? '1' : '0.4'};"><span>${dayNum}</span><span class="sch-hol-mini-dot" style="opacity:${hasAny ? '1' : '0.15'};"></span></div>`;
+      }).join('');
+      return `
+        <div style="font-size:10.5px; color:var(--text-muted); font-weight:700;">How it appears on Public Schedule:</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; min-width:0;">
+            <span style="font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px; background:rgba(249,115,22,0.14); color:#f97316; border:1px solid rgba(249,115,22,0.35);">🎉 Holidays</span>
+            ${samplePills || `<span style="font-size:10.5px; color:var(--text-muted); font-style:italic;">No events yet</span>`}
+            ${extraCnt > 0 ? `<span style="font-size:10px; color:var(--text-muted); font-weight:700;">+${extraCnt} more</span>` : ''}
+          </div>
+          <div class="sch-hol-mini-days">${dayChips}</div>
+        </div>
+      `;
     };
 
     modal.innerHTML = `
@@ -57319,38 +57561,38 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
         <div style="display:flex; align-items:center; gap:10px;">
           <div style="font-size:24px;">🗓️</div>
           <div>
-            <h3 style="margin:0; font-size:19px; color:var(--text-main);">Rewards &amp; Events Scheduler</h3>
-            <p style="margin:2px 0 0 0; font-size:12px; color:var(--text-muted);">Synced with Google Sheets <code style="color:var(--accent);">data</code> tab (Cols I–O) &amp; live 8-day website schedule.</p>
+            <h3 style="margin:0; font-size:19px; color:var(--text-main);">Event &amp; Maintenance Scheduler</h3>
+            <p style="margin:2px 0 0 0; font-size:12px; color:var(--text-muted);">Single date-driven source of truth — events auto-appear and auto-expire across Today &amp; 8-Day Calendar.</p>
           </div>
         </div>
-        <button id="schModalCloseBtn" style="background:transparent; border:none; color:var(--text-muted); font-size:24px; cursor:pointer; font-weight:bold; line-height:1;">&times;</button>
+        <button id="schModalCloseBtn" type="button" aria-label="Close scheduler" style="background:transparent; border:none; color:var(--text-muted); font-size:24px; cursor:pointer; font-weight:bold; line-height:1;">&times;</button>
       </div>
 
-      <!-- Navigation Subtabs -->
+      <!-- Unified 2-Tab Navigation Bar -->
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; flex-wrap:wrap; gap:8px;">
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="schTabBtnSearch" style="padding:8px 14px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; background:${activeModalTab === 'search' ? 'var(--accent)' : 'var(--bg-main)'}; color:${activeModalTab === 'search' ? '#fff' : 'var(--text-muted)'}; transition:0.2s;">
-            🗓️ Rewards &amp; Events Editor (${catalogItems.length})
+          <button id="schTabBtnSearch" type="button" style="padding:8px 14px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; background:${activeModalTab === 'search' ? 'var(--accent)' : 'var(--bg-main)'}; color:${activeModalTab === 'search' ? '#fff' : 'var(--text-muted)'}; transition:0.2s;">
+            🗓️ Events &amp; Holidays (${activeCount} Active • ${catalogItems.length})
           </button>
-          <button id="schTabBtnTimed" style="padding:8px 14px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; background:${activeModalTab === 'timed' ? 'var(--accent)' : 'var(--bg-main)'}; color:${activeModalTab === 'timed' ? '#fff' : 'var(--text-muted)'}; transition:0.2s;">
-            ⏱️ Custom Timed Events (${currentEvents.length})
-          </button>
-          <button id="schTabBtnCats" style="padding:8px 14px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; background:${activeModalTab === 'cats' ? 'var(--accent)' : 'var(--bg-main)'}; color:${activeModalTab === 'cats' ? '#fff' : 'var(--text-muted)'}; transition:0.2s;">
-            📋 Category Lists
-          </button>
-          <button id="schTabBtnServerUpdates" style="padding:8px 14px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; background:${activeModalTab === 'server_updates' ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'var(--bg-main)'}; color:${activeModalTab === 'server_updates' ? '#fff' : '#fbbf24'}; transition:0.2s;">
+          <button id="schTabBtnServerUpdates" type="button" style="padding:8px 14px; border:1px solid ${activeModalTab === 'server_updates' ? '#f59e0b' : 'rgba(245,158,11,0.35)'}; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; background:${activeModalTab === 'server_updates' ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'var(--bg-main)'}; color:${activeModalTab === 'server_updates' ? '#fff' : '#fbbf24'}; transition:0.2s;">
             🛠️ Server Updates (${currentServerUpdates.length})
           </button>
         </div>
         ${activeModalTab === 'search' ? `
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button id="schOpenAddRewardBtn" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; box-shadow:0 2px 8px rgba(16,185,129,0.3);">
-              ➕ Add New Event / Reward
+          <div style="display:flex; gap:7px; flex-wrap:wrap;">
+            <button id="schOpenAddRewardBtn" type="button" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:7px 12px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; box-shadow:0 2px 8px rgba(16,185,129,0.28);">
+              ➕ Add Event
             </button>
-            <button id="schBulkSyncGCalBtn" style="background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.4); padding:7px 12px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;" title="Reconcile full schedule database & push all checked events to Google Calendar">
-              📅 Sync Allowed to GCal
+            <button id="schOpenBulkHolidaysBtn" type="button" style="background:linear-gradient(135deg, #f97316, #ea580c); color:#fff; border:none; padding:7px 12px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; box-shadow:0 2px 8px rgba(249,115,22,0.28);">
+              🎉 Bulk Add Holidays
             </button>
-            <button id="schRefreshSheetCatalogBtn" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--border); padding:7px 12px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;" title="Pull fresh rows from Google Sheets 'data' tab">
+            <button id="schOpenCleanOutdatedBtn" type="button" style="background:rgba(244,63,94,0.16); color:#fda4af; border:1px solid rgba(244,63,94,0.42); padding:7px 11px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;">
+              🧹 Clean Outdated (${totalOutdatedCount})
+            </button>
+            <button id="schBulkSyncGCalBtn" type="button" style="background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.4); padding:7px 11px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;" title="Reconcile full schedule database & push all checked events to Google Calendar">
+              📅 Sync GCal
+            </button>
+            <button id="schRefreshSheetCatalogBtn" type="button" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--border); padding:7px 11px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;" title="Pull fresh rows from Google Sheets 'data' tab">
               🔄 Sync Sheet
             </button>
           </div>
@@ -57358,29 +57600,29 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
       </div>
 
       <!-- Main Body Content Area (Scrollable) -->
-      <div style="flex:1; overflow-y:auto; padding-right:4px; display:flex; flex-direction:column; gap:14px; min-height:0;">
+      <div style="flex:1; overflow-y:auto; overscroll-behavior:contain; padding-right:4px; display:flex; flex-direction:column; gap:14px; min-height:0;">
         ${activeModalTab === 'search' ? `
           <!-- Search & Filter Bar -->
           <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
             <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
               <div style="flex:1; min-width:200px; position:relative;">
-                <input type="text" id="schSearchQuery" value="${escapeHTML(currentSearchQuery)}" placeholder="🔍 Search for events or rewards (e.g. Lucky Wheel, Bear Trap, King of Icefield, Mercenary)..." style="width:100%; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:13px; box-sizing:border-box;">
+                <input type="text" id="schSearchQuery" value="${escapeHTML(currentSearchQuery)}" placeholder="🔍 Search events, rewards, holidays (e.g. Lucky Wheel, Bear Trap, Christmas)..." style="width:100%; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:13px; box-sizing:border-box;">
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button class="sch-status-pill" data-status="all" style="padding:5px 10px; border-radius:999px; font-size:11px; font-weight:bold; cursor:pointer; border:1px solid ${activeStatusFilter === 'all' ? 'var(--accent)' : 'var(--border)'}; background:${activeStatusFilter === 'all' ? 'rgba(14,165,233,0.2)' : 'var(--card-bg)'}; color:${activeStatusFilter === 'all' ? '#38bdf8' : 'var(--text-muted)'};">All (${catalogItems.length})</button>
-                <button class="sch-status-pill" data-status="active" style="padding:5px 10px; border-radius:999px; font-size:11px; font-weight:bold; cursor:pointer; border:1px solid ${activeStatusFilter === 'active' ? '#10b981' : 'var(--border)'}; background:${activeStatusFilter === 'active' ? 'rgba(16,185,129,0.2)' : 'var(--card-bg)'}; color:#10b981;">✅ Set (${activeCount})</button>
-                <button class="sch-status-pill" data-status="expired" style="padding:5px 10px; border-radius:999px; font-size:11px; font-weight:bold; cursor:pointer; border:1px solid ${activeStatusFilter === 'expired' ? '#ef4444' : 'var(--border)'}; background:${activeStatusFilter === 'expired' ? 'rgba(239,68,68,0.2)' : 'var(--card-bg)'}; color:#ef4444;">❌ Expired (${expiredCount})</button>
-                <button class="sch-status-pill" data-status="nodates" style="padding:5px 10px; border-radius:999px; font-size:11px; font-weight:bold; cursor:pointer; border:1px solid ${activeStatusFilter === 'nodates' ? '#eab308' : 'var(--border)'}; background:${activeStatusFilter === 'nodates' ? 'rgba(234,179,8,0.2)' : 'var(--card-bg)'}; color:#eab308;">⚠️ No Dates (${noDatesCount})</button>
+                <button class="sch-status-pill" data-status="all" type="button" style="padding:5px 10px; border-radius:999px; font-size:11px; font-weight:bold; cursor:pointer; border:1px solid ${activeStatusFilter === 'all' ? 'var(--accent)' : 'var(--border)'}; background:${activeStatusFilter === 'all' ? 'rgba(14,165,233,0.2)' : 'var(--card-bg)'}; color:${activeStatusFilter === 'all' ? '#38bdf8' : 'var(--text-muted)'};">All (${catalogItems.length})</button>
+                <button class="sch-status-pill" data-status="active" type="button" style="padding:5px 10px; border-radius:999px; font-size:11px; font-weight:bold; cursor:pointer; border:1px solid ${activeStatusFilter === 'active' ? '#10b981' : 'var(--border)'}; background:${activeStatusFilter === 'active' ? 'rgba(16,185,129,0.2)' : 'var(--card-bg)'}; color:#10b981;">✅ Set (${activeCount})</button>
+                <button class="sch-status-pill" data-status="expired" type="button" style="padding:5px 10px; border-radius:999px; font-size:11px; font-weight:bold; cursor:pointer; border:1px solid ${activeStatusFilter === 'expired' ? '#ef4444' : 'var(--border)'}; background:${activeStatusFilter === 'expired' ? 'rgba(239,68,68,0.2)' : 'var(--card-bg)'}; color:#ef4444;">❌ Expired (${expiredCount})</button>
+                <button class="sch-status-pill" data-status="nodates" type="button" style="padding:5px 10px; border-radius:999px; font-size:11px; font-weight:bold; cursor:pointer; border:1px solid ${activeStatusFilter === 'nodates' ? '#eab308' : 'var(--border)'}; background:${activeStatusFilter === 'nodates' ? 'rgba(234,179,8,0.2)' : 'var(--card-bg)'}; color:#eab308;">⚠️ No Dates (${noDatesCount})</button>
               </div>
             </div>
 
-            <!-- Section Filter Pills -->
+            <!-- Section Filter Pills (5 Distinct Colors) -->
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="sch-sec-pill" data-sec="all" style="padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; border:1px solid ${activeSectionFilter === 'all' ? 'var(--accent)' : 'var(--border)'}; background:${activeSectionFilter === 'all' ? 'var(--accent)' : 'var(--card-bg)'}; color:${activeSectionFilter === 'all' ? '#fff' : 'var(--text-muted)'};">All Sections</button>
-              <button class="sch-sec-pill" data-sec="rewards" style="padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; border:1px solid ${activeSectionFilter === 'rewards' ? '#eab308' : 'var(--border)'}; background:${activeSectionFilter === 'rewards' ? 'rgba(234,179,8,0.2)' : 'var(--card-bg)'}; color:${activeSectionFilter === 'rewards' ? '#eab308' : 'var(--text-muted)'};">🎁 Rewards Events</button>
-              <button class="sch-sec-pill" data-sec="timed" style="padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; border:1px solid ${activeSectionFilter === 'timed' ? '#38bdf8' : 'var(--border)'}; background:${activeSectionFilter === 'timed' ? 'rgba(56,189,248,0.2)' : 'var(--card-bg)'}; color:${activeSectionFilter === 'timed' ? '#38bdf8' : 'var(--text-muted)'};">⏱️ Timed Events</button>
-              <button class="sch-sec-pill" data-sec="signups" style="padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; border:1px solid ${activeSectionFilter === 'signups' ? '#10b981' : 'var(--border)'}; background:${activeSectionFilter === 'signups' ? 'rgba(16,185,129,0.2)' : 'var(--card-bg)'}; color:${activeSectionFilter === 'signups' ? '#10b981' : 'var(--text-muted)'};">📝 Sign-Ups</button>
-              <button class="sch-sec-pill" data-sec="holidays" style="padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; border:1px solid ${activeSectionFilter === 'holidays' ? '#f97316' : 'var(--border)'}; background:${activeSectionFilter === 'holidays' ? 'rgba(249,115,22,0.2)' : 'var(--card-bg)'}; color:${activeSectionFilter === 'holidays' ? '#f97316' : 'var(--text-muted)'};">🎉 Holidays &amp; Seasonal</button>
+              <button class="sch-sec-pill" data-sec="all" type="button" style="padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; border:1px solid ${activeSectionFilter === 'all' ? 'var(--accent)' : 'var(--border)'}; background:${activeSectionFilter === 'all' ? 'var(--accent)' : 'var(--card-bg)'}; color:${activeSectionFilter === 'all' ? '#fff' : 'var(--text-muted)'};">All Sections</button>
+              <button class="sch-sec-pill" data-sec="rewards" type="button" style="padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; border:1px solid ${activeSectionFilter === 'rewards' ? '#10b981' : 'var(--border)'}; background:${activeSectionFilter === 'rewards' ? 'rgba(16,185,129,0.2)' : 'var(--card-bg)'}; color:${activeSectionFilter === 'rewards' ? '#10b981' : 'var(--text-muted)'};">🎁 Rewards</button>
+              <button class="sch-sec-pill" data-sec="timed" type="button" style="padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; border:1px solid ${activeSectionFilter === 'timed' ? '#38bdf8' : 'var(--border)'}; background:${activeSectionFilter === 'timed' ? 'rgba(56,189,248,0.2)' : 'var(--card-bg)'}; color:${activeSectionFilter === 'timed' ? '#38bdf8' : 'var(--text-muted)'};">⏱️ Timed Events</button>
+              <button class="sch-sec-pill" data-sec="signups" type="button" style="padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; border:1px solid ${activeSectionFilter === 'signups' ? '#a855f7' : 'var(--border)'}; background:${activeSectionFilter === 'signups' ? 'rgba(168,85,247,0.22)' : 'var(--card-bg)'}; color:${activeSectionFilter === 'signups' ? '#c084fc' : 'var(--text-muted)'};">📋 Sign-Ups</button>
+              <button class="sch-sec-pill" data-sec="holidays" type="button" style="padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; border:1px solid ${activeSectionFilter === 'holidays' ? '#f97316' : 'var(--border)'}; background:${activeSectionFilter === 'holidays' ? 'rgba(249,115,22,0.2)' : 'var(--card-bg)'}; color:${activeSectionFilter === 'holidays' ? '#f97316' : 'var(--text-muted)'};">🎉 Holidays &amp; Seasonal</button>
             </div>
           </div>
 
@@ -57622,173 +57864,55 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
               ` : ''}
             </div>
           </div>
-        ` : activeModalTab === 'timed' ? `
-          <!-- Preloaded Event Select & Presets Bar -->
-          <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <div style="font-size:11px; font-weight:bold; text-transform:uppercase; color:var(--text-muted);">⚡ Select Preloaded Event (${allPresets.length}):</div>
-              <select id="schPreloadedSelect" style="padding:6px 12px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:12px; cursor:pointer;">
-                <option value="">-- Pick Preloaded Event --</option>
-                ${allPresets.map(p => `<option value='${JSON.stringify(p)}'>${p.emoji || '✨'} ${escapeHTML(p.name)} (${p.utc}${p.endUtc ? '-' + p.endUtc : ''} UTC)</option>`).join('')}
-              </select>
-            </div>
-
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="sch-preset-btn" data-name="Bear Trap" data-utc="16:00" data-endutc="16:30" data-emoji="🪤" style="padding:5px 10px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:12px; font-weight:bold; cursor:pointer;">🪤 Bear Trap</button>
-              <button class="sch-preset-btn" data-name="Crazy Joe" data-utc="14:00" data-endutc="14:30" data-emoji="🔥" style="padding:5px 10px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:12px; font-weight:bold; cursor:pointer;">🔥 Crazy Joe</button>
-              <button class="sch-preset-btn" data-name="Sunfire Castle Battle" data-utc="12:00" data-endutc="20:00" data-emoji="🏰" style="padding:5px 10px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:12px; font-weight:bold; cursor:pointer;">🏰 Castle Battle</button>
-              <button class="sch-preset-btn" data-name="Brothers in Arms K.E." data-utc="00:00" data-endutc="23:59" data-emoji="⚔️" style="padding:5px 10px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:12px; font-weight:bold; cursor:pointer;">⚔️ Brothers in Arms</button>
-              <button class="sch-preset-btn" data-name="Polar Terrors Rally" data-utc="16:00" data-endutc="16:45" data-emoji="🐻‍❄️" style="padding:5px 10px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:12px; font-weight:bold; cursor:pointer;">🐻‍❄️ Polar Terrors</button>
-            </div>
-          </div>
-
-          <!-- Add Event Form -->
-          <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
-            <div style="flex:1; min-width:130px;">
-              <label style="display:block; font-size:11px; font-weight:bold; color:var(--text-muted); margin-bottom:4px;">Event Name</label>
-              <input type="text" id="schNewName" placeholder="e.g. Bear Trap 2" style="width:100%; padding:8px 12px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:13px; box-sizing:border-box;">
-            </div>
-            <div style="width:110px;">
-              <label style="display:block; font-size:11px; font-weight:bold; color:var(--text-muted); margin-bottom:4px;">Start Date 📅</label>
-              <input type="text" id="schNewDate" data-date-format="md" placeholder="10/24" onclick="window.openSchPopupCalendar('schNewDate')" style="width:100%; padding:8px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:13px; text-align:center; box-sizing:border-box; cursor:pointer; font-family:monospace;">
-            </div>
-            <div style="width:110px;">
-              <label style="display:block; font-size:11px; font-weight:bold; color:var(--text-muted); margin-bottom:4px;">End Date 📅</label>
-              <input type="text" id="schNewEndDate" data-date-format="md" placeholder="10/24" onclick="window.openSchPopupCalendar('schNewEndDate')" style="width:100%; padding:8px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:13px; text-align:center; box-sizing:border-box; cursor:pointer; font-family:monospace;">
-            </div>
-            <div style="width:100px;">
-              <label style="display:block; font-size:11px; font-weight:bold; color:var(--text-muted); margin-bottom:4px;">Start UTC (24h)</label>
-              <input type="text" id="schNewUtc" inputmode="numeric" maxlength="8" placeholder="16:00" onclick="window.openSch24HrTimePicker('schNewUtc')" style="width:100%; padding:8px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:13px; text-align:center; box-sizing:border-box; font-family:monospace;">
-            </div>
-            <div style="width:100px;">
-              <label style="display:block; font-size:11px; font-weight:bold; color:var(--text-muted); margin-bottom:4px;">End UTC (24h)</label>
-              <input type="text" id="schNewEndUtc" inputmode="numeric" maxlength="8" placeholder="16:30" onclick="window.openSch24HrTimePicker('schNewEndUtc')" style="width:100%; padding:8px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:13px; text-align:center; box-sizing:border-box; font-family:monospace;">
-            </div>
-            <div style="width:75px;">
-              <label style="display:block; font-size:11px; font-weight:bold; color:var(--text-muted); margin-bottom:4px;">Emoji</label>
-              <select id="schNewEmoji" style="width:100%; padding:8px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:13px; box-sizing:border-box;">
-                <option value="🪤">🪤</option>
-                <option value="🔥">🔥</option>
-                <option value="🏰">🏰</option>
-                <option value="⚔️">⚔️</option>
-                <option value="🐻‍❄️">🐻‍❄️</option>
-                <option value="⛏️">⛏️</option>
-                <option value="🏔️">🏔️</option>
-                <option value="🛡️">🛡️</option>
-                <option value="✨">✨</option>
-                <option value="💎">💎</option>
-                <option value="🏆">🏆</option>
-              </select>
-            </div>
-            <div style="width:125px;">
-              <label style="display:block; font-size:11px; font-weight:bold; color:var(--text-muted); margin-bottom:4px;">Repeat 🔁</label>
-              <select id="schNewRepeatDays" style="width:100%; padding:8px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-weight:bold; font-size:12px; box-sizing:border-box;">
-                <option value="0">One-Time</option>
-                <option value="2">Every 2d (BT)</option>
-                <option value="7">Every 7d (Weekly)</option>
-                <option value="14">Every 14d</option>
-                <option value="28">Every 28d</option>
-              </select>
-            </div>
-            <div style="display:flex; gap:6px;">
-              <button id="schAddEventBtn" style="padding:9px 14px; border-radius:6px; border:none; background:linear-gradient(135deg, #10b981, #059669); color:#fff; font-weight:bold; cursor:pointer; font-size:13px;">➕ Add Event</button>
-              <button id="schSavePresetBtn" style="padding:9px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--accent); font-weight:bold; cursor:pointer; font-size:12px;" title="Save event template as preloaded preset">⭐ Save Preset</button>
-            </div>
-          </div>
-
-          <!-- Timed Events Table -->
-          <div style="border:1px solid var(--border); border-radius:10px; overflow:hidden;">
-            <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px;">
-              <thead>
-                <tr style="background:var(--bg-main); border-bottom:1px solid var(--border); color:var(--text-muted); font-size:11px; text-transform:uppercase;">
-                  <th style="padding:10px 14px;">Event Name</th>
-                  <th style="padding:10px 10px; text-align:center;">Date (M/D)</th>
-                  <th style="padding:10px 10px; text-align:center;">UTC Time Window</th>
-                  <th style="padding:10px 14px; text-align:right;">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${currentEvents.length === 0 ? `
-                  <tr><td colspan="4" style="padding:20px; text-align:center; color:var(--text-muted); font-style:italic;">No timed events scheduled yet. Add one above!</td></tr>
-                ` : currentEvents.map((ev, idx) => `
-                  <tr style="border-bottom:1px solid var(--border);">
-                    <td style="padding:10px 14px; font-weight:bold; color:var(--text-main);">
-                      <span style="margin-right:6px;">${ev.emoji || '✨'}</span> ${escapeHTML(ev.eventName)}
-                      ${Number(ev.repeatDays) > 0 ? `<span style="margin-left:6px; font-size:10px; font-weight:800; padding:2px 6px; border-radius:999px; background:rgba(16,185,129,0.18); border:1px solid rgba(16,185,129,0.35); color:#34d399;">🔁 Every ${Number(ev.repeatDays)}d</span>` : ''}
-                    </td>
-                    <td style="padding:10px 10px; text-align:center; font-weight:bold; color:var(--accent);">${escapeHTML(ev.dateStr || '-')}</td>
-                    <td style="padding:10px 10px; text-align:center; font-weight:bold; color:#10b981;">
-                      ${escapeHTML(ev.utcStr || '-')}${ev.endUtcStr ? ' - ' + escapeHTML(ev.endUtcStr) : ''} UTC
-                    </td>
-                    <td style="padding:10px 14px; text-align:right;">
-                      <button class="sch-del-btn" data-idx="${idx}" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#ef4444; padding:4px 10px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer;">✖ Delete</button>
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        ` : activeModalTab === 'cats' ? `
-          <!-- Category Lists Tab -->
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:14px;">
-            <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:14px;">
-              <div style="font-weight:bold; font-size:13px; color:#10b981; margin-bottom:6px;">🟢 Sign-Ups Requiring Events</div>
-              <textarea id="schCatSignups" rows="5" style="width:100%; padding:10px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-family:monospace; font-size:12px; box-sizing:border-box;">${currentSignups.join('\n')}</textarea>
-            </div>
-            <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:14px;">
-              <div style="font-weight:bold; font-size:13px; color:#eab308; margin-bottom:6px;">🟡 Rewards &amp; Payout Track</div>
-              <textarea id="schCatRewards" rows="5" style="width:100%; padding:10px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-family:monospace; font-size:12px; box-sizing:border-box;">${currentRewards.join('\n')}</textarea>
-            </div>
-            <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:14px;">
-              <div style="font-weight:bold; font-size:13px; color:#a855f7; margin-bottom:6px;">🟣 All-Week Daily Routines</div>
-              <textarea id="schCatAllWeek" rows="5" style="width:100%; padding:10px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-family:monospace; font-size:12px; box-sizing:border-box;">${currentAllWeek.join('\n')}</textarea>
-            </div>
-            <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:14px;">
-              <div style="font-weight:bold; font-size:13px; color:#f97316; margin-bottom:6px;">🟠 Holidays &amp; Announcements</div>
-              <textarea id="schCatHolidays" rows="5" style="width:100%; padding:10px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-family:monospace; font-size:12px; box-sizing:border-box;">${currentHolidays.join('\n')}</textarea>
-            </div>
-          </div>
-        ` : ''}
-        ${activeModalTab === 'server_updates' ? `
+        ` : activeModalTab === 'server_updates' ? `
           <div id="schServerUpdatesEditorPanel" style="display:flex; flex-direction:column; gap:14px;">
-            <div style="background:var(--bg-main); border:1px solid rgba(245,158,11,0.35); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
-              <div style="font-weight:800; font-size:14px; color:#fbbf24;">+ Add Server Update</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:var(--bg-main); border:1px solid rgba(245,158,11,0.3); border-radius:10px; padding:12px 14px;">
               <div>
-                <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">Title</label>
-                <input id="suTitleInput" type="text" placeholder="Game Patch &amp; Maintenance" style="width:100%; padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+                <div style="font-weight:800; font-size:14px; color:#fbbf24;">🛠️ Maintenance &amp; Server Updates</div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Appears on Today's Schedule, 8-Day Calendar amber dots, and Bell Alerts.</div>
               </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px;">
-                <div>
-                  <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">Date (UTC)</label>
-                  <input id="suDateInput" type="date" value="${new Date().toISOString().slice(0, 10)}" style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
-                </div>
-                <div>
-                  <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">UTC Start</label>
-                  <input id="suUtcStartInput" type="time" value="07:00" style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
-                </div>
-                <div>
-                  <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">UTC End</label>
-                  <input id="suUtcEndInput" type="time" value="09:00" style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
-                </div>
-              </div>
-              <div>
-                <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">Notes (Optional)</label>
-                <input id="suNotesInput" type="text" placeholder="2h downtime — pop shields before rally!" style="width:100%; padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
-              </div>
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:2px;">
-                <label style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; color:#6ee7b7; cursor:pointer;">
-                  <input id="suNotifyBellToggle" type="checkbox" checked style="width:16px; height:16px; accent-color:#10b981; cursor:pointer;" />
-                  <span>🔔 Notify Bell Alerts</span>
-                </label>
-                <button type="button" id="suSaveBtn" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:9px 18px; border-radius:8px; font-weight:800; font-size:13px; cursor:pointer; box-shadow:0 3px 10px rgba(16,185,129,0.3);">Save Update</button>
-              </div>
+              <button type="button" id="schToggleAddSuBtn" style="background:${isAddServerUpdateOpen ? 'var(--card-bg)' : 'linear-gradient(135deg, #f59e0b, #d97706)'}; color:${isAddServerUpdateOpen ? 'var(--text-muted)' : '#fff'}; border:${isAddServerUpdateOpen ? '1px solid var(--border)' : 'none'}; padding:8px 14px; border-radius:8px; font-weight:800; font-size:12.5px; cursor:pointer;">${isAddServerUpdateOpen ? '✕ Cancel' : '➕ Add Server Update'}</button>
             </div>
+            ${isAddServerUpdateOpen ? `
+              <div id="suAddFormCard" style="background:var(--bg-main); border:1px solid rgba(245,158,11,0.4); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px;">
+                <div style="font-weight:800; font-size:13.5px; color:#fbbf24;">Schedule New Server Update</div>
+                <div>
+                  <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">Title</label>
+                  <input id="suTitleInput" type="text" placeholder="Game Patch &amp; Maintenance" style="width:100%; padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px;">
+                  <div>
+                    <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">Date (UTC)</label>
+                    <input id="suDateInput" type="date" value="${new Date().toISOString().slice(0, 10)}" style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+                  </div>
+                  <div>
+                    <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">UTC Start</label>
+                    <input id="suUtcStartInput" type="time" value="07:00" style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+                  </div>
+                  <div>
+                    <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">UTC End</label>
+                    <input id="suUtcEndInput" type="time" value="09:00" style="width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+                  </div>
+                </div>
+                <div>
+                  <label style="display:block; font-size:11.5px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">Notes (Optional)</label>
+                  <input id="suNotesInput" type="text" placeholder="2h downtime — pop shields before rally!" style="width:100%; padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:13px; box-sizing:border-box;" />
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:2px;">
+                  <label style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; color:#6ee7b7; cursor:pointer;">
+                    <input id="suNotifyBellToggle" type="checkbox" checked style="width:16px; height:16px; accent-color:#10b981; cursor:pointer;" />
+                    <span>🔔 Notify Bell Alerts</span>
+                  </label>
+                  <button type="button" id="suSaveBtn" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:9px 18px; border-radius:8px; font-weight:800; font-size:13px; cursor:pointer; box-shadow:0 3px 10px rgba(16,185,129,0.3);">Save Update</button>
+                </div>
+              </div>
+            ` : ''}
             <div style="display:flex; flex-direction:column; gap:8px;">
-              ${currentServerUpdates.length === 0 ? `<div style="padding:14px; text-align:center; color:var(--text-muted); font-size:12.5px; border:1px dashed var(--border); border-radius:10px;">No scheduled server updates yet.</div>` : currentServerUpdates.map((u, i) => `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:10px 12px;">
+              ${currentServerUpdates.length === 0 ? `<div style="padding:18px; text-align:center; color:var(--text-muted); font-size:12.5px; border:1px dashed var(--border); border-radius:10px;">No scheduled server updates yet. Click <strong>➕ Add Server Update</strong> above.</div>` : currentServerUpdates.map((u, i) => `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--bg-main); border:1px solid var(--border); border-left:4px solid #f59e0b; border-radius:10px; padding:10px 12px;">
                   <div style="min-width:0;">
                     <div style="font-weight:700; font-size:13px; color:var(--text-main);">🛠️ ${escapeHTML(u.title || 'Server Update')}</div>
-                    <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${escapeHTML(u.date || '')} • ${escapeHTML(u.utcStart || '')}–${escapeHTML(u.utcEnd || '')} UTC${u.notifyBell ? ' • 🔔 Bell Alert' : ''}</div>
+                    <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${escapeHTML(u.date || '')} • ${escapeHTML(u.utcStart || '')}–${escapeHTML(u.utcEnd || '')} UTC${u.notifyBell ? ' • 🔔 Bell Alert ON' : ''}</div>
                     ${u.notes ? `<div style="font-size:11.5px; color:#fbbf24; margin-top:2px;">⚠️ ${escapeHTML(u.notes)}</div>` : ''}
                   </div>
                   <button type="button" class="su-delete-btn" data-su-idx="${i}" data-su-id="${escapeHTML(u.id || '')}" style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.4); color:#fca5a5; border-radius:8px; padding:5px 10px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0;">✕</button>
@@ -57802,25 +57926,389 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
       <!-- Modal Footer Controls -->
       <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding-top:12px; flex-wrap:wrap; gap:10px;">
         <div style="font-size:11px; color:var(--text-muted);">
-          💡 Changes in <strong>Rewards &amp; Events Editor</strong> automatically recalculate the 8-day Daily Rewards &amp; Timed Events schedule.
+          💡 Single date-driven catalog — active events show across Today &amp; 8-Day Calendar and expire automatically.
         </div>
         <div style="display:flex; gap:10px;">
-          <button id="schCancelBtn" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-muted); padding:8px 16px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:bold;">Close</button>
-          ${activeModalTab !== 'search' && activeModalTab !== 'server_updates' ? `
-            <button id="schSaveBtn" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:8px 20px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">💾 Save Custom Lists</button>
-          ` : ''}
+          <button id="schCancelBtn" type="button" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-muted); padding:8px 16px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:bold;">Close</button>
         </div>
       </div>
+
+      ${isBulkAddOpen ? `
+        <div id="schBulkHolidaysModal" class="sch-submodal-backdrop">
+          <div class="sch-submodal-card is-holidays">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; border-bottom:1px solid var(--border); padding-bottom:10px;">
+              <div>
+                <h4 style="margin:0; font-size:17px; color:#fff; display:flex; align-items:center; gap:7px;">🎉 Bulk Add Holidays &amp; Seasonal Events</h4>
+                <p style="margin:3px 0 0; font-size:12px; color:var(--text-muted);">Add an entire festival schedule in one click — All-Day (00:00–24:00 UTC).</p>
+              </div>
+              <button type="button" id="schBulkCloseXBtn" aria-label="Close bulk add" style="background:transparent; border:none; color:var(--text-muted); font-size:22px; cursor:pointer; line-height:1;">&times;</button>
+            </div>
+            <div class="sch-submodal-body">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; background:rgba(15,23,42,0.55); border:1px solid var(--border); border-radius:10px; padding:11px; margin-bottom:12px;">
+                <div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                    <label style="font-size:10.5px; font-weight:800; color:var(--text-muted); text-transform:uppercase;">Default Start Date</label>
+                    <button type="button" id="schBulkStartTodayBtn" style="font-size:10px; font-weight:bold; color:#38bdf8; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.35); border-radius:4px; padding:1px 6px; cursor:pointer;">Today</button>
+                  </div>
+                  <input type="date" id="schBulkStartDate" value="${escapeHTML(bulkStartDate)}" style="width:100%; padding:7px 9px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:12.5px; font-weight:700; box-sizing:border-box;">
+                </div>
+                <div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:4px; flex-wrap:wrap;">
+                    <label style="font-size:10.5px; font-weight:800; color:var(--text-muted); text-transform:uppercase;">Default End Date</label>
+                    <div style="display:flex; gap:3px;">
+                      ${[3, 6, 7, 13].map(d => `<button type="button" class="sch-bulk-plus-btn" data-plus="${d}" style="font-size:10px; font-weight:800; color:#34d399; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); border-radius:4px; padding:1px 5px; cursor:pointer;">+${d}d</button>`).join('')}
+                    </div>
+                  </div>
+                  <input type="date" id="schBulkEndDate" value="${escapeHTML(bulkEndDate)}" style="width:100%; padding:7px 9px; border-radius:6px; border:1px solid var(--border); background:var(--card-bg); color:var(--text-main); font-size:12.5px; font-weight:700; box-sizing:border-box;">
+                </div>
+                <div>
+                  <label style="display:block; font-size:10.5px; font-weight:800; color:var(--text-muted); text-transform:uppercase; margin-bottom:4px;">Category</label>
+                  <select id="schBulkSectionSelect" style="width:100%; padding:7px 9px; border-radius:6px; border:1px solid rgba(249,115,22,0.45); background:var(--card-bg); color:var(--text-main); font-size:12.5px; font-weight:700; box-sizing:border-box;">
+                    <option value="holidays" ${bulkSection === 'holidays' ? 'selected' : ''}>🎉 Holidays &amp; Seasonal</option>
+                    <option value="rewards" ${bulkSection === 'rewards' ? 'selected' : ''}>🎁 Rewards Events</option>
+                    <option value="signups" ${bulkSection === 'signups' ? 'selected' : ''}>📋 Sign-Ups</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="sch-bulk-grid">
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                  <div style="font-size:12px; font-weight:800; color:var(--text-main);">Enter Events — 1 Per Line</div>
+                  <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">Plain name uses default dates. Add <code>| MM/DD - MM/DD</code> for custom dates (handles Dec–Jan year rollover).</div>
+                  <textarea id="schBulkLinesInput" rows="8" placeholder="Christmas Wish Tree&#10;Winter Festival Bazaar&#10;Santa's Gift Workshop | 12/25 - 12/29&#10;New Year's Countdown | 12/30 - 01/02" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); background:#0b1220; color:#f8fafc; font-family:monospace; font-size:12.5px; line-height:1.5; resize:vertical; box-sizing:border-box;">${escapeHTML(bulkLinesText)}</textarea>
+                  ${staleHolidayItems.length > 0 ? `
+                    <label for="schBulkClearStaleHolidays" style="display:flex; align-items:center; gap:8px; padding:9px 10px; border-radius:8px; background:rgba(249,115,22,0.1); border:1px solid rgba(249,115,22,0.38); cursor:pointer; font-size:12px; font-weight:700; color:#fdba74;">
+                      <input type="checkbox" id="schBulkClearStaleHolidays" ${bulkClearStaleHolidays ? 'checked' : ''} style="width:16px; height:16px; accent-color:#f97316; cursor:pointer; flex-shrink:0;">
+                      <span>Clear ${staleHolidayItems.length} stale undated/expired Holiday item${staleHolidayItems.length === 1 ? '' : 's'}</span>
+                    </label>
+                  ` : ''}
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  <div id="schBulkPreviewHeading" style="font-size:12px; font-weight:800; color:var(--text-main);">Live Schedule Preview — ${parsedBulkPreview.length} Event${parsedBulkPreview.length === 1 ? '' : 's'} Ready</div>
+                  <div id="schBulkPreviewList" class="sch-bulk-preview-list">${buildBulkPreviewInnerHtml(parsedBulkPreview)}</div>
+                  <div id="schBulkPublicMiniPreview" class="sch-hol-mini-strip">${buildBulkMiniPublicHtml(parsedBulkPreview)}</div>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:10px;">
+              <label for="schBulkSyncGCalToggle" style="display:inline-flex; align-items:center; gap:7px; font-size:11.5px; color:var(--text-muted); font-weight:700; cursor:pointer;">
+                <input type="checkbox" id="schBulkSyncGCalToggle" ${bulkSyncGCal ? 'checked' : ''} style="accent-color:#38bdf8; cursor:pointer;">
+                <span>Sync all to Google Calendar</span>
+              </label>
+              <div style="display:flex; gap:8px;">
+                <button type="button" id="schBulkCancelBtn" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-muted); padding:8px 14px; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer;">Cancel</button>
+                <button type="button" id="schBulkSaveAllBtn" ${parsedBulkPreview.length === 0 ? 'disabled' : ''} style="background:linear-gradient(135deg, #f97316, #ea580c); color:#fff; border:none; padding:8px 18px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; opacity:${parsedBulkPreview.length === 0 ? '0.5' : '1'};">Save All ${parsedBulkPreview.length} Event${parsedBulkPreview.length === 1 ? '' : 's'}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ` : ''}
+
+      ${isCleanOutdatedOpen ? `
+        <div id="schCleanOutdatedModal" class="sch-submodal-backdrop">
+          <div class="sch-submodal-card is-cleanup">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; border-bottom:1px solid var(--border); padding-bottom:10px;">
+              <div>
+                <h4 style="margin:0; font-size:17px; color:#fff;">🧹 Clean Outdated &amp; Stale Events</h4>
+                <p style="margin:3px 0 0; font-size:12px; color:var(--text-muted);">Review before deleting — core reusable events start unchecked so you never lose them.</p>
+              </div>
+              <button type="button" id="schCleanCloseXBtn" aria-label="Close cleanup" style="background:transparent; border:none; color:var(--text-muted); font-size:22px; cursor:pointer; line-height:1;">&times;</button>
+            </div>
+            <div class="sch-submodal-body" style="display:flex; flex-direction:column; gap:12px;">
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="schCleanSelectRecommendedBtn" style="padding:5px 10px; border-radius:6px; border:1px solid rgba(244,63,94,0.4); background:rgba(244,63,94,0.14); color:#fda4af; font-size:11.5px; font-weight:700; cursor:pointer;">Select Recommended (${outdatedMeta.recommended.length})</button>
+                <button type="button" id="schCleanClearAllBtn" style="padding:5px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-muted); font-size:11.5px; font-weight:700; cursor:pointer;">Uncheck All</button>
+              </div>
+
+              <div>
+                <div style="font-size:11.5px; font-weight:800; color:#fda4af; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px;">Recommended to Remove (${outdatedMeta.recommended.length})</div>
+                ${outdatedMeta.recommended.length === 0 ? `<div style="font-size:12px; color:var(--text-muted); font-style:italic; padding:8px 10px; border:1px dashed var(--border); border-radius:8px;">No stale clutter detected!</div>` : `
+                  <div style="display:flex; flex-direction:column; gap:5px;">
+                    ${outdatedMeta.recommended.map(it => {
+                      const sm = sectionBadgeMeta(it.section);
+                      return `<label style="display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:8px; background:rgba(244,63,94,0.08); border:1px solid rgba(244,63,94,0.28); cursor:pointer;">
+                        <input type="checkbox" class="sch-clean-item-cb" data-row="${it.row}" ${cleanSelectedRows.has(it.row) ? 'checked' : ''} style="width:16px; height:16px; accent-color:#f43f5e; cursor:pointer; flex-shrink:0;">
+                        <span style="flex:1; min-width:0; font-size:12.5px; font-weight:700; color:var(--text-main);">${escapeHTML(it.title)}</span>
+                        <span style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:${sm.bg}; color:${sm.color};">${sm.label}</span>
+                        <span style="font-size:10.5px; color:#fda4af; font-weight:700; white-space:nowrap;">${escapeHTML(it.reason)}</span>
+                      </label>`;
+                    }).join('')}
+                  </div>
+                `}
+              </div>
+
+              <div>
+                <div style="font-size:11.5px; font-weight:800; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px;">Reusable Core Events — Unchecked to Keep Safe (${outdatedMeta.optionalReview.length})</div>
+                ${outdatedMeta.optionalReview.length === 0 ? `<div style="font-size:12px; color:var(--text-muted); font-style:italic; padding:8px 10px; border:1px dashed var(--border); border-radius:8px;">None expired or undated.</div>` : `
+                  <div style="display:flex; flex-direction:column; gap:5px;">
+                    ${outdatedMeta.optionalReview.map(it => {
+                      const sm = sectionBadgeMeta(it.section);
+                      return `<label style="display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:8px; background:var(--bg-main); border:1px solid var(--border); cursor:pointer;">
+                        <input type="checkbox" class="sch-clean-item-cb" data-row="${it.row}" ${cleanSelectedRows.has(it.row) ? 'checked' : ''} style="width:16px; height:16px; accent-color:#f43f5e; cursor:pointer; flex-shrink:0;">
+                        <span style="flex:1; min-width:0; font-size:12.5px; font-weight:700; color:var(--text-main);">${escapeHTML(it.title)}</span>
+                        <span style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:${sm.bg}; color:${sm.color};">${sm.label}</span>
+                        <span style="font-size:10.5px; color:var(--text-muted); font-weight:700; white-space:nowrap;">${escapeHTML(it.reason)}</span>
+                      </label>`;
+                    }).join('')}
+                  </div>
+                `}
+              </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--border); padding-top:10px; flex-wrap:wrap;">
+              <button type="button" id="schCleanCancelBtn" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-muted); padding:8px 14px; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer;">Cancel</button>
+              <button type="button" id="schCleanConfirmBtn" ${cleanSelectedRows.size === 0 ? 'disabled' : ''} style="background:linear-gradient(135deg, #f43f5e, #e11d48); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; opacity:${cleanSelectedRows.size === 0 ? '0.5' : '1'};">🧹 Remove ${cleanSelectedRows.size} Selected</button>
+            </div>
+          </div>
+        </div>
+      ` : ''}
     `;
 
     // Attach Modal Listeners
     modal.querySelector('#schModalCloseBtn')?.addEventListener('click', closeModal);
     modal.querySelector('#schCancelBtn')?.addEventListener('click', closeModal);
 
-    modal.querySelector('#schTabBtnTimed')?.addEventListener('click', () => { activeModalTab = 'timed'; renderModalContent(); });
-    modal.querySelector('#schTabBtnSearch')?.addEventListener('click', () => { activeModalTab = 'search'; renderModalContent(); });
-    modal.querySelector('#schTabBtnCats')?.addEventListener('click', () => { activeModalTab = 'cats'; renderModalContent(); });
-    modal.querySelector('#schTabBtnServerUpdates')?.addEventListener('click', () => { activeModalTab = 'server_updates'; renderModalContent(); });
+    modal.querySelector('#schTabBtnSearch')?.addEventListener('click', () => { activeModalTab = 'search'; isBulkAddOpen = false; isCleanOutdatedOpen = false; renderModalContent(); });
+    modal.querySelector('#schTabBtnServerUpdates')?.addEventListener('click', () => { activeModalTab = 'server_updates'; isBulkAddOpen = false; isCleanOutdatedOpen = false; renderModalContent(); });
+
+    modal.querySelector('#schToggleAddSuBtn')?.addEventListener('click', () => {
+      isAddServerUpdateOpen = !isAddServerUpdateOpen;
+      renderModalContent();
+      if (isAddServerUpdateOpen) modal.querySelector('#suTitleInput')?.focus();
+    });
+
+    // Bulk Add Holidays Modal Handlers
+    const refreshBulkPreviewDom = () => {
+      const parsed = window.parseBulkHolidayLines(bulkLinesText, bulkStartDate, bulkEndDate);
+      const heading = modal.querySelector('#schBulkPreviewHeading');
+      if (heading) heading.textContent = `Live Schedule Preview — ${parsed.length} Event${parsed.length === 1 ? '' : 's'} Ready`;
+      const listEl = modal.querySelector('#schBulkPreviewList');
+      if (listEl) listEl.innerHTML = buildBulkPreviewInnerHtml(parsed);
+      const miniEl = modal.querySelector('#schBulkPublicMiniPreview');
+      if (miniEl) miniEl.innerHTML = buildBulkMiniPublicHtml(parsed);
+      const saveAllBtn = modal.querySelector('#schBulkSaveAllBtn');
+      if (saveAllBtn) {
+        saveAllBtn.disabled = parsed.length === 0;
+        saveAllBtn.style.opacity = parsed.length === 0 ? '0.5' : '1';
+        saveAllBtn.textContent = `Save All ${parsed.length} Event${parsed.length === 1 ? '' : 's'}`;
+      }
+      modal.querySelectorAll('.sch-bulk-remove-line').forEach(rmBtn => {
+        rmBtn.addEventListener('click', () => {
+          const rmIdx = parseInt(rmBtn.getAttribute('data-bulk-idx'), 10);
+          const target = parsed[rmIdx];
+          if (!target) return;
+          bulkLinesText = bulkLinesText.split(/\r?\n/).filter(ln => {
+            const left = ln.split('|')[0].trim().toLowerCase();
+            return left !== target.title.toLowerCase();
+          }).join('\n');
+          const ta = modal.querySelector('#schBulkLinesInput');
+          if (ta) ta.value = bulkLinesText;
+          refreshBulkPreviewDom();
+        });
+      });
+    };
+
+    modal.querySelector('#schOpenBulkHolidaysBtn')?.addEventListener('click', () => {
+      bulkStartDate = window.getLocalTodayIsoStr();
+      bulkEndDate = shiftIsoByDays(bulkStartDate, 7);
+      bulkSection = 'holidays';
+      bulkClearStaleHolidays = staleHolidayItems.length > 0;
+      isBulkAddOpen = true;
+      isCleanOutdatedOpen = false;
+      renderModalContent();
+      modal.querySelector('#schBulkLinesInput')?.focus();
+    });
+    modal.querySelector('#schBulkCloseXBtn')?.addEventListener('click', () => { isBulkAddOpen = false; renderModalContent(); });
+    modal.querySelector('#schBulkCancelBtn')?.addEventListener('click', () => { isBulkAddOpen = false; renderModalContent(); });
+    modal.querySelector('#schBulkStartTodayBtn')?.addEventListener('click', () => {
+      bulkStartDate = window.getLocalTodayIsoStr();
+      if (bulkEndDate < bulkStartDate) bulkEndDate = bulkStartDate;
+      const si = modal.querySelector('#schBulkStartDate'); if (si) si.value = bulkStartDate;
+      const ei = modal.querySelector('#schBulkEndDate'); if (ei) ei.value = bulkEndDate;
+      refreshBulkPreviewDom();
+    });
+    modal.querySelectorAll('.sch-bulk-plus-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        const plus = parseInt(b.getAttribute('data-plus'), 10) || 0;
+        bulkEndDate = shiftIsoByDays(bulkStartDate || window.getLocalTodayIsoStr(), plus);
+        const ei = modal.querySelector('#schBulkEndDate'); if (ei) ei.value = bulkEndDate;
+        refreshBulkPreviewDom();
+      });
+    });
+    modal.querySelector('#schBulkStartDate')?.addEventListener('change', (e) => {
+      bulkStartDate = e.target.value || window.getLocalTodayIsoStr();
+      if (bulkEndDate < bulkStartDate) { bulkEndDate = bulkStartDate; const ei = modal.querySelector('#schBulkEndDate'); if (ei) ei.value = bulkEndDate; }
+      refreshBulkPreviewDom();
+    });
+    modal.querySelector('#schBulkEndDate')?.addEventListener('change', (e) => {
+      bulkEndDate = e.target.value || bulkStartDate;
+      refreshBulkPreviewDom();
+    });
+    modal.querySelector('#schBulkSectionSelect')?.addEventListener('change', (e) => {
+      bulkSection = e.target.value || 'holidays';
+      refreshBulkPreviewDom();
+    });
+    modal.querySelector('#schBulkClearStaleHolidays')?.addEventListener('change', (e) => {
+      bulkClearStaleHolidays = Boolean(e.target.checked);
+    });
+    modal.querySelector('#schBulkSyncGCalToggle')?.addEventListener('change', (e) => {
+      bulkSyncGCal = Boolean(e.target.checked);
+    });
+    modal.querySelector('#schBulkLinesInput')?.addEventListener('input', (e) => {
+      bulkLinesText = e.target.value || '';
+      refreshBulkPreviewDom();
+    });
+    if (isBulkAddOpen) refreshBulkPreviewDom();
+
+    modal.querySelector('#schBulkSaveAllBtn')?.addEventListener('click', async () => {
+      const parsed = window.parseBulkHolidayLines(bulkLinesText, bulkStartDate, bulkEndDate);
+      if (!parsed.length) return;
+      const btn = modal.querySelector('#schBulkSaveAllBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Saving All...'; }
+      try {
+        const secLabels = { holidays: 'Holidays', rewards: 'Rewards Events', signups: 'Signups' };
+        const ops = [];
+        let removedCount = 0;
+        if (bulkClearStaleHolidays && staleHolidayItems.length > 0) {
+          const staleRows = new Set(staleHolidayItems.map(s => s.row));
+          staleHolidayItems.forEach(s => {
+            ops.push({ action: 'delete', row: s.row, section: s.section, title: s.title });
+          });
+          catalogItems = catalogItems.filter(it => !staleRows.has(it.row));
+          removedCount = staleRows.size;
+        }
+        let maxRow = catalogItems.reduce((mx, it) => Math.max(mx, Number(it.row) || 0), 78);
+        parsed.forEach(p => {
+          const normTitle = p.title.toLowerCase();
+          const existIdx = catalogItems.findIndex(it => String(it.title || '').trim().toLowerCase() === normTitle && (it.section === bulkSection || (bulkSection === 'holidays' && it.section === 'newyear')));
+          if (existIdx !== -1) {
+            catalogItems[existIdx] = {
+              ...catalogItems[existIdx],
+              section: bulkSection,
+              sectionLabel: secLabels[bulkSection] || 'Holidays',
+              title: p.title,
+              startDate: p.startDate,
+              endDate: p.endDate,
+              startUtc: '00:00',
+              endUtc: '24:00',
+              startPdt: window.utcTimeToPdtStr('00:00'),
+              endPdt: window.utcTimeToPdtStr('24:00'),
+              repeatDays: 0,
+              syncToCalendar: bulkSyncGCal,
+              status: p.endDate < todayIso ? 'expired' : 'active'
+            };
+            ops.push({ action: 'save', row: catalogItems[existIdx].row, section: bulkSection, title: p.title, startDate: p.startDate, endDate: p.endDate, startUtc: '00:00', endUtc: '24:00', repeatDays: 0, syncToCalendar: bulkSyncGCal });
+          } else {
+            maxRow += 1;
+            const newItem = {
+              id: `rew_row_${maxRow}`,
+              row: maxRow,
+              section: bulkSection,
+              sectionLabel: secLabels[bulkSection] || 'Holidays',
+              title: p.title,
+              startDate: p.startDate,
+              endDate: p.endDate,
+              startUtc: '00:00',
+              endUtc: '24:00',
+              startPdt: window.utcTimeToPdtStr('00:00'),
+              endPdt: window.utcTimeToPdtStr('24:00'),
+              repeatDays: 0,
+              syncToCalendar: bulkSyncGCal,
+              status: p.endDate < todayIso ? 'expired' : 'active'
+            };
+            catalogItems.push(newItem);
+            ops.push({ action: 'add', row: maxRow, section: bulkSection, title: p.title, startDate: p.startDate, endDate: p.endDate, startUtc: '00:00', endUtc: '24:00', repeatDays: 0, syncToCalendar: bulkSyncGCal });
+          }
+        });
+        const primaryOp = ops.length > 0 ? { ...ops[0], linkedSyncOps: ops.slice(1) } : null;
+        const res = await window.syncRewardsCatalogChangeEverywhere(catalogItems, primaryOp, liveData);
+        catalogItems = res.catalog;
+        liveData = res.scheduleLive;
+        currentEvents.length = 0; currentEvents.push(...(liveData.events || []));
+        currentRewards.length = 0; currentRewards.push(...(liveData.rewards || []));
+        currentSignups.length = 0; currentSignups.push(...(liveData.signups || []));
+        currentHolidays.length = 0; currentHolidays.push(...(liveData.holidays || []));
+        isBulkAddOpen = false;
+        bulkLinesText = '';
+        activeSectionFilter = bulkSection === 'holidays' ? 'holidays' : activeSectionFilter;
+        if (window.showToast) {
+          window.showToast(`🎉 Saved ${parsed.length} event${parsed.length === 1 ? '' : 's'}${removedCount > 0 ? ` & cleared ${removedCount} stale item${removedCount === 1 ? '' : 's'}` : ''}!`, 'success');
+        }
+      } catch (err) {
+        if (window.showToast) window.showToast('Bulk save error: ' + (err.message || err), 'error');
+      } finally {
+        renderModalContent();
+        if (typeof views !== 'undefined' && views.schedule && document.getElementById('schedule-content')) {
+          Promise.resolve(views.schedule()).catch(() => null);
+        }
+      }
+    });
+
+    // Clean Outdated Modal Handlers
+    const updateCleanConfirmBtn = () => {
+      const btn = modal.querySelector('#schCleanConfirmBtn');
+      if (btn) {
+        btn.disabled = cleanSelectedRows.size === 0;
+        btn.style.opacity = cleanSelectedRows.size === 0 ? '0.5' : '1';
+        btn.textContent = `🧹 Remove ${cleanSelectedRows.size} Selected`;
+      }
+    };
+    modal.querySelector('#schOpenCleanOutdatedBtn')?.addEventListener('click', () => {
+      cleanSelectedRows = new Set(outdatedMeta.recommended.map(it => it.row));
+      isCleanOutdatedOpen = true;
+      isBulkAddOpen = false;
+      renderModalContent();
+    });
+    modal.querySelector('#schCleanCloseXBtn')?.addEventListener('click', () => { isCleanOutdatedOpen = false; renderModalContent(); });
+    modal.querySelector('#schCleanCancelBtn')?.addEventListener('click', () => { isCleanOutdatedOpen = false; renderModalContent(); });
+    modal.querySelector('#schCleanSelectRecommendedBtn')?.addEventListener('click', () => {
+      cleanSelectedRows = new Set(outdatedMeta.recommended.map(it => it.row));
+      modal.querySelectorAll('.sch-clean-item-cb').forEach(cb => { cb.checked = cleanSelectedRows.has(parseInt(cb.getAttribute('data-row'), 10)); });
+      updateCleanConfirmBtn();
+    });
+    modal.querySelector('#schCleanClearAllBtn')?.addEventListener('click', () => {
+      cleanSelectedRows.clear();
+      modal.querySelectorAll('.sch-clean-item-cb').forEach(cb => { cb.checked = false; });
+      updateCleanConfirmBtn();
+    });
+    modal.querySelectorAll('.sch-clean-item-cb').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const r = parseInt(cb.getAttribute('data-row'), 10);
+        if (cb.checked) cleanSelectedRows.add(r);
+        else cleanSelectedRows.delete(r);
+        updateCleanConfirmBtn();
+      });
+    });
+    modal.querySelector('#schCleanConfirmBtn')?.addEventListener('click', async () => {
+      if (cleanSelectedRows.size === 0) return;
+      const btn = modal.querySelector('#schCleanConfirmBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Removing...'; }
+      try {
+        const targets = catalogItems.filter(it => cleanSelectedRows.has(it.row));
+        const ops = targets.map(t => ({ action: 'delete', row: t.row, section: t.section, title: t.title }));
+        catalogItems = catalogItems.filter(it => !cleanSelectedRows.has(it.row));
+        const primaryOp = ops.length > 0 ? { ...ops[0], linkedSyncOps: ops.slice(1) } : null;
+        const res = await window.syncRewardsCatalogChangeEverywhere(catalogItems, primaryOp, liveData);
+        catalogItems = res.catalog;
+        liveData = res.scheduleLive;
+        currentEvents.length = 0; currentEvents.push(...(liveData.events || []));
+        currentRewards.length = 0; currentRewards.push(...(liveData.rewards || []));
+        currentSignups.length = 0; currentSignups.push(...(liveData.signups || []));
+        currentHolidays.length = 0; currentHolidays.push(...(liveData.holidays || []));
+        const rem = getFilteredCatalogItems();
+        selectedRewardRow = rem.length > 0 ? rem[0].row : -1;
+        isCleanOutdatedOpen = false;
+        cleanSelectedRows.clear();
+        if (window.showToast) window.showToast(`🧹 Removed ${targets.length} outdated item${targets.length === 1 ? '' : 's'}!`, 'success');
+      } catch (err) {
+        if (window.showToast) window.showToast('Cleanup error: ' + (err.message || err), 'error');
+      } finally {
+        renderModalContent();
+        if (typeof views !== 'undefined' && views.schedule && document.getElementById('schedule-content')) {
+          Promise.resolve(views.schedule()).catch(() => null);
+        }
+      }
+    });
 
     modal.querySelector('#suSaveBtn')?.addEventListener('click', async () => {
       const title = (modal.querySelector('#suTitleInput')?.value || '').trim();
@@ -57850,6 +58338,7 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
         window._cachedServerUpdatesAt = Date.now();
         if (typeof window.updateNewMemberBadge === 'function') window.updateNewMemberBadge();
         if (window.showToast) window.showToast('🛠️ Server Update saved!', 'success');
+        isAddServerUpdateOpen = false;
         if (document.getElementById('schedule-content') && views.schedule) views.schedule();
         renderModalContent();
       } catch (err) {
@@ -58324,191 +58813,23 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
       }
     });
 
-    // Custom Timed Events Tab Listeners
-    modal.querySelector('#schPreloadedSelect')?.addEventListener('change', (e) => {
-      const valStr = e.target.value;
-      if (!valStr) return;
-      try {
-        const item = JSON.parse(valStr);
-        const nameEl = modal.querySelector('#schNewName');
-        const utcEl = modal.querySelector('#schNewUtc');
-        const endUtcEl = modal.querySelector('#schNewEndUtc');
-        const emojiEl = modal.querySelector('#schNewEmoji');
-        if (nameEl) nameEl.value = item.name || '';
-        if (utcEl) utcEl.value = item.utc || '';
-        if (endUtcEl) endUtcEl.value = item.endUtc || '';
-        if (emojiEl) emojiEl.value = item.emoji || '✨';
-        e.target.value = '';
-      } catch(err) { console.error(err); }
-    });
+  };
 
-    modal.querySelectorAll('.sch-preset-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const name = btn.getAttribute('data-name');
-        const utc = btn.getAttribute('data-utc');
-        const endUtc = btn.getAttribute('data-endutc') || '';
-        const emoji = btn.getAttribute('data-emoji');
-        const now = new Date();
-        const m = now.getMonth() + 1, d = now.getDate();
-        currentEvents.push({
-          id: 'ev_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-          eventName: name,
-          dateStr: `${m}/${d}`,
-          utcStr: utc,
-          endUtcStr: endUtc,
-          pdtVal: window.utcTimeToPdtStr(utc),
-          emoji: emoji
-        });
-        renderModalContent();
-      });
-    });
-
-    modal.querySelector('#schAddEventBtn')?.addEventListener('click', () => {
-      const nameEl = modal.querySelector('#schNewName');
-      const dateEl = modal.querySelector('#schNewDate');
-      const utcEl = modal.querySelector('#schNewUtc');
-      const endUtcEl = modal.querySelector('#schNewEndUtc');
-      const emojiEl = modal.querySelector('#schNewEmoji');
-      const repeatEl = modal.querySelector('#schNewRepeatDays');
-
-      const name = String(nameEl?.value || '').trim();
-      const dateStr = String(dateEl?.value || '').trim() || `${new Date().getMonth() + 1}/${new Date().getDate()}`;
-      const isoDate = window.formatDataSheetDateISO(dateStr) || window.getLocalTodayIsoStr();
-      const utcStr = window.normalize24HrTimeStr(utcEl?.value || '16:00', '16:00');
-      const rawEndUtc = String(endUtcEl?.value || '').trim();
-      const endUtcStr = rawEndUtc ? window.normalize24HrTimeStr(rawEndUtc, '') : '';
-      const emoji = emojiEl?.value || '✨';
-      const repeatDays = Math.max(0, parseInt(repeatEl?.value || '0', 10) || 0);
-
-      if (!name) {
-        if (window.showToast) window.showToast("Please enter an Event Name", "error");
-        return;
-      }
-
-      currentEvents.push({
-        id: 'ev_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-        eventName: name,
-        dateStr: dateStr,
-        isoDate: isoDate,
-        utcStr: utcStr,
-        endUtcStr: endUtcStr,
-        pdtVal: window.utcTimeToPdtStr(utcStr),
-        emoji: emoji,
-        repeatDays: repeatDays
-      });
-
-      if (window.isCastleBattlePrimaryTitle(name)) {
-        currentEvents.forEach(ev => {
-          if (ev && window.isCastleBattleShieldTitle(ev.eventName)) {
-            ev.dateStr = dateStr;
-            ev.isoDate = isoDate;
-            ev.endIsoDate = isoDate;
-            ev.repeatDays = repeatDays;
-          }
-        });
-      }
-
-      renderModalContent();
-    });
-
-    modal.querySelector('#schSavePresetBtn')?.addEventListener('click', async () => {
-      const nameEl = modal.querySelector('#schNewName');
-      const utcEl = modal.querySelector('#schNewUtc');
-      const endUtcEl = modal.querySelector('#schNewEndUtc');
-      const emojiEl = modal.querySelector('#schNewEmoji');
-
-      const name = String(nameEl?.value || '').trim();
-      const utc = String(utcEl?.value || '').trim() || '16:00';
-      const endUtc = String(endUtcEl?.value || '').trim();
-      const emoji = emojiEl?.value || '✨';
-
-      if (!name) {
-        if (window.showToast) window.showToast("Please enter an Event Name to save as preset", "error");
-        return;
-      }
-
-      const newPreset = { name, utc, endUtc, emoji };
-      const updatedCustom = [...customPresets, newPreset];
-
-      try {
-        await set(ref(db, 'schedule_presets'), updatedCustom);
-        customPresets.push(newPreset);
-        allPresets.push(newPreset);
-        if (window.showToast) window.showToast(`⭐ Saved '${name}' to preloaded presets!`, "success");
-        renderModalContent();
-      } catch(err) {
-        if (window.showToast) window.showToast("Failed to save preset to Firebase", "error");
-      }
-    });
-
-    modal.querySelectorAll('.sch-del-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const idx = parseInt(btn.getAttribute('data-idx'));
-        if (!isNaN(idx) && idx >= 0 && idx < currentEvents.length) {
-          currentEvents.splice(idx, 1);
-          renderModalContent();
-        }
-      });
-    });
-
-    modal.querySelector('#schSaveBtn')?.addEventListener('click', async () => {
-      const saveBtn = modal.querySelector('#schSaveBtn');
-      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
-
-      let finalSignups = currentSignups;
-      let finalRewards = currentRewards;
-      let finalAllWeek = currentAllWeek;
-      let finalHolidays = currentHolidays;
-
-      const signupsTa = modal.querySelector('#schCatSignups');
-      if (signupsTa) finalSignups = signupsTa.value.split('\n').map(s => s.trim()).filter(Boolean);
-
-      const rewardsTa = modal.querySelector('#schCatRewards');
-      if (rewardsTa) finalRewards = rewardsTa.value.split('\n').map(s => s.trim()).filter(Boolean);
-
-      const allWeekTa = modal.querySelector('#schCatAllWeek');
-      if (allWeekTa) finalAllWeek = allWeekTa.value.split('\n').map(s => s.trim()).filter(Boolean);
-
-      const holidaysTa = modal.querySelector('#schCatHolidays');
-      if (holidaysTa) finalHolidays = holidaysTa.value.split('\n').map(s => s.trim()).filter(Boolean);
-
-      const scheduleObj = {
-        ...liveData,
-        events: currentEvents,
-        signups: finalSignups,
-        rewards: finalRewards,
-        allWeek: finalAllWeek,
-        holidays: finalHolidays,
-        fromRewardsEditor: true
-      };
-
-      window._cachedScheduleLive = scheduleObj;
-      const ok = await window.saveScheduleToFirebase(scheduleObj);
-      if (ok) {
-        const pushSyncAllFallback = () => window.saveFirebaseNodeWithFallback('rewards_editor_queue', {
-          action: 'syncAll',
-          timestamp: Date.now()
-        }, 'POST').catch(() => null);
-        if (typeof API_BASE_URL !== 'undefined' && API_BASE_URL) {
-          fetch(`${API_BASE_URL}?api=syncScheduleToCalendar`, { mode: 'no-cors' }).catch(() => pushSyncAllFallback());
-        } else {
-          pushSyncAllFallback();
-        }
-        closeModal();
-        if (window.activeViewFunc) window.activeViewFunc();
-        else if (views.schedule) views.schedule();
-      } else {
-        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '💾 Save Custom Lists'; }
-      }
-    });
+  const handleGlobalEsc = (e) => {
+    if (e.key !== 'Escape') return;
+    if (isBulkAddOpen) { isBulkAddOpen = false; renderModalContent(); return; }
+    if (isCleanOutdatedOpen) { isCleanOutdatedOpen = false; renderModalContent(); return; }
+    closeModal();
   };
 
   const closeModal = () => {
+    document.removeEventListener('keydown', handleGlobalEsc);
     window.closeSchPopovers();
     modal.remove();
     overlay.remove();
   };
 
+  document.addEventListener('keydown', handleGlobalEsc);
   overlay.addEventListener('click', closeModal);
   document.body.appendChild(overlay);
   document.body.appendChild(modal);
@@ -60115,7 +60436,7 @@ if (document.readyState === 'loading') {
 // AUTOMATIC REAL-APP UPDATE NOTIFICATION SYSTEM (v1.87.0)
 // ============================================================================
 (function() {
-  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.85";
+  const CURRENT_BUILD_VERSION = (pkg && pkg.version) ? pkg.version : "3.4.86";
   function syncHeaderVersionBadges() {
     const versionBadge = document.getElementById('versionBadge');
     if (versionBadge) versionBadge.textContent = 'v' + CURRENT_BUILD_VERSION;

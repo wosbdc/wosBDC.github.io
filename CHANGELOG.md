@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [3.4.86] - 2026-12-24
+- Consolidated Event Scheduler into two clean tabs.
+- Added Bulk Add Holidays modal with custom date lines.
+- Added Clean Outdated confirmation checklist for stale events.
+- Changed Sign-Ups to purple to eliminate calendar green clash.
+- Showed all five calendar dots and holiday end badges.
+
 ## [3.4.85] - 2026-12-23
 - ⏰ Added Alliance Championship schedule timer in Admin
 - 📋 Tracks Monday-Tuesday signup kickoff and last-call posts
