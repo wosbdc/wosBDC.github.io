@@ -261,8 +261,7 @@ async function runHeadlessBrowserTests() {
       window.getChampionshipScheduleStatus = async () => ({ isOnCooldown: false, targetStartMs: 0 });
       await window.views.championshipAdmin('signups');
     });
-    await page.waitForSelector('#btnToggleChampTable', { timeout: 5000 });
-    await page.evaluate(() => document.getElementById('btnToggleChampTable').click());
+    await page.waitForSelector('#champTableBody', { timeout: 5000 });
     const champText = await page.evaluate(() => document.getElementById('champTableBody').innerText);
     const champTotal = await page.evaluate(() => document.getElementById('btnTotalCount').textContent.trim());
     assert.strictEqual(champTotal, '2', 'Championship Admin count must reflect 2 eligible members (Main + BabyDiva)');
@@ -309,7 +308,7 @@ async function runHeadlessBrowserTests() {
     });
     await page.waitForSelector('#mercTableBody', { timeout: 5000 });
     const mercAdminVisibleText = await page.evaluate(() => {
-      const rows = Array.from(document.querySelectorAll('#mercTableBody tr')).filter(r => r.style.display !== 'none');
+      const rows = Array.from(document.querySelectorAll('#mercTableBody .merc-row')).filter(r => r.style.display !== 'none');
       return rows.map(r => r.innerText).join('\n');
     });
     assert(mercAdminVisibleText.includes('BabyDiva'), 'Mercenary Admin (Mains mode) must show opted-in alt BabyDiva');

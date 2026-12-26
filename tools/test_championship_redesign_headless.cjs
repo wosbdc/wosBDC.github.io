@@ -407,19 +407,19 @@ async function runHeadlessVerification() {
     assert(revertedItemState.btnText.includes('Mark YES'), 'Search card action button must revert to Mark YES');
     console.log('  ✅ In-place Undo verified: status reverted to NO smoothly');
 
-    // Test Toggle Roster Table View button
+    // Test Toggle Roster Table View button (v3.4.89: visible immediately above the fold by default)
     console.log('  🔍 Testing Toggle Full Roster Table button...');
-    const initialTableDisplay = await page.$eval('#champTableContainer', el => el.style.display);
-    assert.strictEqual(initialTableDisplay, 'none', 'Roster table must be collapsed by default');
+    const initialTableDisplay = await page.$eval('#champTableContainer', el => getComputedStyle(el).display);
+    assert.notStrictEqual(initialTableDisplay, 'none', 'Roster cards must be visible immediately above the fold by default');
 
-    await page.click('#btnToggleChampTable');
-    const openedTableDisplay = await page.$eval('#champTableContainer', el => el.style.display);
-    assert.strictEqual(openedTableDisplay, 'block', 'Roster table must expand when toggle button clicked');
-
-    await page.click('#btnToggleChampTable');
+    await page.evaluate(() => window.toggleChampRosterTable());
     const closedTableDisplay = await page.$eval('#champTableContainer', el => el.style.display);
-    assert.strictEqual(closedTableDisplay, 'none', 'Roster table must collapse when clicked again');
-    console.log('  ✅ Toggle Roster Table button verified expanding and collapsing cleanly');
+    assert.strictEqual(closedTableDisplay, 'none', 'Roster list must collapse when toggle invoked');
+
+    await page.evaluate(() => window.toggleChampRosterTable());
+    const reopenedTableDisplay = await page.$eval('#champTableContainer', el => el.style.display);
+    assert.strictEqual(reopenedTableDisplay, 'block', 'Roster list must expand when toggle invoked again');
+    console.log('  ✅ Toggle Roster Table button verified collapsing and re-expanding cleanly');
     console.log('  ✅ Typeahead search accurately surfaced Ironman with 1-click [🟢 Mark YES]');
 
     // 5. Verify Step 3: Matchups & Round 5 Auto-Archive Celebration Modal

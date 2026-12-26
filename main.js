@@ -4058,21 +4058,21 @@ document.querySelectorAll('.settings-drawer-tab[data-settings-tab]').forEach(btn
 });
 window.switchSettingsDrawerTab('app');
 
-// Redesign #4: Shared Sticky Event Switcher Pill Bar across all 5 Event Admin views
+// Redesign #4 + v3.4.89: Shared Sticky Event Switcher Pill Bar across all 5 Event Admin views
 window.renderEventAdminSwitcherBar = (activeKey = '') => {
   const events = [
-    { key: 'beartrap', label: '🐻 Bear Trap', adminCall: 'views.beartrap()', publicCall: "if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.bearTrapAdmin()" },
-    { key: 'showdown', label: '⚔️ Showdown', adminCall: 'views.showdownAdmin()', publicCall: "if(window.flushAutoBotHubShowdownSync) window.flushAutoBotHubShowdownSync(); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.showdown()" },
-    { key: 'championship', label: '🏆 Championship', adminCall: 'views.championshipAdmin()', publicCall: "if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.championship()" },
-    { key: 'mercenary', label: '⚔️ Mercenary', adminCall: 'views.mercenaryAdmin()', publicCall: "if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.mercenary()" },
-    { key: 'polar', label: '🐻‍❄️ Polar Terrors', adminCall: 'views.polarTerrorsAdmin()', publicCall: "if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.polarTerrors()" }
+    { key: 'beartrap', label: '🐻 Bear Trap', adminCall: "document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.beartrap()", publicCall: "document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.leaderboards('Bear')" },
+    { key: 'showdown', label: '⚔️ Showdown', adminCall: 'views.showdownAdmin()', publicCall: "if(window.flushAutoBotHubShowdownSync) window.flushAutoBotHubShowdownSync(); document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.showdown()" },
+    { key: 'championship', label: '🏆 Championship', adminCall: 'views.championshipAdmin()', publicCall: "document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.championship()" },
+    { key: 'mercenary', label: '⚔️ Mercenary', adminCall: 'views.mercenaryAdmin()', publicCall: "document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.mercenary()" },
+    { key: 'polar', label: '🐻‍❄️ Polar Terrors', adminCall: 'views.polarTerrorsAdmin()', publicCall: "document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.polarTerrors()" }
   ];
   const current = events.find(e => e.key === activeKey) || events[0];
   const pillsHtml = events.map(ev => {
     const isActive = ev.key === activeKey;
     return `<button type="button" class="event-admin-switcher-pill${isActive ? ' active' : ''}" onclick="if(window.flushAutoBotHubShowdownSync && '${activeKey}' === 'showdown') window.flushAutoBotHubShowdownSync(); ${ev.adminCall}">${ev.label}</button>`;
   }).join('');
-  return `<div class="event-admin-switcher-bar" role="navigation" aria-label="Event Admin Switcher">${pillsHtml}<button type="button" class="event-admin-switcher-public" onclick="${current.publicCall}">👁️ View Public Board</button></div>`;
+  return `<div class="event-admin-switcher-bar wos-admin-switcher" role="navigation" aria-label="Event Admin Switcher">${pillsHtml}<button type="button" class="event-admin-switcher-public" onclick="${current.publicCall}">👁️ View Public Board</button></div>`;
 };
 
 const mobileSettingsBtn = document.getElementById('mobileSettingsBtn');
@@ -5503,6 +5503,69 @@ window.updateMercenaryTier = async (gameId, phase = "", difficulty = "") => {
     return true;
 };
 
+window.syncMercCardSummaryUI = (row, { phase, diff, scoutLevel } = {}) => {
+    if (!row) return;
+    if (phase !== undefined) {
+        const phasePill = row.querySelector('.merc-phase-pill');
+        if (phasePill) {
+            const shortPhase = phase ? phase.replace(/\s*Initiation$/i, '') : 'No Phase';
+            phasePill.textContent = shortPhase;
+            phasePill.classList.toggle('is-muted', !phase);
+            phasePill.classList.toggle('is-accent', Boolean(phase));
+        }
+    }
+    if (diff !== undefined) {
+        const diffPill = row.querySelector('.merc-diff-pill');
+        if (diffPill) {
+            diffPill.textContent = diff || 'No Tier';
+            diffPill.classList.remove('is-gold', 'is-accent', 'is-missed', 'is-muted', 'is-role');
+            if (!diff) diffPill.classList.add('is-muted');
+            else if (diff === 'Nightmare') diffPill.classList.add('is-gold');
+            else if (diff === 'Insane') diffPill.classList.add('is-missed');
+            else if (diff === 'Hard') diffPill.classList.add('is-role');
+            else diffPill.classList.add('is-accent');
+        }
+        row.querySelectorAll('.merc-diff-btn').forEach(b => {
+            b.classList.toggle('is-active', b.getAttribute('data-diff') === diff);
+        });
+    }
+    if (scoutLevel !== undefined) {
+        const lvl = Math.max(0, Math.min(25, parseInt(scoutLevel, 10) || 0));
+        const isDone = lvl >= 25;
+        row.classList.toggle('is-done', isDone);
+        row.classList.toggle('is-missed', !isDone);
+        const lvPill = row.querySelector('.merc-lv-pill');
+        if (lvPill) {
+            lvPill.textContent = `LV ${lvl}`;
+            lvPill.classList.toggle('is-gold', isDone);
+            lvPill.classList.toggle('is-accent', !isDone && lvl > 0);
+            lvPill.classList.toggle('is-muted', lvl === 0);
+        }
+        const statusPill = row.querySelector('.merc-status-pill');
+        if (statusPill) {
+            statusPill.textContent = isDone ? '✓ Done' : '⚠ Missing';
+            statusPill.classList.toggle('is-clean', isDone);
+            statusPill.classList.toggle('is-missed', !isDone);
+        }
+        row.querySelectorAll('.merc-milestone-pill').forEach(p => {
+            const pLvl = parseInt(p.getAttribute('data-level'), 10) || 0;
+            const active = (pLvl === 25) ? (lvl >= 25) : (lvl === pLvl);
+            p.classList.toggle('active', active);
+            p.classList.toggle('is-active', active);
+        });
+        const exactInput = row.querySelector('.merc-exact-lvl-input');
+        if (exactInput) exactInput.value = lvl;
+    }
+};
+
+window.onMercDiffPillSelect = async (gameId, diffKey, btnEl) => {
+    const diffSel = document.getElementById(`merc_diff_${gameId}`);
+    if (diffSel) diffSel.value = diffKey || '';
+    const row = (btnEl && btnEl.closest('.merc-row')) || document.querySelector(`.merc-row[data-gid="${gameId}"]`);
+    if (row) window.syncMercCardSummaryUI(row, { diff: diffKey || '' });
+    await window.onMercTierChange(gameId);
+};
+
 window.onMercTierChange = async (gameId) => {
     window._isLocalToggleActive = true;
     clearTimeout(window._localToggleTimeout);
@@ -5514,10 +5577,11 @@ window.onMercTierChange = async (gameId) => {
     const phase = phaseSel.value;
     const diff = diffSel.value;
 
-    phaseSel.style.color = phase ? 'var(--text-main)' : 'var(--text-muted)';
-    phaseSel.style.border = phase ? '1px solid var(--border)' : '1px solid rgba(239,68,68,0.35)';
-    diffSel.style.color = diff ? 'var(--text-main)' : 'var(--text-muted)';
-    diffSel.style.border = diff ? '1px solid var(--border)' : '1px solid rgba(239,68,68,0.35)';
+    const row = phaseSel.closest('.merc-row') || document.querySelector(`.merc-row[data-gid="${gameId}"]`);
+    if (row) {
+        if (phase || diff) row.setAttribute('data-has-participation', 'true');
+        window.syncMercCardSummaryUI(row, { phase, diff });
+    }
 
     await window.updateMercenaryTier(gameId, phase, diff);
     if (typeof window.computeAndSyncMercenaryBossProgress === 'function') {
@@ -5642,51 +5706,13 @@ window.onMercScoutLevelSelect = async (gameId, level, clickedBtn) => {
     const targetLevel = Number.isFinite(rawParsed) ? Math.max(0, Math.min(25, rawParsed)) : 0;
     const willBeDone = (targetLevel >= 25);
 
-    // Optimistic UI updates on row pills & exact level input
+    // Optimistic UI updates on card header pills, milestone buttons, and exact level input
     row.setAttribute('data-scout-level', targetLevel);
     row.setAttribute('data-signed', willBeDone ? 'yes' : 'no');
-
-    const exactInput = row.querySelector('.merc-exact-lvl-input');
-    if (exactInput) {
-        exactInput.value = targetLevel;
-        const isInBetween = targetLevel > 0 && targetLevel < 25 && targetLevel % 5 !== 0;
-        exactInput.style.color = isInBetween ? '#60a5fa' : (targetLevel >= 25 ? '#facc15' : 'var(--text-main)');
-        const wrapLabel = exactInput.closest('label');
-        if (wrapLabel) {
-            wrapLabel.style.borderColor = isInBetween ? '#3b82f6' : 'var(--border)';
-            wrapLabel.style.boxShadow = isInBetween ? '0 0 0 1px rgba(59,130,246,0.35)' : 'none';
-        }
+    if (targetLevel > 0) row.setAttribute('data-has-participation', 'true');
+    if (typeof window.syncMercCardSummaryUI === 'function') {
+        window.syncMercCardSummaryUI(row, { scoutLevel: targetLevel });
     }
-
-    const pills = row.querySelectorAll('.merc-milestone-pill');
-    pills.forEach(p => {
-        const pLvl = parseInt(p.getAttribute('data-level')) || 0;
-        if (pLvl === targetLevel) {
-            p.classList.add('active');
-            if (targetLevel === 25) {
-                p.style.background = 'linear-gradient(135deg, #eab308, #ca8a04)';
-                p.style.color = '#ffffff';
-                p.style.borderColor = 'transparent';
-                p.style.boxShadow = '0 2px 8px rgba(234,179,8,0.4)';
-            } else if (targetLevel > 0) {
-                p.style.background = '#3b82f6';
-                p.style.color = '#ffffff';
-                p.style.borderColor = 'transparent';
-                p.style.boxShadow = '0 2px 6px rgba(59,130,246,0.3)';
-            } else {
-                p.style.background = 'rgba(239,68,68,0.2)';
-                p.style.color = '#ef4444';
-                p.style.borderColor = 'rgba(239,68,68,0.4)';
-                p.style.boxShadow = 'none';
-            }
-        } else {
-            p.classList.remove('active');
-            p.style.background = 'var(--bg-main)';
-            p.style.color = 'var(--text-muted)';
-            p.style.borderColor = 'var(--border)';
-            p.style.boxShadow = 'none';
-        }
-    });
 
     if (typeof window.updateMercStatsUI === 'function') window.updateMercStatsUI();
     if (typeof window.filterMercTable === 'function') window.filterMercTable();
@@ -5696,7 +5722,9 @@ window.onMercScoutLevelSelect = async (gameId, level, clickedBtn) => {
         // Revert on write error
         row.setAttribute('data-scout-level', prevLevel);
         row.setAttribute('data-signed', prevLevel >= 25 ? 'yes' : 'no');
-        if (exactInput) exactInput.value = prevLevel;
+        if (typeof window.syncMercCardSummaryUI === 'function') {
+            window.syncMercCardSummaryUI(row, { scoutLevel: prevLevel });
+        }
         if (typeof window.updateMercStatsUI === 'function') window.updateMercStatsUI();
         if (typeof window.filterMercTable === 'function') window.filterMercTable();
         if (window.showToast) window.showToast("Failed to save scout level", "error");
@@ -6595,6 +6623,9 @@ window.quickPushChiefToBossLevel = async (gameId, targetLvl, bossKey, btnEl) => 
             if (row) {
                 row.setAttribute('data-scout-level', String(targetLvl));
                 row.setAttribute('data-signed', targetLvl >= 25 ? 'yes' : 'no');
+                if (typeof window.syncMercCardSummaryUI === 'function') {
+                    window.syncMercCardSummaryUI(row, { scoutLevel: targetLvl });
+                }
             }
             if (typeof window.updateMercStatsUI === 'function') window.updateMercStatsUI();
             if (window.showToast) window.showToast(`Updated Scout Level to Lv.${targetLvl}!`, 'success');
@@ -21293,18 +21324,21 @@ window.onChampQuickCheckIn = async (gameId, chiefName, tileElement) => {
         tile.parentNode.removeChild(tile);
     }
 
-    // 2. Update table row data attribute & button
+    // 2. Update card row data attribute & toggle switch
     const row = document.querySelector(`.champ-row[data-gid="${gameId}"]`);
     if (row) {
         row.setAttribute('data-signed', 'yes');
+        row.classList.add('is-done');
+        row.classList.remove('is-missed');
         const btn = row.querySelector('.champ-toggle-btn');
         if (btn) {
-            btn.style.background = '#10b981';
-            btn.style.color = '#ffffff';
-            btn.style.border = 'none';
-            btn.style.boxShadow = '0 2px 8px rgba(16,185,129,0.35)';
-            btn.innerHTML = '✅ YES';
+            btn.classList.add('is-on');
+            btn.setAttribute('aria-checked', 'true');
+            const sr = btn.querySelector('.sr-only');
+            if (sr) sr.textContent = 'YES';
         }
+        const sub = row.querySelector('.champ-status-sub');
+        if (sub) sub.textContent = '✅ Signed Up';
     }
 
     // 3. Update search card in-place if rendered
@@ -21376,14 +21410,17 @@ window.onChampQuickUndo = async (gameId, chiefName) => {
     const row = document.querySelector(`.champ-row[data-gid="${gameId}"]`);
     if (row) {
         row.setAttribute('data-signed', 'no');
+        row.classList.remove('is-done');
+        row.classList.add('is-missed');
         const btn = row.querySelector('.champ-toggle-btn');
         if (btn) {
-            btn.style.background = 'rgba(239,68,68,0.15)';
-            btn.style.color = '#ef4444';
-            btn.style.border = '1px solid rgba(239,68,68,0.4)';
-            btn.style.boxShadow = 'none';
-            btn.innerHTML = '❌ NO';
+            btn.classList.remove('is-on');
+            btn.setAttribute('aria-checked', 'false');
+            const sr = btn.querySelector('.sr-only');
+            if (sr) sr.textContent = 'NO';
         }
+        const sub = row.querySelector('.champ-status-sub');
+        if (sub) sub.textContent = '⏳ Pending';
     }
 
     const searchBadge = document.getElementById(`champ_search_badge_${gameId}`);
@@ -21442,17 +21479,28 @@ window.onChampQuickUndo = async (gameId, chiefName) => {
 
 window.onChampChiefSearchInput = (query) => {
     const container = document.getElementById('champSearchTypeaheadResults');
-    if (!container) return;
-
     const q = (query || '').toLowerCase().trim();
+    const rows = Array.from(document.querySelectorAll('.champ-row'));
+    const visibleChampGids = new Set(rows.map(r => r.getAttribute('data-gid')).filter(Boolean));
+    if (typeof window.filterChampTable === 'function') {
+        window.filterChampTable();
+    }
     if (!q) {
-        container.style.display = 'none';
-        container.innerHTML = '';
+        if (container) {
+            container.style.display = 'none';
+            container.innerHTML = '';
+        }
+        if (typeof window.renderHiddenEventMemberPrompt === 'function') {
+            window.renderHiddenEventMemberPrompt('champHiddenMemberPrompt', '', {
+                eventKey: 'championship',
+                rosterData: window._champLastRosterData,
+                altSets: window._champLastAltSets,
+                visibleGidsSet: visibleChampGids
+            });
+        }
         return;
     }
 
-    const rows = Array.from(document.querySelectorAll('.champ-row'));
-    const visibleChampGids = new Set(rows.map(r => r.getAttribute('data-gid')).filter(Boolean));
     if (typeof window.renderHiddenEventMemberPrompt === 'function') {
         window.renderHiddenEventMemberPrompt('champHiddenMemberPrompt', query, {
             eventKey: 'championship',
@@ -21461,12 +21509,13 @@ window.onChampChiefSearchInput = (query) => {
             visibleGidsSet: visibleChampGids
         });
     }
-    const matches = rows.filter(r => (r.getAttribute('data-name') || '').includes(q));
+    if (!container) return;
 
+    const matches = rows.filter(r => (r.getAttribute('data-name') || '').includes(q));
     if (matches.length === 0) {
         container.style.display = 'block';
         container.innerHTML = `
-            <div style="background:rgba(255,255,255,0.03); border:1px dashed var(--border); border-radius:8px; padding:14px; font-size:13px; color:var(--text-muted); text-align:center;">
+            <div class="wos-card" style="text-align:center; font-size:13px; color:var(--wos-ink-muted, var(--text-muted));">
                 No members found matching "<strong>${escapeHTML(query)}</strong>"
             </div>
         `;
@@ -21475,30 +21524,26 @@ window.onChampChiefSearchInput = (query) => {
 
     container.style.display = 'flex';
     container.style.flexDirection = 'column';
-    container.style.gap = '8px';
+    container.style.gap = '6px';
 
     container.innerHTML = matches.slice(0, 10).map(r => {
-        const name = r.querySelector('.champ-name-cell')?.textContent || r.getAttribute('data-name') || '';
+        const name = r.querySelector('.champ-name-cell')?.textContent?.trim() || r.getAttribute('data-name') || '';
         const gid = r.getAttribute('data-gid') || '';
         const isSigned = r.getAttribute('data-signed') === 'yes';
 
         return `
-            <div id="champ_search_item_${gid}" style="display:flex; justify-content:space-between; align-items:center; background:var(--card-bg); border:1px solid ${isSigned ? 'rgba(16,185,129,0.35)' : 'rgba(245,158,11,0.35)'}; border-radius:8px; padding:10px 14px; transition:0.2s;">
-                <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:14px; font-weight:bold; color:var(--text-main);">${escapeHTML(name)}</span>
-                    <span id="champ_search_badge_${gid}" style="font-size:11px; padding:2px 8px; border-radius:10px; font-weight:bold; ${isSigned ? 'background:rgba(16,185,129,0.15); color:#10b981;' : 'background:rgba(245,158,11,0.15); color:#f59e0b;'}">
+            <div id="champ_search_item_${gid}" class="wos-card ${isSigned ? 'is-done' : 'is-missed'}" style="flex-direction:row; justify-content:space-between; align-items:center;">
+                <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                    <span style="font-size:14px; font-weight:700; color:var(--wos-ink, var(--text-main));">${escapeHTML(name)}</span>
+                    <span id="champ_search_badge_${gid}" class="wos-pill ${isSigned ? 'is-clean' : 'is-missed'}">
                         ${isSigned ? '✅ Signed Up' : '⏳ Pending'}
                     </span>
                 </div>
                 <div id="champ_search_action_${gid}">
                     ${!isSigned ? `
-                        <button onclick="window.onChampQuickCheckIn('${gid}', '${escapeHTML(name)}')" style="background:var(--success); color:white; border:none; padding:7px 16px; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer; box-shadow:0 2px 8px rgba(16,185,129,0.3); display:inline-flex; align-items:center; gap:4px;">
-                            🟢 Mark YES
-                        </button>
+                        <button type="button" class="wos-btn wos-btn--primary wos-btn--sm" onclick="window.onChampQuickCheckIn('${gid}', '${escapeHTML(name)}')">🟢 Mark YES</button>
                     ` : `
-                        <button onclick="window.onChampQuickUndo('${gid}', '${escapeHTML(name)}')" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); color:#ef4444; padding:6px 14px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                            ↩️ Undo to NO
-                        </button>
+                        <button type="button" class="wos-btn wos-btn--danger wos-btn--sm" onclick="window.onChampQuickUndo('${gid}', '${escapeHTML(name)}')">↩️ Undo to NO</button>
                     `}
                 </div>
             </div>
@@ -41621,7 +41666,7 @@ const views = {
 
       const formatStatusBadgeHtml = (status) => {
         if (status === 'sleeping') {
-          return `<span class="udb-tag" style="color:#a5b4fc; border-color:rgba(99,102,241,0.4); background:rgba(99,102,241,0.14);"><span style="width:6px; height:6px; border-radius:50%; background:#818cf8; display:inline-block;"></span>Sleeping</span>`;
+          return `<span class="udb-tag udb-pill-sleeping"><span class="udb-pill-sleeping-dot" style="width:6px; height:6px; border-radius:50%; background:currentColor; display:inline-block;"></span>Sleeping</span>`;
         }
         if (status === 'left') {
           return `<span class="udb-tag" style="color:#f59e0b; border-color:rgba(245,158,11,0.4); background:rgba(245,158,11,0.14);"><span style="width:6px; height:6px; border-radius:50%; background:#f59e0b; display:inline-block;"></span>Left</span>`;
@@ -41632,15 +41677,21 @@ const views = {
         return `<span class="udb-tag" style="color:#10b981; border-color:rgba(16,185,129,0.35); background:rgba(16,185,129,0.12);"><span style="width:6px; height:6px; border-radius:50%; background:#10b981; display:inline-block;"></span>Active</span>`;
       };
 
+      const formatFurnaceLabelOnly = (furnaceRaw) => {
+        if (!furnaceRaw) return '—';
+        const normF = window.normalizeAdminDrawerFurnaceValue ? window.normalizeAdminDrawerFurnaceValue(furnaceRaw) : furnaceRaw;
+        return normF ? (normF.startsWith('FC') ? normF.replace(/\s+/g, '') : `Lv ${normF}`) : String(furnaceRaw);
+      };
+
       const formatFurnacePillHtml = (furnaceRaw, onClickJs) => {
         if (!furnaceRaw) {
-          return `<span class="udb-tag" style="color:var(--text-muted);">—</span>`;
+          return `<span class="wos-pill is-muted udb-tag">—</span>`;
         }
         const normF = window.normalizeAdminDrawerFurnaceValue ? window.normalizeAdminDrawerFurnaceValue(furnaceRaw) : furnaceRaw;
         const label = normF ? (normF.startsWith('FC') ? normF.replace(/\s+/g, '') : `Lv ${normF}`) : String(furnaceRaw);
-        const iconHtml = window.getFurnaceIconHtml(furnaceRaw, 18);
+        const iconHtml = window.getFurnaceIconHtml(furnaceRaw, 15);
         const hasInlineLevel = /Lv\.?\s*\d/i.test(iconHtml);
-        return `<button type="button" onclick="event.stopPropagation(); ${onClickJs}" class="udb-tag" style="cursor:pointer; color:var(--text-main); font-weight:700;" title="Click to edit player & furnace">${iconHtml}${hasInlineLevel ? '' : ` <span>${escapeHTML(label)}</span>`}</button>`;
+        return `<button type="button" onclick="event.stopPropagation(); ${onClickJs}" class="wos-pill is-fc udb-tag" style="cursor:pointer;" title="Click to edit player & furnace">${iconHtml}${hasInlineLevel ? '' : `<span>${escapeHTML(label)}</span>`}</button>`;
       };
 
       const resolveStaffRole = (u, gidStr) => {
@@ -41851,23 +41902,26 @@ const views = {
                   <img src="${avatarSrc}" alt="${escapeHTML(cName)}" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(cName)}&background=3b82f6&color=fff&bold=true&size=128';" />
                 </div>
 
-                <div style="min-width:0;">
+                <div style="min-width:0; flex:1;">
                   <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <span style="font-weight:700; font-size:13.5px; color:var(--text-main);">${escapeHTML(cName)}</span>
-                    ${staffRole === 'R5' ? `<span class="udb-tag udb-tag--role-r5">R5</span>` : (staffRole === 'R4' ? `<span class="udb-tag udb-tag--role-r4">R4</span>` : '')}
-                    ${isNew ? `<span class="udb-tag" style="color:#38bdf8; border-color:rgba(56,189,248,0.4);">NEW</span>` : ''}
-                    ${totalAlts > 0 ? `<span class="udb-tag udb-tag--alt">${displayAltsCount} alt${displayAltsCount === 1 ? '' : 's'}</span>` : ''}
+                    <span class="udb-player-name" style="font-weight:700; font-size:13.5px; color:var(--wos-ink, var(--text-main));">${escapeHTML(cName)}</span>
+                    ${isNew ? `<span class="wos-pill is-accent udb-tag">NEW</span>` : ''}
                   </div>
-                  <div style="font-family:monospace; font-size:11.5px; color:var(--text-muted); margin-top:2px;">
-                    ID ${escapeHTML(uGidStr || 'N/A')}
+                  <div class="wos-card__pills udb-line2-pills">
+                    ${formatFurnacePillHtml(furnaceLv, `window.openAdminPlayerEditorDrawer('${safeRowKeyJs}')`)}
+                    ${staffRole === 'R5' ? `<span class="wos-pill is-role udb-tag udb-tag--role-r5">R5</span>` : (staffRole === 'R4' ? `<span class="wos-pill is-role udb-tag udb-tag--role-r4">R4</span>` : '')}
+                    <span class="wos-pill is-muted" style="font-family:monospace;">ID ${escapeHTML(uGidStr || 'N/A')}</span>
+                    ${totalAlts > 0 ? `<span class="wos-pill is-accent udb-tag udb-tag--alt">${displayAltsCount} alt${displayAltsCount === 1 ? '' : 's'}</span>` : ''}
+                    ${memStatus !== 'active' ? memStatusPill : ''}
+                    ${tokenPill}
                   </div>
                 </div>
               </div>
             </td>
 
-            <td style="white-space:nowrap;">${formatFurnacePillHtml(furnaceLv, `window.openAdminPlayerEditorDrawer('${safeRowKeyJs}')`)}</td>
-            <td style="white-space:nowrap;">${memStatusPill}</td>
-            <td style="white-space:nowrap;">${tokenPill}</td>
+            <td class="udb-cell-hidden">${escapeHTML(formatFurnaceLabelOnly(furnaceLv))}</td>
+            <td class="udb-cell-hidden">${escapeHTML(memStatus)}</td>
+            <td class="udb-cell-hidden"></td>
 
             <td style="text-align:right; white-space:nowrap;">
               <div class="udb-row-actions">
@@ -41992,12 +42046,11 @@ const views = {
                     <div class="udb-avatar udb-avatar--alt">
                       <img src="${altAvatarSrc}" alt="${escapeHTML(altName)}" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(altName)}&background=a855f7&color=fff&bold=true&size=128';" />
                     </div>
-                    <div style="min-width:0;">
+                    <div style="min-width:0; flex:1;">
                       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                        <span class="udb-tag udb-tag--alt">ALT</span>
-                        ${altStaffRole === 'R5' ? `<span class="udb-tag udb-tag--role-r5">R5</span>` : (altStaffRole === 'R4' ? `<span class="udb-tag udb-tag--role-r4">R4</span>` : '')}
+                        <span class="wos-pill is-role udb-tag udb-tag--alt">ALT</span>
+                        <span class="udb-player-name" style="font-weight:700; font-size:13px; color:var(--wos-ink, var(--text-main));">${escapeHTML(altName)}</span>
                         ${isDuplicateAlt ? `<span class="udb-tag udb-duplicate-alt-badge" style="color:#f59e0b; border-color:rgba(245,158,11,0.45); background:rgba(245,158,11,0.14);" title="Also linked to: ${escapeHTML(altDupOwners.map(o => o.name).join(', '))}">⚠️ Duplicate (${altDupOwners.length} mains)</span>` : ''}
-                        <span style="font-weight:700; font-size:13px; color:var(--text-main);">${escapeHTML(altName)}</span>
                         <button type="button"
                                 data-alt-events-pill="${escapeHTML(altGidStr)}"
                                 data-show-in-events="${altShowInEvents ? 'true' : 'false'}"
@@ -42008,16 +42061,20 @@ const views = {
                           ${altShowInEvents ? '📅 Events: ON' : '📅 Events: OFF'}
                         </button>
                       </div>
-                      <div style="font-family:monospace; font-size:11px; color:var(--text-muted); margin-top:2px;">
-                        ID ${escapeHTML(altGidStr)} • Main: ${escapeHTML(cName)}
+                      <div class="wos-card__pills udb-line2-pills">
+                        ${formatFurnacePillHtml(altFurnace, `window.openAdminPlayerEditorDrawer('${safeAltRowKeyJs}')`)}
+                        ${altStaffRole === 'R5' ? `<span class="wos-pill is-role udb-tag udb-tag--role-r5">R5</span>` : (altStaffRole === 'R4' ? `<span class="wos-pill is-role udb-tag udb-tag--role-r4">R4</span>` : '')}
+                        <span class="wos-pill is-muted" style="font-family:monospace;">ID ${escapeHTML(altGidStr)}</span>
+                        ${altMemStatus !== 'active' ? altMemPill : ''}
+                        ${altTokenPill}
                       </div>
                     </div>
                   </div>
                 </td>
 
-                <td style="white-space:nowrap;">${formatFurnacePillHtml(altFurnace, `window.openAdminPlayerEditorDrawer('${safeAltRowKeyJs}')`)}</td>
-                <td style="white-space:nowrap;">${altMemPill}</td>
-                <td style="white-space:nowrap;">${altTokenPill}</td>
+                <td class="udb-cell-hidden">${escapeHTML(formatFurnaceLabelOnly(altFurnace))}</td>
+                <td class="udb-cell-hidden">${escapeHTML(altMemStatus)}</td>
+                <td class="udb-cell-hidden"></td>
 
                 <td style="text-align:right; white-space:nowrap;">
                   <div class="udb-row-actions">
@@ -42116,21 +42173,24 @@ const views = {
                   <div class="udb-avatar" style="border-color:rgba(239,68,68,0.45);">
                     <img src="${avatarSrc}" alt="${escapeHTML(uName)}" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(uName)}&background=ef4444&color=fff&bold=true&size=128';" />
                   </div>
-                  <div style="min-width:0;">
+                  <div style="min-width:0; flex:1;">
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                      <span style="font-weight:700; font-size:13.5px; color:var(--text-main);">${escapeHTML(uName)}</span>
-                      <span class="udb-tag udb-tag--unclaimed">Unclaimed</span>
+                      <span class="udb-player-name" style="font-weight:700; font-size:13.5px; color:var(--wos-ink, var(--text-main));">${escapeHTML(uName)}</span>
+                      <span class="wos-pill is-missed udb-tag udb-tag--unclaimed">Unclaimed</span>
                     </div>
-                    <div style="font-family:monospace; font-size:11.5px; color:var(--text-muted); margin-top:2px;">
-                      ID ${escapeHTML(uGid || 'N/A')}
+                    <div class="wos-card__pills udb-line2-pills">
+                      ${formatFurnacePillHtml(flVal, `window.openAdminPlayerEditorDrawer('${safeUnclaimedKeyJs}')`)}
+                      <span class="wos-pill is-muted" style="font-family:monospace;">ID ${escapeHTML(uGid || 'N/A')}</span>
+                      ${unclaimMemStatus !== 'active' ? unclaimMemPill : ''}
+                      ${unclaimTokenPill}
                     </div>
                   </div>
                 </div>
               </td>
 
-              <td style="white-space:nowrap;">${formatFurnacePillHtml(flVal, `window.openAdminPlayerEditorDrawer('${safeUnclaimedKeyJs}')`)}</td>
-              <td style="white-space:nowrap;">${unclaimMemPill}</td>
-              <td style="white-space:nowrap;">${unclaimTokenPill}</td>
+              <td class="udb-cell-hidden">${escapeHTML(formatFurnaceLabelOnly(flVal))}</td>
+              <td class="udb-cell-hidden">${escapeHTML(unclaimMemStatus)}</td>
+              <td class="udb-cell-hidden"></td>
 
               <td style="text-align:right; white-space:nowrap;">
                 <div class="udb-row-actions">
@@ -42837,7 +42897,8 @@ const views = {
     if (document.querySelector('.navbar')) {
         document.querySelector('.navbar').style.display = 'none';
     }
-    
+    document.body.classList.add('event-admin-active');
+
     try {
         const [sdRes, metaSnap, unifiedChiefList, altSets] = await Promise.all([
            window.fetchMergedShowdown(),
@@ -42923,65 +42984,47 @@ const views = {
             ? `✅ BotHub Synced • ${new Date(lastBotSyncTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
             : '🤖 BotHub Ready';
         
-        let html = `<div style="display:flex; flex-direction:column; gap:20px; max-width:800px; margin:0 auto; padding-bottom:40px; animation: fadeIn 0.3s ease;">
+        let html = `<div class="wos-admin-shell sd-admin-page">
           ${window.renderEventAdminSwitcherBar('showdown')}
-          
-          <!-- Top Navigation Header -->
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid var(--accent); padding-bottom:12px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-              <button onclick="if(window.flushAutoBotHubShowdownSync) window.flushAutoBotHubShowdownSync(); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
-                ⬅️ Back to Admin
-              </button>
-              <h2 style="margin:0; color:var(--text-main); font-size:22px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span>⚔️ Showdown Data Entry</span>
-                ${eventDateVal ? `<span id="sdAdminHeaderDateBadge" style="font-size:12px; font-weight:600; color:var(--accent); background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.25); padding:2px 10px; border-radius:20px;">${escapeHTML(eventDateVal)}</span>` : '<span id="sdAdminHeaderDateBadge" style="display:none;"></span>'}
-              </h2>
+
+          <div class="wos-admin-header">
+            <div class="wos-admin-header__left">
+              <button type="button" class="wos-admin-back" aria-label="Back to Admin" onclick="if(window.flushAutoBotHubShowdownSync) window.flushAutoBotHubShowdownSync(); document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()">⬅️</button>
+              <h2 class="wos-admin-title">⚔️ Showdown Admin</h2>
+            </div>
+            <div class="wos-admin-header__right">
+              ${eventDateVal ? `<span id="sdAdminHeaderDateBadge" class="wos-pill is-accent">${escapeHTML(eventDateVal)}</span>` : '<span id="sdAdminHeaderDateBadge" class="wos-pill is-accent" style="display:none;"></span>'}
+              <button type="button" id="btnSdAdminToolsToggle" class="wos-admin-tools-btn" aria-label="Showdown tools" aria-expanded="false" onclick="window.toggleSdAdminToolsMenu(event)">⋯</button>
+              <div id="sdAdminToolsMenu" class="wos-admin-tools-menu sd-admin-tools-menu" role="menu">
+                <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeSdAdminToolsMenu(); window.showMissedDaysReportModal(this)">📋 Missed Days Report</button>
+                <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeSdAdminToolsMenu(); window.openShowdownArchiveVaultModal('all', true)">📂 Archive Vault</button>
+                <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeSdAdminToolsMenu(); window.openShowdownDiscordPostModal()">📢 Post Hub (Discord &amp; Chat)</button>
+                <button type="button" id="btnTriggerBotHubSdSync" class="wos-admin-tools-item" role="menuitem" onclick="window.closeSdAdminToolsMenu(); window.triggerBotHubShowdownSync(this)" title="Queue remote Showdown sync on BDC-SERVER BotHub Pro">🤖 Force Sync BotHub</button>
+                <button type="button" class="wos-admin-tools-item is-danger" role="menuitem" onclick="window.closeSdAdminToolsMenu(); window.showResetEventModal()">🔄 Reset Event</button>
+              </div>
             </div>
           </div>
 
-          <div class="card">
-             <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <span>Daily Player Scores</span>
-                  <span id="sdPlayerAutoSaveStatus" style="font-size:11.5px; font-weight:700; color:var(--text-muted); background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:6px; border:1px solid rgba(255,255,255,0.1); display:inline-flex; align-items:center; gap:4px;">⚡ Auto-Save Enabled</span>
-                  <span id="sdBotHubAutoSyncStatus" class="sd-bothub-status-pill${initialBotSyncCls}">${initialBotSyncLabel}</span>
+          <div class="wos-admin-body">
+            <div class="wos-chip-bar sd-admin-toolbar" style="margin-bottom:10px;">
+              <button type="button" class="wos-chip" onclick="window.showMissedDaysReportModal(this)">📋 Missed Days</button>
+              <button type="button" class="wos-chip" onclick="window.openShowdownArchiveVaultModal('all', true)">📂 Vault</button>
+              <button type="button" class="wos-chip" onclick="window.openShowdownDiscordPostModal()">📢 Post Hub</button>
+              <span id="sdBotHubAutoSyncStatus" class="sd-bothub-status-pill${initialBotSyncCls}">${initialBotSyncLabel}</span>
+            </div>
+
+            <div class="wos-card sd-row" style="margin-bottom:12px;">
+              <div class="wos-card__top" style="margin-bottom:4px;">
+                <div class="wos-card__lead">
+                  <div class="wos-card__title">📊 Daily Player Scores</div>
                 </div>
-                <div class="sd-admin-toolbar">
-                   <button type="button" class="sd-admin-btn is-cyan" onclick="window.showMissedDaysReportModal(this)">📋 Missed Days</button>
-                   <button type="button" class="sd-admin-btn is-violet" onclick="window.openShowdownArchiveVaultModal('all', true)">📂 Vault</button>
-                   <div class="sd-admin-tools-wrap">
-                     <button type="button" id="btnSdAdminToolsToggle" class="sd-admin-btn is-slate" onclick="window.toggleSdAdminToolsMenu(event)">⋯ Tools ▾</button>
-                     <div id="sdAdminToolsMenu" class="sd-admin-tools-menu" role="menu">
-                       <button type="button" class="sd-admin-tools-item" onclick="window.closeSdAdminToolsMenu(); window.openShowdownDiscordPostModal()">
-                         <span style="font-size:16px;">📢</span>
-                         <div>
-                           <div class="sd-admin-tools-title">Post Hub</div>
-                           <div class="sd-admin-tools-sub">Discord & GateKeeper</div>
-                         </div>
-                       </button>
-                       <button type="button" id="btnTriggerBotHubSdSync" class="sd-admin-tools-item" onclick="window.closeSdAdminToolsMenu(); window.triggerBotHubShowdownSync(this)" title="Queue remote Showdown sync on BDC-SERVER BotHub Pro">
-                         <span style="font-size:16px;">🤖</span>
-                         <div>
-                           <div class="sd-admin-tools-title">Force Sync BotHub</div>
-                           <div class="sd-admin-tools-sub">Push latest scores now</div>
-                         </div>
-                       </button>
-                       <button type="button" class="sd-admin-tools-item is-danger" onclick="window.closeSdAdminToolsMenu(); window.showResetEventModal()">
-                         <span style="font-size:16px;">🔄</span>
-                         <div>
-                           <div class="sd-admin-tools-title">Reset Event</div>
-                           <div class="sd-admin-tools-sub">Archive & clear live scores</div>
-                         </div>
-                       </button>
-                     </div>
-                   </div>
-                 </div>
-             </div>
-            <div style="background:rgba(255,255,255,0.02); padding:15px; border-radius:8px; border:1px solid var(--border); margin-bottom:10px;">
-              <label style="display:block; margin-bottom:5px; font-weight:bold; color:var(--text-main);">Select Player</label>
-              <input type="text" id="sdQuickSearchInput" placeholder="🔍 Quick-find player..." oninput="window.onSdQuickSearch(this.value)" style="width:100%; box-sizing:border-box; padding:9px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:14px; margin-bottom:8px;">
-              <div id="sdHiddenMemberPrompt" style="display:none; margin-bottom:10px;"></div>
-              <select id="sdPlayerSelect" style="width:100%; padding:12px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:16px; margin-bottom:15px;" onchange="window.onSdPlayerSelect()">
+                <div class="wos-card__control">
+                  <span id="sdPlayerAutoSaveStatus" class="wos-pill is-muted">⚡ Auto-Save</span>
+                </div>
+              </div>
+              <input type="text" id="sdQuickSearchInput" class="wos-search-input" placeholder="🔍 Quick-find chief..." oninput="window.onSdQuickSearch(this.value)" style="width:100%; box-sizing:border-box;">
+              <div id="sdHiddenMemberPrompt" style="display:none;"></div>
+              <select id="sdPlayerSelect" class="merc-phase-select" style="width:100%; font-size:14px;" onchange="window.onSdPlayerSelect()">
                 <option value="">-- Choose a Player (${allPlayers.length} Chiefs) --</option>`;
                 
         allPlayers.forEach(p => {
@@ -42990,39 +43033,43 @@ const views = {
                 
         html += `</select>
               
-              <div id="sdEntryFields" style="display:none; flex-direction:column; gap:10px;">
+              <div id="sdEntryFields" style="display:none; flex-direction:column; gap:10px; margin-top:4px;">
+                <div class="sd-days-grid">
                 ${[1,2,3,4,5,6].map(d => `
-                   <div style="display:flex; align-items:center; gap:10px;">
-                     <span style="width:60px; font-weight:bold; color:var(--text-muted);">Day ${d}</span>
-                     <input type="number" id="sd_d${d}" placeholder="0" oninput="window.debouncedAutoSaveSdEntry()" onblur="window.flushAutoSaveSdEntry()" style="flex:1; padding:10px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:15px; font-weight:600;">
-                   </div>
+                   <label class="sd-day-field" style="display:flex; flex-direction:column; gap:4px;">
+                     <span style="font-size:11px; font-weight:700; color:var(--wos-ink-muted, var(--text-muted)); text-transform:uppercase;">Day ${d}</span>
+                     <input type="number" id="sd_d${d}" class="wos-search-input" placeholder="0" oninput="window.debouncedAutoSaveSdEntry()" onblur="window.flushAutoSaveSdEntry()" style="width:100%; box-sizing:border-box; font-weight:700;">
+                   </label>
                 `).join('')}
-                
-                <div style="display:flex; justify-content:center; align-items:center; margin-top:10px;">
-                  <button id="btnManualSaveSd" onclick="window.saveShowdownEntry(false)" style="background:var(--success); color:white; border:none; padding:12px 32px; min-width:140px; border-radius:8px; font-weight:bold; font-size:15px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">SAVE</button>
+                </div>
+                <div style="display:flex; justify-content:center; align-items:center; margin-top:4px;">
+                  <button id="btnManualSaveSd" type="button" class="wos-btn wos-btn--primary" onclick="window.saveShowdownEntry(false)" style="min-width:150px;">SAVE</button>
                 </div>
               </div>
             </div>
-          </div>
-          
-          <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-              <h2 style="color:var(--accent); margin:0;">⚙️ Enemy Alliance Settings</h2>
-              <span id="sdEnemyAutoSaveStatus" style="font-size:11.5px; font-weight:700; color:var(--text-muted); background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:6px; border:1px solid rgba(255,255,255,0.1); display:inline-flex; align-items:center; gap:4px;">⚡ Auto-Save Enabled</span>
-            </div>
             
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:16px;">
-              <div>
-                <label style="font-weight:bold; color:var(--text-main); display:block; margin-bottom:5px;">Enemy Alliance Name</label>
-                <input type="text" id="metaEnemyName" value="${escapeHTML(meta.enemyAlliance.name || '')}" placeholder="e.g. [WWA] Whiteoutwarriors" oninput="window.debouncedAutoSaveSdMeta(); if(document.getElementById('sdPipelineEnemyName')) document.getElementById('sdPipelineEnemyName').value = this.value;" onblur="window.flushAutoSaveSdMeta()" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); box-sizing:border-box;">
+            <div class="wos-card sd-row">
+              <div class="wos-card__top" style="margin-bottom:6px;">
+                <div class="wos-card__lead">
+                  <div class="wos-card__title">⚙️ Enemy Alliance Settings</div>
+                </div>
+                <div class="wos-card__control">
+                  <span id="sdEnemyAutoSaveStatus" class="wos-pill is-muted">⚡ Auto-Save</span>
+                </div>
               </div>
-              <div>
-                <label style="font-weight:bold; color:var(--text-main); display:block; margin-bottom:5px;">Event Date <span style="font-size:11px; font-weight:normal; color:var(--text-muted);">(month/day - month/day)</span></label>
-                <input type="text" id="metaEventDate" value="${escapeHTML(eventDateVal)}" placeholder="e.g. 9/28 - 10/4" oninput="window.debouncedAutoSaveSdMeta(); if(document.getElementById('sdPipelineDateLabel')) document.getElementById('sdPipelineDateLabel').value = this.value;" onblur="window.flushAutoSaveSdMeta()" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); box-sizing:border-box;">
+              
+              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:10px;">
+                <div>
+                  <label style="font-size:11.5px; font-weight:700; color:var(--wos-ink-muted, var(--text-muted)); display:block; margin-bottom:4px;">Enemy Alliance Name</label>
+                  <input type="text" id="metaEnemyName" class="wos-search-input" value="${escapeHTML(meta.enemyAlliance.name || '')}" placeholder="e.g. [WWA] Whiteoutwarriors" oninput="window.debouncedAutoSaveSdMeta(); if(document.getElementById('sdPipelineEnemyName')) document.getElementById('sdPipelineEnemyName').value = this.value;" onblur="window.flushAutoSaveSdMeta()" style="width:100%; box-sizing:border-box;">
+                </div>
+                <div>
+                  <label style="font-size:11.5px; font-weight:700; color:var(--wos-ink-muted, var(--text-muted)); display:block; margin-bottom:4px;">Event Date <span style="font-weight:400;">(month/day - month/day)</span></label>
+                  <input type="text" id="metaEventDate" class="wos-search-input" value="${escapeHTML(eventDateVal)}" placeholder="e.g. 9/28 - 10/4" oninput="window.debouncedAutoSaveSdMeta(); if(document.getElementById('sdPipelineDateLabel')) document.getElementById('sdPipelineDateLabel').value = this.value;" onblur="window.flushAutoSaveSdMeta()" style="width:100%; box-sizing:border-box;">
+                </div>
               </div>
-            </div>
-            
-            <div id="sdEnemyDayGrid" class="sd-enemy-day-grid">`;
+              
+              <div id="sdEnemyDayGrid" class="sd-enemy-day-grid">`;
                 
         for (let i = 1; i <= 6; i++) {
           let es = (meta.enemyAlliance && meta.enemyAlliance.scores) ? (meta.enemyAlliance.scores['d'+i] || 0) : 0;
@@ -43045,9 +43092,10 @@ const views = {
         }
         
         html += `</div>
-            
-            <div style="display:flex; justify-content:center; align-items:center;">
-              <button id="btnManualSaveMeta" onclick="window.saveShowdownMeta(false)" style="background:var(--success); color:#fff; border:none; padding:12px 32px; min-width:140px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px; display:inline-flex; align-items:center; justify-content:center;">SAVE</button>
+              
+              <div style="display:flex; justify-content:center; align-items:center; margin-top:8px;">
+                <button id="btnManualSaveMeta" type="button" class="wos-btn wos-btn--primary" onclick="window.saveShowdownMeta(false)" style="min-width:150px;">SAVE</button>
+              </div>
             </div>
           </div>
         </div>`;
@@ -43377,6 +43425,7 @@ const views = {
     if (document.querySelector('.navbar')) {
         document.querySelector('.navbar').style.display = 'none';
     }
+    document.body.classList.add('event-admin-active');
 
     try {
         window.championshipCache = null;
@@ -43460,14 +43509,14 @@ const views = {
         let percentSignedUp = totalCount > 0 ? Math.round((yesCount / totalCount) * 100) : 0;
 
         let tabNavHtml = `
-            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; margin-bottom:16px; border-bottom:1px solid var(--border); padding-bottom:12px;">
-                <button id="tabBtnSignups" onclick="views.championshipAdmin('signups')" style="padding:10px 4px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-align:center; gap:4px; transition:0.2s; min-height:42px; ${effectiveTab === 'signups' ? 'background:var(--accent); color:#fff; border:none; box-shadow:0 4px 12px rgba(6,182,212,0.3);' : 'background:var(--card-bg); color:var(--text-muted); border:1px solid var(--border);'}">
+            <div class="wos-chip-bar" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; margin-bottom:10px;">
+                <button type="button" id="tabBtnSignups" class="wos-chip ${effectiveTab === 'signups' ? 'is-active is-active-all' : ''}" onclick="views.championshipAdmin('signups')" style="justify-content:center;">
                     1. 📋 Signups
                 </button>
-                <button id="tabBtnSetupOrCooldown" onclick="${isCooldownGated ? "views.championshipAdmin('cooldown')" : "views.championshipAdmin('setup')"}" style="padding:10px 4px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-align:center; gap:4px; transition:0.2s; min-height:42px; ${(effectiveTab === 'setup' || effectiveTab === 'cooldown') ? (effectiveTab === 'cooldown' ? 'background:linear-gradient(135deg, #f59e0b, #d97706); color:#000; border:none; box-shadow:0 4px 12px rgba(245,158,11,0.35);' : 'background:var(--accent); color:#fff; border:none; box-shadow:0 4px 12px rgba(6,182,212,0.3);') : 'background:var(--card-bg); color:var(--text-muted); border:1px solid var(--border);'}">
+                <button type="button" id="tabBtnSetupOrCooldown" class="wos-chip ${(effectiveTab === 'setup' || effectiveTab === 'cooldown') ? 'is-active is-active-all' : ''}" onclick="${isCooldownGated ? "views.championshipAdmin('cooldown')" : "views.championshipAdmin('setup')"}" style="justify-content:center;">
                     ${isCooldownGated ? '2. ⏳ Cooldown' : '2. 📅 Schedule'}
                 </button>
-                <button id="tabBtnMatchups" onclick="${isScheduleDone ? "views.championshipAdmin('matchups')" : "window.showChampSetupLockedAlert('matchups')"}" style="padding:10px 4px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-align:center; gap:4px; transition:0.2s; min-height:42px; ${effectiveTab === 'matchups' ? 'background:var(--accent); color:#fff; border:none; box-shadow:0 4px 12px rgba(6,182,212,0.3);' : (!isScheduleDone ? 'background:rgba(239,68,68,0.1); color:#ef4444; border:1px dashed rgba(239,68,68,0.4);' : 'background:var(--card-bg); color:var(--text-muted); border:1px solid var(--border);')}">
+                <button type="button" id="tabBtnMatchups" class="wos-chip ${effectiveTab === 'matchups' ? 'is-active is-active-all' : (!isScheduleDone ? 'is-missing' : '')}" onclick="${isScheduleDone ? "views.championshipAdmin('matchups')" : "window.showChampSetupLockedAlert('matchups')"}" style="justify-content:center;">
                     ${!isScheduleDone ? '3. 🔒 Matchups' : '3. ⚔️ Matchups'}
                 </button>
             </div>
@@ -43669,117 +43718,53 @@ const views = {
             `;
         } else if (effectiveTab === 'signups') {
             mainContentHtml = `
-                    <!-- Summary KPI Cards -->
-                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:15px; margin-bottom:18px;">
-                      <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:16px; text-align:center;">
-                        <div style="font-size:12px; color:var(--text-muted); text-transform:uppercase; font-weight:bold;">Total Roster</div>
-                        <div id="champStatTotal" style="font-size:28px; font-weight:bold; color:var(--text-main); margin-top:4px;">${totalCount}</div>
-                      </div>
-                      <div style="background:var(--card-bg); border:1px solid rgba(16,185,129,0.3); border-radius:12px; padding:16px; text-align:center;">
-                        <div style="font-size:12px; color:#10b981; text-transform:uppercase; font-weight:bold;">✅ Signed-up (YES)</div>
-                        <div id="champStatYes" style="font-size:28px; font-weight:bold; color:#10b981; margin-top:4px;">${yesCount}</div>
-                      </div>
-                      <div style="background:var(--card-bg); border:1px solid rgba(239,68,68,0.3); border-radius:12px; padding:16px; text-align:center;">
-                        <div style="font-size:12px; color:#ef4444; text-transform:uppercase; font-weight:bold;">❌ Not Signed up (NO)</div>
-                        <div id="champStatNo" style="font-size:28px; font-weight:bold; color:#ef4444; margin-top:4px;">${noCount}</div>
-                      </div>
-                      <div style="background:var(--card-bg); border:1px solid rgba(59,130,246,0.3); border-radius:12px; padding:16px; text-align:center;">
-                        <div style="font-size:12px; color:#60a5fa; text-transform:uppercase; font-weight:bold;">Response Rate</div>
-                        <div id="champStatPct" style="font-size:28px; font-weight:bold; color:#60a5fa; margin-top:4px;">${percentSignedUp}%</div>
-                      </div>
+                    <!-- Compact Search + Post Control Bar -->
+                    <div class="wos-control-bar">
+                      <input type="text" id="champChiefSearchInput" class="wos-search-input" placeholder="🔍 Search chief..." oninput="window.onChampChiefSearchInput(this.value)" autocomplete="off">
+                      <button id="btnSendChampSummaryChat" type="button" class="wos-btn wos-btn--primary wos-btn--sm" onclick="window.sendChampionshipSummaryToChat()">📢 Send to Chat</button>
                     </div>
-
-                    <!-- Missing Members Quick-Copy Banner -->
-                    <div style="background:linear-gradient(135deg, rgba(239,68,68,0.12), rgba(245,158,11,0.12)); border:1px solid rgba(239,68,68,0.3); border-radius:12px; padding:16px; margin-bottom:18px;">
-                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                        <h3 style="margin:0; color:#ef4444; font-size:16px; display:flex; align-items:center; gap:8px;">
-                          ⚠️ Members Pending / Missing Signup <span id="missingCountTitle">(${missingNames.length})</span>
-                        </h3>
-                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                          <button id="btnCopyChampEventSummary" onclick="window.copyMissingChampionshipList()" style="background:#ef4444; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px; box-shadow:0 2px 8px rgba(239,68,68,0.3);">
-                            📋 Event Summary
-                          </button>
-                          <button id="btnSendChampSummaryChat" type="button" onclick="window.sendChampionshipSummaryToChat()" style="background:linear-gradient(135deg, #10b981, #059669); color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px; box-shadow:0 2px 8px rgba(16,185,129,0.3);">
-                            📢 Send to Chat
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Instant Search Typeahead Check-In Desk (No bulky tiles) -->
-                    <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:18px;">
-                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-                        <div style="font-weight:bold; font-size:14px; color:var(--text-main); display:flex; align-items:center; gap:6px;">
-                          🔍 Chief Search & Quick Check-In Desk
-                        </div>
-                        <div style="font-size:12px; color:var(--text-muted);">
-                          Type a name to check in or undo attendance
-                        </div>
-                      </div>
-                      <input type="text" id="champChiefSearchInput" placeholder="🔍 Type chief name to look up... (e.g. Brian)" style="width:100%; box-sizing:border-box; padding:12px 16px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:14px;" oninput="window.onChampChiefSearchInput(this.value)" autocomplete="off">
-                      <div id="champSearchTypeaheadResults" style="display:none; margin-top:12px;"></div>
-                      <div id="champHiddenMemberPrompt" style="display:none; margin-top:10px;"></div>
-                    </div>
-
-                    <!-- Filter Controls & Step 2 Advance -->
-                    <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                        <button id="champFilterBtnNo" class="champ-filter-btn active" data-filter="no" onclick="window.setChampFilter('no')" style="padding:8px 14px; border-radius:8px; border:1px solid #f59e0b; background:#f59e0b; color:#fff; font-weight:bold; cursor:pointer; font-size:13px; box-shadow:0 2px 8px rgba(245,158,11,0.3);">⏳ Waiting Response (<span id="btnNoCount">${noCount}</span>)</button>
-                        <button id="champFilterBtnYes" class="champ-filter-btn" data-filter="yes" onclick="window.setChampFilter('yes')" style="padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; cursor:pointer; font-size:13px;">✅ Signed Up (<span id="btnYesCount">${yesCount}</span>)</button>
-                        <button id="champFilterBtnAll" class="champ-filter-btn" data-filter="all" onclick="window.setChampFilter('all')" style="padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; cursor:pointer; font-size:13px;">👥 All Members (<span id="btnTotalCount">${totalCount}</span>)</button>
-                      </div>
-                      <div style="display:flex; gap:8px;">
-                        <button id="btnToggleChampTable" onclick="window.toggleChampRosterTable()" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--border); padding:8px 14px; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer;">
-                          👁️ View Full Roster List
-                        </button>
-                      </div>
-                    </div>
-
-                    <!-- Clean Roster Table (Collapsible, Default Hidden so Mobile Stays Lean & Fast) -->
-                    <div id="champTableContainer" style="display:none; background:var(--card-bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:18px;">
-                      <table style="width:100%; border-collapse:collapse; text-align:left; font-size:14px;">
-                        <thead>
-                          <tr style="background:var(--bg-main); border-bottom:1px solid var(--border); color:var(--text-muted); font-size:12px; text-transform:uppercase;">
-                            <th style="padding:12px 20px;">Chief Name</th>
-                            <th style="padding:12px 20px; text-align:right;">Signup Status</th>
-                          </tr>
-                        </thead>
-                        <tbody id="champTableBody">
-                          ${rosterList.map(p => {
-                              let gIdStr = (p.gameId && p.gameId.toString().trim()) ? p.gameId.toString().trim() : (p.tokenStatus?.gameId ? String(p.tokenStatus.gameId).trim() : (window.nameToIdMap?.[(p.name || '').toLowerCase()] || p.name || ''));
-                              let record = window.getEventRecord(championshipData, p);
-                              let isSignedUp = record && isT(record.signedUp);
-                              return `
-                                <tr class="champ-row" data-name="${escapeHTML((p.name || '').toLowerCase())}" data-gid="${gIdStr}" data-signed="${isSignedUp ? 'yes' : 'no'}" style="border-bottom:1px solid var(--border);">
-                                  <td class="champ-name-cell" style="padding:14px 20px; font-weight:bold; color:var(--text-main); font-size:15px;">${escapeHTML(p.name)}</td>
-                                  <td style="padding:14px 20px; text-align:right;">
-                                    <button class="champ-toggle-btn" onclick="window.onChampToggle('${gIdStr}', this)" style="background:${isSignedUp ? '#10b981' : 'rgba(239,68,68,0.15)'}; color:${isSignedUp ? '#ffffff' : '#ef4444'}; border:${isSignedUp ? 'none' : '1px solid rgba(239,68,68,0.4)'}; padding:6px 20px; border-radius:20px; font-weight:bold; cursor:pointer; font-size:13px; transition:0.2s; box-shadow:${isSignedUp ? '0 2px 8px rgba(16,185,129,0.35)' : 'none'};">
-                                      ${isSignedUp ? '✅ YES' : '❌ NO'}
-                                    </button>
-                                  </td>
-                                </tr>
-                              `;
-                          }).join('')}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <!-- Hidden search input for existing filterChampTable callers -->
+                    <div id="champSearchTypeaheadResults" style="display:none; margin-bottom:8px;"></div>
+                    <div id="champHiddenMemberPrompt" style="display:none; margin-bottom:8px;"></div>
                     <input type="hidden" id="champSearchInput" value="">
 
-                    <!-- Roster Table Footer Actions -->
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:rgba(255,255,255,0.02); padding:16px 20px; border-radius:12px; border:1px solid var(--border); margin-top:16px;">
-                        <div style="font-size:12px; color:var(--text-muted);">
-                            ⚠️ <strong>Reset Signups Pipeline</strong> archives signups to Vault, records member attendance, and resets member statuses from YES back to NO.
-                        </div>
-                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                            <button onclick="window.openChampionshipArchiveVaultModal('live')" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--accent); padding:10px 16px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px;">
-                                📜 Open Archive Vault
-                            </button>
-                            <button onclick="window.showResetAndArchiveChampionshipModal('signups')" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:white; border:none; padding:10px 16px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(239,68,68,0.3); transition:0.2s;">
-                                🔄 Reset Signups Pipeline
-                            </button>
-                        </div>
+                    <!-- Clickable Filter Chips (Replaces 4 stacked KPI boxes) -->
+                    <div class="wos-chip-bar" style="margin-bottom:10px;">
+                      <button type="button" id="champFilterBtnAll" class="wos-chip champ-filter-btn is-active is-active-all" data-filter="all" onclick="window.setChampFilter('all')">All <span class="wos-chip__count" id="btnTotalCount">${totalCount}</span></button>
+                      <button type="button" id="champFilterBtnYes" class="wos-chip champ-filter-btn is-done" data-filter="yes" onclick="window.setChampFilter('yes')">✅ Signed <span class="wos-chip__count" id="btnYesCount">${yesCount}</span></button>
+                      <button type="button" id="champFilterBtnNo" class="wos-chip champ-filter-btn is-missing" data-filter="no" onclick="window.setChampFilter('no')">⏳ Open <span class="wos-chip__count" id="btnNoCount">${noCount}</span></button>
+                    </div>
+
+                    <!-- Roster 2-Line Cards (Immediately visible above the fold) -->
+                    <div id="champTableContainer">
+                      <div id="champTableBody" class="wos-card-list">
+                        ${rosterList.map((p, idx) => {
+                            let gIdStr = (p.gameId && p.gameId.toString().trim()) ? p.gameId.toString().trim() : (p.tokenStatus?.gameId ? String(p.tokenStatus.gameId).trim() : (window.nameToIdMap?.[(p.name || '').toLowerCase()] || p.name || ''));
+                            let record = window.getEventRecord(championshipData, p);
+                            let isSignedUp = record && isT(record.signedUp);
+                            let fRaw = p.furnaceLevel || p.stove_lv || '';
+                            let fLabel = fRaw ? (String(fRaw).toUpperCase().startsWith('FC') ? String(fRaw).replace(/\s+/g, '') : `Lv ${fRaw}`) : '';
+                            return `
+                              <div class="wos-card champ-row ${isSignedUp ? 'is-done' : 'is-missed'}" data-name="${escapeHTML((p.name || '').toLowerCase())}" data-gid="${escapeHTML(gIdStr)}" data-signed="${isSignedUp ? 'yes' : 'no'}">
+                                <div class="wos-card__top">
+                                  <div class="wos-card__lead">
+                                    <span class="wos-card__rank">#${idx + 1}</span>
+                                    <div style="min-width:0; flex:1;">
+                                      <div class="wos-card__title champ-name-cell">${escapeHTML(p.name)}</div>
+                                      <div class="wos-card__sub">
+                                        <span class="champ-status-sub">${isSignedUp ? '✅ Signed Up' : '⏳ Pending'}</span>${fLabel ? ` • ${escapeHTML(fLabel)}` : ''}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div class="wos-card__control">
+                                    <button type="button" class="champ-toggle-btn champ-toggle-switch ${isSignedUp ? 'is-on' : ''}" role="switch" aria-checked="${isSignedUp ? 'true' : 'false'}" aria-label="Toggle signup for ${escapeHTML(p.name)}" onclick="window.onChampToggle('${gIdStr}', this)">
+                                      <span class="sr-only">${isSignedUp ? 'YES' : 'NO'}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            `;
+                        }).join('')}
+                      </div>
                     </div>
                 `;
         } else {
@@ -44094,60 +44079,62 @@ const views = {
         }
 
         let html = `
-          <div style="display:flex; flex-direction:column; gap:20px; max-width:900px; margin:0 auto; padding-bottom:40px; animation: fadeIn 0.3s ease;">
+          <div class="wos-admin-shell champ-admin-page">
             ${window.renderEventAdminSwitcherBar('championship')}
-            
-            <div style="border-bottom: 2px solid var(--accent); padding-bottom: 12px; margin-bottom: 5px; display:flex; flex-direction:column; gap:10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-                <button onclick="if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12.5px; display:inline-flex; align-items:center; gap:5px; flex-shrink:0;">
-                  ⬅️ Admin
-                </button>
-                <div style="text-align:right;">
-                  <h2 style="margin:0; color:var(--text-main); font-size:18px; font-weight:900; line-height:1.2;">
-                    🏆 Alliance Championship
-                  </h2>
-                  <p style="margin:2px 0 0 0; color:var(--text-muted); font-size:11.5px;">Guided 3-Step Tournament Admin</p>
-                </div>
+
+            <div class="wos-admin-header">
+              <div class="wos-admin-header__left">
+                <button type="button" class="wos-admin-back" aria-label="Back to Admin" onclick="document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()">⬅️</button>
+                <h2 class="wos-admin-title">🏆 Championship Admin</h2>
               </div>
-              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-                <button onclick="if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.championship();" style="background:linear-gradient(135deg, rgba(6,182,212,0.2) 0%, rgba(6,182,212,0.05) 100%); color:var(--accent); border:1px solid rgba(6,182,212,0.4); padding:9px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px;">
-                  👁️ Public Dashboard
-                </button>
-                <button onclick="window.showResetAndArchiveChampionshipModal('full')" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:white; border:none; padding:9px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px; display:inline-flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 3px 10px rgba(239,68,68,0.3); min-height:40px;">
-                  🔄 Reset Pipeline
-                </button>
+              <div class="wos-admin-header__right">
+                <div class="wos-admin-progress" title="Signed Up / Total • Response Rate">
+                  <span ${effectiveTab === 'signups' ? 'id="champStatYes"' : 'id="champHeaderYes"'} style="color:#10b981;">${yesCount}</span>/<span ${effectiveTab === 'signups' ? 'id="champStatTotal"' : 'id="champHeaderTotal"'}>${totalCount}</span> • <span ${effectiveTab === 'signups' ? 'id="champStatPct"' : 'id="champHeaderPct"'} style="color:#38bdf8;">${percentSignedUp}%</span><span ${effectiveTab === 'signups' ? 'id="champStatNo"' : 'id="champHeaderNo"'} style="display:none;">${noCount}</span><span id="missingCountTitle" style="display:none;">(${missingNames.length})</span>
+                </div>
+                <button type="button" id="champToolsMenuBtn" class="wos-admin-tools-btn" aria-label="Championship tools" aria-expanded="false" onclick="window.toggleChampToolsMenu(event)">⋯</button>
+                <div id="champToolsMenu" class="wos-admin-tools-menu" role="menu">
+                  <button type="button" id="btnToggleChampTable" class="wos-admin-tools-item" role="menuitem" onclick="window.closeChampToolsMenu(); window.toggleChampRosterTable()">🙈 Hide Roster List</button>
+                  <button type="button" id="btnCopyChampEventSummary" class="wos-admin-tools-item" role="menuitem" onclick="window.closeChampToolsMenu(); window.copyMissingChampionshipList()">📋 Copy Event Summary</button>
+                  <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeChampToolsMenu(); window.sendChampionshipSummaryToChat()">📢 Send Summary to Chat</button>
+                  <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeChampToolsMenu(); window.openChampionshipArchiveVaultModal('live')">📜 Archive Vault</button>
+                  <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeChampToolsMenu(); document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.championship()">👁️ Public Dashboard</button>
+                  <button type="button" class="wos-admin-tools-item is-danger" role="menuitem" onclick="window.closeChampToolsMenu(); window.showResetAndArchiveChampionshipModal('signups')">🔄 Reset Signups Pipeline</button>
+                  <button type="button" class="wos-admin-tools-item is-danger" role="menuitem" onclick="window.closeChampToolsMenu(); window.showResetAndArchiveChampionshipModal('full')">🏁 Full Reset Pipeline</button>
+                </div>
               </div>
             </div>
 
-            <!-- Dual Tab Selector -->
-            ${tabNavHtml}
-
-            <!-- Alliance Championship Post Schedule Timer Bar -->
-            <div id="champPostScheduleWrap" class="pt-sched-wrap ac-sched-wrap${window._champScheduleExpanded ? ' is-open' : ''}">
-              <button type="button" id="champPostScheduleBar" class="pt-sched-bar ac-sched-bar" aria-expanded="${window._champScheduleExpanded ? 'true' : 'false'}" aria-controls="champPostScheduleDrawer" onclick="window.toggleChampScheduleExpand && window.toggleChampScheduleExpand()">
-                <span class="pt-sched-left">⏰ Next AC Post: <strong id="champSchedNextLabel">...</strong></span>
-                <span class="pt-sched-right">
-                  <span id="champSchedCountdown" class="pt-sched-countdown">...</span>
-                  <span id="champSchedChevron" class="pt-sched-chev">▾</span>
-                </span>
-              </button>
-              <div id="champPostScheduleDrawer" class="pt-sched-drawer ac-sched-drawer">
-                <div class="ac-sched-section-head">
-                  <span>📣 Sign-Up Posts (Mon–Tue • Auto)</span>
-                  <span id="champSchedSeasonBadge"></span>
+            <div class="wos-admin-body">
+              <!-- Alliance Championship Post Schedule Timer Bar -->
+              <div id="champPostScheduleWrap" class="pt-sched-wrap ac-sched-wrap wos-sched-bar${window._champScheduleExpanded ? ' is-open' : ''}">
+                <button type="button" id="champPostScheduleBar" class="pt-sched-bar ac-sched-bar wos-sched-bar__trigger" aria-expanded="${window._champScheduleExpanded ? 'true' : 'false'}" aria-controls="champPostScheduleDrawer" onclick="window.toggleChampScheduleExpand && window.toggleChampScheduleExpand()">
+                  <span class="pt-sched-left wos-sched-bar__left">⏰ Next AC Post: <strong id="champSchedNextLabel">...</strong></span>
+                  <span class="pt-sched-right wos-sched-bar__right">
+                    <span id="champSchedCountdown" class="pt-sched-countdown wos-sched-bar__countdown">...</span>
+                    <span id="champSchedChevron" class="pt-sched-chev wos-sched-bar__chev">▾</span>
+                  </span>
+                </button>
+                <div id="champPostScheduleDrawer" class="pt-sched-drawer ac-sched-drawer wos-sched-bar__drawer">
+                  <div class="ac-sched-section-head">
+                    <span>📣 Sign-Up Posts (Mon–Tue • Auto)</span>
+                    <span id="champSchedSeasonBadge"></span>
+                  </div>
+                  <div id="champSchedSignupsGrid" class="ac-sched-grid-signups"></div>
+                  <div class="ac-sched-section-head is-rounds">
+                    <span>⚔️ Battle Round Reports (Wed–Fri • Auto +11h 20m)</span>
+                    <span>Discord + Chat</span>
+                  </div>
+                  <div id="champSchedRoundsGrid" class="ac-sched-grid-rounds"></div>
                 </div>
-                <div id="champSchedSignupsGrid" class="ac-sched-grid-signups"></div>
-                <div class="ac-sched-section-head is-rounds">
-                  <span>⚔️ Battle Round Reports (Wed–Fri • Auto +11h 20m)</span>
-                  <span>Discord + Chat</span>
-                </div>
-                <div id="champSchedRoundsGrid" class="ac-sched-grid-rounds"></div>
               </div>
-            </div>
 
-            <!-- Tab Content Area -->
-            <div>
-              ${mainContentHtml}
+              <!-- 3-Step Tab Selector -->
+              ${tabNavHtml}
+
+              <!-- Tab Content Area -->
+              <div>
+                ${mainContentHtml}
+              </div>
             </div>
 
           </div>
@@ -44176,6 +44163,42 @@ const views = {
         }
         window.champMissingNames = missingNames;
 
+        window.closeChampToolsMenu = () => {
+            const menu = document.getElementById('champToolsMenu');
+            const btn = document.getElementById('champToolsMenuBtn');
+            if (menu) menu.classList.remove('open');
+            if (btn) {
+                btn.classList.remove('open');
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        };
+
+        window.toggleChampToolsMenu = (ev) => {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            const menu = document.getElementById('champToolsMenu');
+            const btn = document.getElementById('champToolsMenuBtn');
+            if (!menu) return;
+            const willOpen = !menu.classList.contains('open');
+            menu.classList.toggle('open', willOpen);
+            if (btn) {
+                btn.classList.toggle('open', willOpen);
+                btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            }
+        };
+
+        if (window._champToolsOutsideHandler) {
+            document.removeEventListener('click', window._champToolsOutsideHandler);
+        }
+        window._champToolsOutsideHandler = (ev) => {
+            const menu = document.getElementById('champToolsMenu');
+            const btn = document.getElementById('champToolsMenuBtn');
+            if (!menu || !menu.classList.contains('open')) return;
+            if (!menu.contains(ev.target) && (!btn || !btn.contains(ev.target))) {
+                window.closeChampToolsMenu();
+            }
+        };
+        document.addEventListener('click', window._champToolsOutsideHandler);
+
         window.updateChampStatsUI = () => {
             let total = 0, yes = 0, no = 0;
             let missingList = [];
@@ -44183,7 +44206,7 @@ const views = {
             document.querySelectorAll('.champ-row').forEach(row => {
                 total++;
                 const isSigned = row.getAttribute('data-signed') === 'yes';
-                const pName = row.querySelector('.champ-name-cell')?.textContent || '';
+                const pName = row.querySelector('.champ-name-cell')?.textContent?.trim() || '';
                 if (isSigned) {
                     yes++;
                 } else {
@@ -44198,9 +44221,6 @@ const views = {
             const elYes = document.getElementById('champStatYes');
             const elNo = document.getElementById('champStatNo');
             const elPct = document.getElementById('champStatPct');
-            const elBtnAll = document.getElementById('champFilterBtnAll');
-            const elBtnYes = document.getElementById('champFilterBtnYes');
-            const elBtnNo = document.getElementById('champFilterBtnNo');
             const elMissingCount = document.getElementById('missingCountTitle');
             const elBtnNoCount = document.getElementById('btnNoCount');
             const elBtnYesCount = document.getElementById('btnYesCount');
@@ -44210,9 +44230,6 @@ const views = {
             if (elYes) elYes.textContent = yes;
             if (elNo) elNo.textContent = no;
             if (elPct) elPct.textContent = `${pct}%`;
-            if (elBtnAll) elBtnAll.textContent = `All (${total})`;
-            if (elBtnYes) elBtnYes.textContent = `Signed Up (${yes})`;
-            if (elBtnNo) elBtnNo.textContent = `Missing (${no})`;
             if (elBtnNoCount) elBtnNoCount.textContent = no;
             if (elBtnYesCount) elBtnYesCount.textContent = yes;
             if (elBtnTotalCount) elBtnTotalCount.textContent = total;
@@ -44254,6 +44271,20 @@ const views = {
             });
         };
 
+        const applyChampRowState = (row, btn, isSigned) => {
+            row.setAttribute('data-signed', isSigned ? 'yes' : 'no');
+            row.classList.toggle('is-done', isSigned);
+            row.classList.toggle('is-missed', !isSigned);
+            if (btn) {
+                btn.classList.toggle('is-on', isSigned);
+                btn.setAttribute('aria-checked', isSigned ? 'true' : 'false');
+                const sr = btn.querySelector('.sr-only');
+                if (sr) sr.textContent = isSigned ? 'YES' : 'NO';
+            }
+            const sub = row.querySelector('.champ-status-sub');
+            if (sub) sub.textContent = isSigned ? '✅ Signed Up' : '⏳ Pending';
+        };
+
         window.onChampToggle = async (gameId, btnElement) => {
             const btn = btnElement || (event && (event.currentTarget || event.target));
             if (!btn || btn.disabled) return;
@@ -44269,13 +44300,7 @@ const views = {
             const willSign = !wasSigned;
 
             btn.disabled = true;
-            row.setAttribute('data-signed', willSign ? 'yes' : 'no');
-            
-            btn.style.background = willSign ? '#10b981' : 'rgba(239,68,68,0.15)';
-            btn.style.color = willSign ? '#ffffff' : '#ef4444';
-            btn.style.border = willSign ? 'none' : '1px solid rgba(239,68,68,0.4)';
-            btn.style.boxShadow = willSign ? '0 2px 8px rgba(16,185,129,0.35)' : 'none';
-            btn.innerHTML = willSign ? '✅ YES' : '❌ NO';
+            applyChampRowState(row, btn, willSign);
 
             window.updateChampStatsUI();
             if (window.champCurrentFilter && window.champCurrentFilter !== 'all') {
@@ -44286,12 +44311,7 @@ const views = {
                 const ok = await window.toggleChampionshipStatus(gameId, willSign);
 
                 if (!ok) {
-                    row.setAttribute('data-signed', wasSigned ? 'yes' : 'no');
-                    btn.style.background = wasSigned ? '#10b981' : 'rgba(239,68,68,0.15)';
-                    btn.style.color = wasSigned ? '#ffffff' : '#ef4444';
-                    btn.style.border = wasSigned ? 'none' : '1px solid rgba(239,68,68,0.4)';
-                    btn.style.boxShadow = wasSigned ? '0 2px 8px rgba(16,185,129,0.35)' : 'none';
-                    btn.innerHTML = wasSigned ? '✅ YES' : '❌ NO';
+                    applyChampRowState(row, btn, wasSigned);
                     window.updateChampStatsUI();
                     if (window.champCurrentFilter && window.champCurrentFilter !== 'all') {
                         window.filterChampTable();
@@ -44300,19 +44320,14 @@ const views = {
                 }
             } catch (err) {
                 console.error("onChampToggle error:", err);
-                row.setAttribute('data-signed', wasSigned ? 'yes' : 'no');
-                btn.style.background = wasSigned ? '#10b981' : 'rgba(239,68,68,0.15)';
-                btn.style.color = wasSigned ? '#ffffff' : '#ef4444';
-                btn.style.border = wasSigned ? 'none' : '1px solid rgba(239,68,68,0.4)';
-                btn.style.boxShadow = wasSigned ? '0 2px 8px rgba(16,185,129,0.35)' : 'none';
-                btn.innerHTML = wasSigned ? '✅ YES' : '❌ NO';
+                applyChampRowState(row, btn, wasSigned);
                 window.updateChampStatsUI();
             } finally {
                 btn.disabled = false;
             }
         };
 
-        window.champCurrentFilter = 'no';
+        window.champCurrentFilter = 'all';
 
         window.toggleChampRosterTable = () => {
             const tableContainer = document.getElementById('champTableContainer');
@@ -44328,31 +44343,16 @@ const views = {
         window.setChampFilter = (filter) => {
             window.champCurrentFilter = filter;
             document.querySelectorAll('.champ-filter-btn').forEach(b => {
-                if (b.getAttribute('data-filter') === filter) {
-                    if (filter === 'no') {
-                        b.style.background = '#f59e0b';
-                        b.style.borderColor = '#f59e0b';
-                        b.style.boxShadow = '0 2px 8px rgba(245,158,11,0.3)';
-                    } else {
-                        b.style.background = 'var(--accent)';
-                        b.style.borderColor = 'var(--accent)';
-                        b.style.boxShadow = '0 2px 8px rgba(6,182,212,0.3)';
-                    }
-                    b.style.color = 'white';
-                } else {
-                    b.style.background = 'var(--bg-main)';
-                    b.style.borderColor = 'var(--border)';
-                    b.style.boxShadow = 'none';
-                    b.style.color = 'var(--text-main)';
-                }
+                const f = b.getAttribute('data-filter');
+                const active = f === filter;
+                b.classList.toggle('is-active', active);
+                b.classList.toggle('is-active-all', active && f === 'all');
+                b.classList.toggle('is-active-done', active && f === 'yes');
+                b.classList.toggle('is-active-missing', active && f === 'no');
             });
 
             const tableContainer = document.getElementById('champTableContainer');
-            if (tableContainer) {
-                tableContainer.style.display = 'block';
-                const toggleBtn = document.getElementById('btnToggleChampTable');
-                if (toggleBtn) toggleBtn.innerHTML = '🙈 Hide Roster List';
-            }
+            if (tableContainer) tableContainer.style.display = 'block';
             window.filterChampTable();
         };
 
@@ -44832,6 +44832,7 @@ const views = {
     if (document.querySelector('.navbar')) {
         document.querySelector('.navbar').style.display = 'none';
     }
+    document.body.classList.add('event-admin-active');
 
     try {
         window.polarTerrorsCache = null;
@@ -44912,19 +44913,19 @@ const views = {
         let percentDone = totalCount > 0 ? Math.round((yesCount / totalCount) * 100) : 0;
 
         let html = `
-        <div class="pt-admin-page">
+        <div class="pt-admin-page wos-admin-shell">
           ${window.renderEventAdminSwitcherBar('polar')}
-          <div class="pt-compact-header">
-            <div class="pt-header-left">
-              <button type="button" class="pt-back-btn" aria-label="Back to Admin" onclick="if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()">⬅️</button>
-              <h2 class="pt-header-title">🐻‍❄️ Polar Terrors</h2>
+          <div class="pt-compact-header wos-admin-header">
+            <div class="pt-header-left wos-admin-header__left">
+              <button type="button" class="pt-back-btn wos-admin-back" aria-label="Back to Admin" onclick="document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()">⬅️</button>
+              <h2 class="pt-header-title wos-admin-title">🐻‍❄️ Polar Terrors</h2>
             </div>
-            <div class="pt-header-right">
-              <div class="pt-progress-pill" title="Done / Total • Completion Rate">
+            <div class="pt-header-right wos-admin-header__right">
+              <div class="pt-progress-pill wos-admin-progress" title="Done / Total • Completion Rate">
                 <span id="pt-yes-count" style="color:#10b981;">${yesCount}</span>/<span id="pt-total-count">${totalCount}</span> • <span id="pt-percent" style="color:#38bdf8;">${percentDone}%</span><span id="pt-no-count" style="display:none;">${noCount}</span>
               </div>
-              <button type="button" id="ptToolsMenuBtn" class="pt-tools-btn" aria-label="Tools menu" aria-expanded="false" onclick="window.togglePtToolsMenu(event)">⋯</button>
-              <div id="ptToolsMenu" class="pt-tools-menu" role="menu">
+              <button type="button" id="ptToolsMenuBtn" class="pt-tools-btn wos-admin-tools-btn" aria-label="Tools menu" aria-expanded="false" onclick="window.togglePtToolsMenu(event)">⋯</button>
+              <div id="ptToolsMenu" class="pt-tools-menu wos-admin-tools-menu" role="menu">
                 <label id="ptShowAltsLabel" class="pt-tools-item" onclick="event.stopPropagation()" style="display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer; color:${window.ptShowAlts ? '#38bdf8' : 'var(--text-main)'};">
                   <span>🎭 Show Alts</span>
                   <input type="checkbox" id="ptShowAltsToggle" ${window.ptShowAlts ? 'checked' : ''} onchange="window.togglePtShowAlts(this.checked)" style="width:15px; height:15px; accent-color:#38bdf8; cursor:pointer;">
@@ -44943,26 +44944,26 @@ const views = {
             </div>
           </div>
 
-          <div class="pt-admin-body">
-            <div id="ptPostScheduleWrap" class="pt-sched-wrap">
-              <button type="button" id="ptPostScheduleBar" class="pt-sched-bar" aria-expanded="false" onclick="window.togglePtScheduleExpand && window.togglePtScheduleExpand()">
-                <span class="pt-sched-left">⏰ Next PT Post: <strong id="ptSchedNextLabel">...</strong></span>
-                <span class="pt-sched-right">
-                  <span id="ptSchedCountdown" class="pt-sched-countdown">...</span>
-                  <span id="ptSchedChevron" class="pt-sched-chev">▾</span>
+          <div class="pt-admin-body wos-admin-body">
+            <div id="ptPostScheduleWrap" class="pt-sched-wrap wos-sched-bar">
+              <button type="button" id="ptPostScheduleBar" class="pt-sched-bar wos-sched-bar__trigger" aria-expanded="false" onclick="window.togglePtScheduleExpand && window.togglePtScheduleExpand()">
+                <span class="pt-sched-left wos-sched-bar__left">⏰ Next PT Post: <strong id="ptSchedNextLabel">...</strong></span>
+                <span class="pt-sched-right wos-sched-bar__right">
+                  <span id="ptSchedCountdown" class="pt-sched-countdown wos-sched-bar__countdown">...</span>
+                  <span id="ptSchedChevron" class="pt-sched-chev wos-sched-bar__chev">▾</span>
                 </span>
               </button>
-              <div id="ptPostScheduleDrawer" class="pt-sched-drawer">
+              <div id="ptPostScheduleDrawer" class="pt-sched-drawer wos-sched-bar__drawer">
                 <div id="ptSchedSlotsGrid" class="pt-sched-grid"></div>
               </div>
             </div>
 
-            <div class="pt-control-bar">
-              <input type="text" id="ptSearch" class="pt-search-input" placeholder="🔍 Search chief..." onkeyup="window.filterPolarTerrorsTable()">
+            <div class="pt-control-bar wos-control-bar">
+              <input type="text" id="ptSearch" class="pt-search-input wos-search-input" placeholder="🔍 Search chief..." onkeyup="window.filterPolarTerrorsTable()">
               <button id="ptPostPipelineBtn" type="button" class="pt-post-btn" onclick="window.openPolarTerrorsPostPipeline()">📢 Post</button>
             </div>
 
-            <div id="ptActiveFilterChips" class="pt-active-chips">
+            <div id="ptActiveFilterChips" class="pt-active-chips wos-chip-bar">
               <button type="button" id="ptFilterAll" class="pt-chip pt-chip-btn is-active-all" onclick="window.setPtFilter('all')"><span id="ptRosterCountTitle">👥 All (${totalCount})</span></button>
               <button type="button" id="ptFilterMissing" class="pt-chip pt-chip-btn pt-chip-missing" onclick="window.setPtFilter(window.currentPtFilter === 'missing' ? 'all' : 'missing')">❌ ${noCount} Missing</button>
               <button type="button" id="ptFilterDone" class="pt-chip pt-chip-btn pt-chip-done" onclick="window.setPtFilter(window.currentPtFilter === 'done' ? 'all' : 'done')">✅ ${yesCount} Done</button>
@@ -45361,6 +45362,7 @@ const views = {
     if (document.querySelector('.navbar')) {
         document.querySelector('.navbar').style.display = 'none';
     }
+    document.body.classList.add('event-admin-active');
 
     try {
         const [btData, rosterData, altSets] = await Promise.all([
@@ -45425,92 +45427,69 @@ const views = {
         let percentSignedUp = totalCount > 0 ? Math.round((yesCount / totalCount) * 100) : 0;
 
         let html = `
-        <div style="background:var(--bg-main); min-height:100vh; font-family:var(--font-family); color:var(--text-main);">
-          <div style="background:linear-gradient(135deg, #10b981, #059669); padding:20px; box-shadow:0 2px 10px rgba(0,0,0,0.1); display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:100; flex-wrap:wrap; gap:12px;">
-            <div style="display:flex; align-items:center; gap:15px;">
-              <button onclick="views.beartrap()" style="background:rgba(255,255,255,0.2); border:none; color:#fff; cursor:pointer; font-size:16px; padding:8px 14px; border-radius:8px; transition:0.2s; font-weight:bold;">⬅ Back to Bear Trap</button>
-              <h2 style="margin:0; color:#fff; font-size:1.3em;">🐻 BT Donations Tracker</h2>
+        <div class="wos-admin-shell bt-admin-page">
+          ${window.renderEventAdminSwitcherBar('beartrap')}
+          <div class="wos-admin-header">
+            <div class="wos-admin-header__left">
+              <button type="button" class="wos-admin-back" aria-label="Back to Bear Trap" onclick="document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.beartrap()">⬅️</button>
+              <h2 class="wos-admin-title">🐻 Bear Trap Admin</h2>
             </div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <button onclick="window.showEventArchiveRestoreModal('bear_trap')" style="background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.4); color:#fff; cursor:pointer; font-size:13px; padding:8px 14px; border-radius:8px; font-weight:bold; transition:0.2s;">
-                ↩️ Restore Archive
-              </button>
-              <button onclick="window.archiveAndResetBearTrapCycle()" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(239,68,68,0.3); transition:0.2s;">
-                🔄 Archive & Reset Cycle
-              </button>
+            <div class="wos-admin-header__right">
+              <div class="wos-admin-progress" title="Donated / Total • Response Rate">
+                <span id="bt-yes-count" style="color:#10b981;">${yesCount}</span>/<span id="bt-total-count">${totalCount}</span> • <span id="bt-percent" style="color:#38bdf8;">${percentSignedUp}%</span><span id="bt-no-count" style="display:none;">${noCount}</span>
+              </div>
+              <button type="button" id="btToolsMenuBtn" class="wos-admin-tools-btn" aria-label="Bear Trap tools" aria-expanded="false" onclick="window.toggleBtToolsMenu(event)">⋯</button>
+              <div id="btToolsMenu" class="wos-admin-tools-menu" role="menu">
+                <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeBtToolsMenu(); window.copyBtMissingList()">📋 Copy Missing List</button>
+                <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeBtToolsMenu(); document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.beartrap()">📝 Multi-BT Donations</button>
+                <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeBtToolsMenu(); window.showEventArchiveRestoreModal('bear_trap')">↩️ Restore Archive</button>
+                <button type="button" class="wos-admin-tools-item is-danger" role="menuitem" onclick="window.closeBtToolsMenu(); window.archiveAndResetBearTrapCycle()">🔄 Archive &amp; Reset Cycle</button>
+              </div>
             </div>
           </div>
 
-          <div style="padding:25px; max-width:1600px; margin:0 auto;">
-
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:20px; margin-bottom:25px;">
-              <div class="card" style="text-align:center; padding:20px;">
-                <div style="font-size:13px; color:var(--text-muted); font-weight:bold; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px;">Donated (YES)</div>
-                <div style="font-size:32px; font-weight:bold; color:var(--success);" id="bt-yes-count">${yesCount}</div>
-              </div>
-              <div class="card" style="text-align:center; padding:20px;">
-                <div style="font-size:13px; color:var(--text-muted); font-weight:bold; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px;">Donated (NO)</div>
-                <div style="font-size:32px; font-weight:bold; color:var(--danger);" id="bt-no-count">${noCount}</div>
-              </div>
-              <div class="card" style="text-align:center; padding:20px;">
-                <div style="font-size:13px; color:var(--text-muted); font-weight:bold; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px;">Response Rate</div>
-                <div style="font-size:32px; font-weight:bold; color:var(--accent);" id="bt-percent">${percentSignedUp}%</div>
-              </div>
+          <div class="wos-admin-body">
+            <div class="wos-control-bar">
+              <input type="text" id="btSearch" class="wos-search-input" placeholder="🔍 Search chief..." onkeyup="window.filterBearTrapTable()">
+              <button type="button" class="wos-btn wos-btn--primary wos-btn--sm" onclick="window.copyBtMissingList()">📋 Copy</button>
             </div>
 
-            <div class="card">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:12px;">
-                <h3 style="margin:0; font-size:1.2em; color:var(--text-main);">Roster Status (${totalCount})</h3>
-                
-                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                  <!-- Filter Tabs -->
-                  <div id="btFilterToggle" style="display:inline-flex; background:var(--bg-main); border:1px solid var(--border); border-radius:8px; overflow:hidden; padding:3px;">
-                    <button onclick="window.setBtFilter('all', this)" class="bt-filter-btn active" style="border:none; padding:6px 12px; font-weight:bold; font-size:12px; cursor:pointer; background:var(--accent); color:#fff; border-radius:6px; transition:0.2s;">ALL</button>
-                    <button onclick="window.setBtFilter('missing', this)" class="bt-filter-btn" style="border:none; padding:6px 12px; font-weight:bold; font-size:12px; cursor:pointer; background:transparent; color:var(--text-muted); border-radius:6px; transition:0.2s;">❌ MISSING ONLY</button>
-                    <button onclick="window.setBtFilter('donated', this)" class="bt-filter-btn" style="border:none; padding:6px 12px; font-weight:bold; font-size:12px; cursor:pointer; background:transparent; color:var(--text-muted); border-radius:6px; transition:0.2s;">✅ DONATED ONLY</button>
-                  </div>
+            <div id="btFilterToggle" class="wos-chip-bar" style="margin-bottom:10px;">
+              <button type="button" id="btFilterAll" class="wos-chip bt-filter-btn is-active is-active-all" data-filter="all" onclick="window.setBtFilter('all', this)">All <span class="wos-chip__count" id="btChipAllCount">${totalCount}</span></button>
+              <button type="button" id="btFilterMissing" class="wos-chip bt-filter-btn is-missing" data-filter="missing" onclick="window.setBtFilter(window.currentBtFilter === 'missing' ? 'all' : 'missing', this)">Missing <span class="wos-chip__count" id="btChipMissingCount">${noCount}</span></button>
+              <button type="button" id="btFilterDone" class="wos-chip bt-filter-btn is-done" data-filter="donated" onclick="window.setBtFilter(window.currentBtFilter === 'donated' ? 'all' : 'donated', this)">Done <span class="wos-chip__count" id="btChipDoneCount">${yesCount}</span></button>
+            </div>
 
-                  <!-- Search Bar -->
-                  <input type="text" id="btSearch" placeholder="🔍 Search name..." onkeyup="window.filterBearTrapTable()" style="padding:7px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:13px; width:180px;">
+            <div id="btHiddenMemberPrompt" style="display:none; margin-bottom:10px;"></div>
 
-                  <!-- Copy Missing Button -->
-                  <button onclick="window.copyBtMissingList()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:7px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; display:flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(16,185,129,0.3);">
-                    📋 Copy Missing List
-                  </button>
-                </div>
-              </div>
-              <div id="btHiddenMemberPrompt" style="display:none; margin-bottom:12px;"></div>
-              <div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:collapse; min-width:500px;">
-                  <thead>
-                    <tr style="background:var(--bg-main); border-bottom:2px solid var(--border);">
-                      <th style="padding:12px; text-align:left; font-weight:bold; color:var(--text-muted); font-size:13px; text-transform:uppercase;">Chief Name</th>
-                      <th style="padding:12px; text-align:center; font-weight:bold; color:var(--text-muted); font-size:13px; text-transform:uppercase;">Donated</th>
-                      <th style="padding:12px; text-align:right; font-weight:bold; color:var(--text-muted); font-size:13px; text-transform:uppercase;">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody id="btTableBody">
-                    ${rosterList.map(p => {
-                       let gIdStr = (p.gameId && p.gameId.toString().trim()) ? p.gameId.toString().trim() : (p.tokenStatus?.gameId ? String(p.tokenStatus.gameId).trim() : (window.nameToIdMap?.[(p.name || '').toLowerCase()] || p.name || ''));
-                       let record = window.getEventRecord(btData, p);
-                       let isSignedUp = record ? Boolean(record.signedUp) : false;
-                       return `
-                       <tr class="bt-row" data-name="${escapeHTML(p.name.toLowerCase())}" style="border-bottom:1px solid var(--border);">
-                         <td style="padding:12px; font-weight:bold; color:var(--text-main);">${escapeHTML(p.name)}</td>
-                         <td style="padding:8px 12px; text-align:center;">
-                           <button onclick="window.onBtToggleSingle('${gIdStr}', this)" data-signed="${isSignedUp ? 'true' : 'false'}" style="border:none; padding:6px 14px; font-weight:bold; border-radius:20px; cursor:pointer; font-size:12px; transition:all 0.2s ease; background:${isSignedUp ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)'}; color:${isSignedUp ? '#10b981' : '#ef4444'}; border:1px solid ${isSignedUp ? '#10b981' : '#ef4444'};">
-                             ${isSignedUp ? '✅ Donated' : '❌ NO'}
-                           </button>
-                         </td>
-                         <td style="padding:12px; text-align:right;">
-                            <input type="number" placeholder="0" class="bt-donation-input" data-gid="${gIdStr}" onchange="window.onBtDonationChange('${gIdStr}', this.value)" style="width:80px; padding:8px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; text-align:center;">
-                         </td>
-                       </tr>
-                       `;
-                    }).join('')}
-                  </tbody>
-                </table>
-              </div>
+            <div id="btTableBody" class="wos-card-list">
+              ${rosterList.map(p => {
+                 let gIdStr = (p.gameId && p.gameId.toString().trim()) ? p.gameId.toString().trim() : (p.tokenStatus?.gameId ? String(p.tokenStatus.gameId).trim() : (window.nameToIdMap?.[(p.name || '').toLowerCase()] || p.name || ''));
+                 let record = window.getEventRecord(btData, p);
+                 let isSignedUp = record ? Boolean(record.signedUp) : false;
+                 return `
+                 <div class="wos-card bt-row ${isSignedUp ? 'is-done' : 'is-missed'}" data-name="${escapeHTML(p.name.toLowerCase())}" data-chief-display="${escapeHTML(p.name)}" data-gid="${escapeHTML(gIdStr)}" data-signed="${isSignedUp ? 'true' : 'false'}">
+                   <div class="wos-card__top">
+                     <div class="wos-card__lead">
+                       <div class="wos-card__title bt-chief-name">${escapeHTML(p.name)}</div>
+                     </div>
+                     <div class="wos-card__control">
+                       <button type="button" class="bt-status-toggle ${isSignedUp ? 'is-donated' : 'is-missing'}" onclick="window.onBtToggleSingle('${gIdStr}', this)" data-signed="${isSignedUp ? 'true' : 'false'}">
+                         ${isSignedUp ? '✅ Donated' : 'Missing'}
+                       </button>
+                     </div>
+                   </div>
+                   <div class="wos-card__pills is-flush" style="justify-content:space-between; width:100%;">
+                     <span class="wos-pill ${isSignedUp ? 'is-clean' : 'is-muted'} bt-status-sub">${isSignedUp ? 'Donator' : 'Pending'}</span>
+                     <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--wos-ink-muted, var(--text-muted)); font-weight:700;">
+                       <span>Spears</span>
+                       <input type="number" min="0" inputmode="numeric" placeholder="0" class="bt-donation-input bt-amount-input" data-gid="${escapeHTML(gIdStr)}" onchange="window.onBtDonationChange('${gIdStr}', this.value)" aria-label="Spears donated by ${escapeHTML(p.name)}">
+                     </label>
+                   </div>
+                 </div>
+                 `;
+              }).join('')}
+            </div>
           </div>
         </div>
         `;
@@ -45518,8 +45497,44 @@ const views = {
         app.innerHTML = html;
 
         window.btRosterList = rosterList; 
+
+        window.closeBtToolsMenu = () => {
+            const menu = document.getElementById('btToolsMenu');
+            const btn = document.getElementById('btToolsMenuBtn');
+            if (menu) menu.classList.remove('open');
+            if (btn) {
+                btn.classList.remove('open');
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        };
+
+        window.toggleBtToolsMenu = (ev) => {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            const menu = document.getElementById('btToolsMenu');
+            const btn = document.getElementById('btToolsMenuBtn');
+            if (!menu) return;
+            const willOpen = !menu.classList.contains('open');
+            menu.classList.toggle('open', willOpen);
+            if (btn) {
+                btn.classList.toggle('open', willOpen);
+                btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            }
+        };
+
+        if (window._btToolsOutsideHandler) {
+            document.removeEventListener('click', window._btToolsOutsideHandler);
+        }
+        window._btToolsOutsideHandler = (ev) => {
+            const menu = document.getElementById('btToolsMenu');
+            const btn = document.getElementById('btToolsMenuBtn');
+            if (!menu || !menu.classList.contains('open')) return;
+            if (!menu.contains(ev.target) && (!btn || !btn.contains(ev.target))) {
+                window.closeBtToolsMenu();
+            }
+        };
+        document.addEventListener('click', window._btToolsOutsideHandler);
         
-        // Asynchronously populate the donation inputs
+        // Asynchronously populate the Spears donation inputs
         setTimeout(async () => {
              try {
                 const donSnap = await get(ref(db, 'beartrap_donations'));
@@ -45538,85 +45553,94 @@ const views = {
                 }
              } catch(e) { console.error(e); }
         }, 500);
-        
-        window.onBtToggleSingle = async (gameId, btnElement) => {
-            const currentStatus = btnElement.getAttribute('data-signed') === 'true';
-            const newStatus = !currentStatus;
-            
-            btnElement.setAttribute('data-signed', newStatus ? 'true' : 'false');
-            btnElement.style.background = newStatus ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)';
-            btnElement.style.color = newStatus ? '#10b981' : '#ef4444';
-            btnElement.style.borderColor = newStatus ? '#10b981' : '#ef4444';
-            btnElement.innerHTML = newStatus ? '✅ Donated' : '❌ NO';
 
-            const ok = await window.toggleBearTrapStatus(gameId, newStatus);
-            if (!ok) {
-                if(window.showToast) window.showToast("Failed to sync to Firebase", "error");
-                btnElement.setAttribute('data-signed', currentStatus ? 'true' : 'false');
-                btnElement.style.background = currentStatus ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)';
-                btnElement.style.color = currentStatus ? '#10b981' : '#ef4444';
-                btnElement.style.borderColor = currentStatus ? '#10b981' : '#ef4444';
-                btnElement.innerHTML = currentStatus ? '✅ Donated' : '❌ NO';
-            } else {
-                let pData = await window.fetchBearTrapData();
-                let newYes = 0;
-                let newNo = 0;
-                let newMissing = [];
-                window.btRosterList.forEach(rp => {
-                    let st = window.getEventRecord(pData, rp);
-                    if (st && st.signedUp) newYes++;
-                    else {
-                        newNo++;
-                        newMissing.push(rp.name);
-                    }
-                });
-                
-                document.getElementById('bt-yes-count').textContent = newYes;
-                document.getElementById('bt-no-count').textContent = newNo;
-                document.getElementById('bt-percent').textContent = window.btRosterList.length > 0 ? Math.round((newYes / window.btRosterList.length) * 100) + '%' : '0%';
-                const missingEl = document.getElementById('bt-missing-names');
-                if (missingEl) {
-                  missingEl.textContent = newMissing.length > 0 ? newMissing.join(', ') : 'Everyone has donated! 🎉';
+        const applyBtRowVisual = (row, btn, isDonated) => {
+            if (btn) {
+                btn.setAttribute('data-signed', isDonated ? 'true' : 'false');
+                btn.classList.toggle('is-donated', isDonated);
+                btn.classList.toggle('is-missing', !isDonated);
+                btn.textContent = isDonated ? '✅ Donated' : 'Missing';
+            }
+            if (row) {
+                row.setAttribute('data-signed', isDonated ? 'true' : 'false');
+                row.classList.toggle('is-done', isDonated);
+                row.classList.toggle('is-missed', !isDonated);
+                const sub = row.querySelector('.bt-status-sub');
+                if (sub) {
+                    sub.textContent = isDonated ? 'Donator' : 'Pending';
+                    sub.classList.toggle('is-clean', isDonated);
+                    sub.classList.toggle('is-muted', !isDonated);
                 }
             }
         };
 
+        const recalcBtCountersFromDom = () => {
+            let newYes = 0, newNo = 0, newTotal = 0;
+            let newMissing = [];
+            document.querySelectorAll('.bt-row').forEach(r => {
+                newTotal++;
+                const btn = r.querySelector('[data-signed]');
+                const isSigned = btn ? btn.getAttribute('data-signed') === 'true' : r.getAttribute('data-signed') === 'true';
+                if (isSigned) newYes++;
+                else {
+                    newNo++;
+                    const dName = r.getAttribute('data-chief-display') || r.querySelector('.bt-chief-name')?.textContent?.trim();
+                    if (dName) newMissing.push(dName);
+                }
+            });
+            const pct = newTotal > 0 ? Math.round((newYes / newTotal) * 100) + '%' : '0%';
+            const yesEl = document.getElementById('bt-yes-count');
+            const noEl = document.getElementById('bt-no-count');
+            const totalEl = document.getElementById('bt-total-count');
+            const pctEl = document.getElementById('bt-percent');
+            const cAll = document.getElementById('btChipAllCount');
+            const cMiss = document.getElementById('btChipMissingCount');
+            const cDone = document.getElementById('btChipDoneCount');
+            if (yesEl) yesEl.textContent = newYes;
+            if (noEl) noEl.textContent = newNo;
+            if (totalEl) totalEl.textContent = newTotal;
+            if (pctEl) pctEl.textContent = pct;
+            if (cAll) cAll.textContent = newTotal;
+            if (cMiss) cMiss.textContent = newNo;
+            if (cDone) cDone.textContent = newYes;
+            const missingEl = document.getElementById('bt-missing-names');
+            if (missingEl) {
+                missingEl.textContent = newMissing.length > 0 ? newMissing.join(', ') : 'Everyone has donated! 🎉';
+            }
+        };
+        
+        window.onBtToggleSingle = async (gameId, btnElement) => {
+            const currentStatus = btnElement.getAttribute('data-signed') === 'true';
+            const newStatus = !currentStatus;
+            const row = btnElement.closest('.bt-row');
+            
+            applyBtRowVisual(row, btnElement, newStatus);
+            recalcBtCountersFromDom();
+            window.filterBearTrapTable();
+
+            const ok = await window.toggleBearTrapStatus(gameId, newStatus);
+            if (!ok) {
+                if(window.showToast) window.showToast("Failed to sync to Firebase", "error");
+                applyBtRowVisual(row, btnElement, currentStatus);
+                recalcBtCountersFromDom();
+                window.filterBearTrapTable();
+            } else {
+                recalcBtCountersFromDom();
+            }
+        };
+
         window.onBtToggle = async (gameId, willSign, btnElement) => {
-            const container = btnElement.parentElement;
-            const buttons = container.querySelectorAll('button');
-            
-            buttons[0].style.background = willSign ? 'var(--success)' : 'transparent';
-            buttons[0].style.color = willSign ? '#fff' : 'var(--text-muted)';
-            
-            buttons[1].style.background = !willSign ? 'var(--danger)' : 'transparent';
-            buttons[1].style.color = !willSign ? '#fff' : 'var(--text-muted)';
+            const row = btnElement ? btnElement.closest('.bt-row') : document.querySelector(`.bt-row[data-gid="${gameId}"]`);
+            const toggleBtn = row ? row.querySelector('button[data-signed]') : btnElement;
+            const prevStatus = toggleBtn ? toggleBtn.getAttribute('data-signed') === 'true' : !willSign;
+            applyBtRowVisual(row, toggleBtn, willSign);
+            recalcBtCountersFromDom();
 
             const ok = await window.toggleBearTrapStatus(gameId, willSign);
             if (!ok) {
                 if(window.showToast) window.showToast("Failed to sync to Firebase", "error");
-                buttons[0].style.background = !willSign ? 'var(--success)' : 'transparent';
-                buttons[0].style.color = !willSign ? '#fff' : 'var(--text-muted)';
-                buttons[1].style.background = willSign ? 'var(--danger)' : 'transparent';
-                buttons[1].style.color = willSign ? '#fff' : 'var(--text-muted)';
-            } else {
-                let pData = await window.fetchBearTrapData();
-                let newYes = 0;
-                let newNo = 0;
-                let newMissing = [];
-                window.btRosterList.forEach(rp => {
-                    let st = window.getEventRecord(pData, rp);
-                    if (st && st.signedUp) newYes++;
-                    else {
-                        newNo++;
-                        newMissing.push(rp.name);
-                    }
-                });
-                
-                document.getElementById('bt-yes-count').textContent = newYes;
-                document.getElementById('bt-no-count').textContent = newNo;
-                document.getElementById('bt-percent').textContent = window.btRosterList.length > 0 ? Math.round((newYes / window.btRosterList.length) * 100) + '%' : '0%';
-                
-                // updated stats
+                applyBtRowVisual(row, toggleBtn, prevStatus);
+                recalcBtCountersFromDom();
             }
         };
 
@@ -45628,13 +45652,13 @@ const views = {
             const container = document.getElementById('btFilterToggle');
             if (container) {
                 container.querySelectorAll('.bt-filter-btn').forEach(b => {
-                    b.style.background = 'transparent';
-                    b.style.color = 'var(--text-muted)';
+                    const f = b.getAttribute('data-filter');
+                    const active = f === filterType;
+                    b.classList.toggle('is-active', active);
+                    b.classList.toggle('is-active-all', active && f === 'all');
+                    b.classList.toggle('is-active-missing', active && f === 'missing');
+                    b.classList.toggle('is-active-done', active && f === 'donated');
                 });
-            }
-            if (btnEl) {
-                btnEl.style.background = 'var(--accent)';
-                btnEl.style.color = '#fff';
             }
             window.filterBearTrapTable();
         };
@@ -45642,11 +45666,14 @@ const views = {
         window.filterBearTrapTable = () => {
             const q = (document.getElementById('btSearch')?.value || '').toLowerCase().trim();
             const filter = window.currentBtFilter || 'all';
+            const visibleGids = new Set();
             
             document.querySelectorAll('.bt-row').forEach(row => {
                 const name = row.getAttribute('data-name') || '';
+                const gid = row.getAttribute('data-gid') || '';
+                if (gid) visibleGids.add(gid);
                 const btn = row.querySelector('[data-signed]');
-                const isSigned = btn ? btn.getAttribute('data-signed') === 'true' : false;
+                const isSigned = btn ? btn.getAttribute('data-signed') === 'true' : row.getAttribute('data-signed') === 'true';
                 
                 let matchesSearch = !q || name.includes(q);
                 let matchesFilter = true;
@@ -45655,16 +45682,24 @@ const views = {
                 
                 row.style.display = (matchesSearch && matchesFilter) ? '' : 'none';
             });
+            if (typeof window.renderHiddenEventMemberPrompt === 'function') {
+                window.renderHiddenEventMemberPrompt('btHiddenMemberPrompt', q, {
+                    eventKey: 'beartrap',
+                    rosterData: window._btLastRosterData,
+                    altSets: window._btLastAltSets,
+                    visibleGidsSet: visibleGids
+                });
+            }
         };
 
         window.copyBtMissingList = () => {
             let missingList = [];
             document.querySelectorAll('.bt-row').forEach(row => {
                 const btn = row.querySelector('[data-signed]');
-                const isSigned = btn ? btn.getAttribute('data-signed') === 'true' : false;
+                const isSigned = btn ? btn.getAttribute('data-signed') === 'true' : row.getAttribute('data-signed') === 'true';
                 if (!isSigned) {
-                    const nameCell = row.cells[0];
-                    if (nameCell) missingList.push(nameCell.innerText.trim());
+                    const nameText = row.getAttribute('data-chief-display') || row.querySelector('.bt-chief-name')?.textContent?.trim() || '';
+                    if (nameText) missingList.push(nameText);
                 }
             });
             const text = missingList.length > 0 ? missingList.join(', ') : 'Everyone has donated! 🎉';
@@ -45680,21 +45715,16 @@ const views = {
                 await window.autoSyncBtSignup(gameId);
                 const inputEl = document.querySelector(`.bt-donation-input[data-gid="${gameId}"]`);
                 if (inputEl) {
-                    const row = inputEl.closest('tr');
+                    const row = inputEl.closest('.bt-row');
                     const btn = row ? row.querySelector('button[data-signed]') : null;
-                    if (btn) {
-                        btn.setAttribute('data-signed', 'true');
-                        btn.style.background = 'rgba(16,185,129,0.15)';
-                        btn.style.color = '#10b981';
-                        btn.style.borderColor = '#10b981';
-                        btn.innerHTML = '✅ Donated';
-                    }
+                    applyBtRowVisual(row, btn, true);
+                    recalcBtCountersFromDom();
                 }
             }
             if (ok) {
-                if (window.showToast) window.showToast("Saved donation!", "success");
+                if (window.showToast) window.showToast("Saved spears donation!", "success");
             } else {
-                if (window.showToast) window.showToast("Error saving donation", "error");
+                if (window.showToast) window.showToast("Error saving spears donation", "error");
             }
         };
 
@@ -45727,6 +45757,7 @@ const views = {
     if (document.querySelector('.navbar')) {
         document.querySelector('.navbar').style.display = 'none';
     }
+    document.body.classList.add('event-admin-active');
 
     try {
         window.mercenaryCache = null;
@@ -45827,200 +45858,183 @@ const views = {
         const activeMercTab = window._mercAdminActiveTab === 'roster' ? 'roster' : 'deck';
         window._mercAdminActiveTab = activeMercTab;
 
-        let html = `
-          <div style="display:flex; flex-direction:column; gap:16px; max-width:960px; margin:0 auto; padding-bottom:40px; animation: fadeIn 0.3s ease;">
-            ${window.renderEventAdminSwitcherBar('mercenary')}
-            
-            <!-- Compact Top Strip (Title + Slim Inline Stat Pills + Unified Tools Dropdown) -->
-            <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:14px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; position:relative; z-index:30;">
-              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <button type="button" onclick="if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:7px 12px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:12px; display:inline-flex; align-items:center; gap:5px; transition:0.2s;" title="Back to Admin">
-                  ⬅️ Back
-                </button>
-                <h2 style="margin:0; color:var(--text-main); font-size:19px; font-weight:800; display:flex; align-items:center; gap:8px;">
-                  ⚔️ Mercenary Prestige Tracker
-                </h2>
-                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span style="background:rgba(148,163,184,0.14); border:1px solid rgba(148,163,184,0.28); color:var(--text-main); padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;"><span id="mercStatTotal">${totalCount}</span> Roster</span>
-                  <span style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.35); color:#f87171; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;"><span id="mercStatPush">${needsPushCount}</span> Push</span>
-                  <span style="background:rgba(234,179,8,0.14); border:1px solid rgba(234,179,8,0.35); color:#facc15; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;"><span id="mercStatYes">${yesCount}</span> Done</span>
-                  <span style="background:rgba(59,130,246,0.14); border:1px solid rgba(59,130,246,0.35); color:#60a5fa; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;"><span id="mercStatPct">${percentSignedUp}%</span></span>
-                </div>
-              </div>
+        const getMercDiffPillClass = (diff) => {
+            if (!diff) return 'is-muted';
+            if (diff === 'Nightmare') return 'is-gold';
+            if (diff === 'Insane') return 'is-missed';
+            if (diff === 'Hard') return 'is-role';
+            return 'is-accent';
+        };
 
-              <div style="position:relative;">
-                <button id="mercToolsBtn" type="button" onclick="window.toggleMercToolsMenu(event)" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:8px 14px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
-                  ⚙️ Tools ▾
-                </button>
-                <div id="mercToolsMenu" onclick="event.stopPropagation()" style="display:none; position:absolute; right:0; top:calc(100% + 8px); width:min(90vw, 400px); max-height:80vh; overflow-y:auto; background:var(--card-bg, #111827); border:1px solid rgba(34,211,238,0.35); border-radius:14px; padding:14px; box-shadow:0 20px 44px rgba(0,0,0,0.65); z-index:999; box-sizing:border-box;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
-                    <span style="font-size:12px; font-weight:800; color:#22d3ee; text-transform:uppercase; letter-spacing:0.04em;">⚙️ Tracker Tools</span>
-                    <button type="button" onclick="window.closeMercToolsMenu()" style="background:transparent; border:none; color:var(--text-muted); font-size:14px; cursor:pointer; padding:2px 6px;">✕</button>
+        let html = `
+          <div class="wos-admin-shell merc-admin-page">
+            ${window.renderEventAdminSwitcherBar('mercenary')}
+
+            <div class="wos-admin-header">
+              <div class="wos-admin-header__left">
+                <button type="button" class="wos-admin-back" aria-label="Back to Admin" onclick="document.body.classList.remove('event-admin-active'); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()">⬅️</button>
+                <h2 class="wos-admin-title">⚔️ Mercenary Admin</h2>
+              </div>
+              <div class="wos-admin-header__right">
+                <div class="wos-admin-progress" title="Done / Total • Completion Rate">
+                  <span id="mercStatYes" style="color:#10b981;">${yesCount}</span>/<span id="mercStatTotal">${totalCount}</span> • <span id="mercStatPct" style="color:#38bdf8;">${percentSignedUp}%</span><span id="mercStatPush" style="display:none;">${needsPushCount}</span>
+                </div>
+                <button id="mercToolsBtn" type="button" class="wos-admin-tools-btn" aria-label="Mercenary tools" aria-expanded="false" onclick="window.toggleMercToolsMenu(event)">⋯</button>
+                <div id="mercToolsMenu" class="wos-admin-tools-menu" onclick="event.stopPropagation()" style="display:none; width:min(90vw, 380px); max-height:80vh; overflow-y:auto; padding:12px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--wos-border, var(--border));">
+                    <span style="font-size:12px; font-weight:800; color:var(--wos-accent, #22d3ee); text-transform:uppercase; letter-spacing:0.04em;">⚙️ Tracker Tools</span>
+                    <button type="button" onclick="window.closeMercToolsMenu()" style="background:transparent; border:none; color:var(--wos-ink-muted, var(--text-muted)); font-size:14px; cursor:pointer; padding:2px 6px;">✕</button>
                   </div>
 
                   <div style="display:flex; flex-direction:column; gap:10px;">
                     <!-- 1. Set All Initiation Phase -->
-                    <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px;">
-                      <span style="font-size:12px; font-weight:bold; color:var(--text-main);">⚡ Set All Initiation Phase</span>
+                    <div style="background:var(--bg-main); border:1px solid var(--wos-border, var(--border)); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px;">
+                      <span style="font-size:12px; font-weight:700; color:var(--wos-ink, var(--text-main));">⚡ Set All Initiation Phase</span>
                       <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                        <select id="mercBatchPhaseSelect" style="flex:1; min-width:160px; background:var(--card-bg); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:12px; font-weight:bold; cursor:pointer;">
+                        <select id="mercBatchPhaseSelect" class="merc-phase-select" style="flex:1; min-width:150px;">
                           <option value="">-- Select Phase to Apply --</option>
                           ${window.MERCENARY_PHASES.map(ph => `<option value="${escapeHTML(ph)}">${escapeHTML(ph)}</option>`).join('')}
                         </select>
-                        <button id="mercApplyBatchPhaseBtn" type="button" onclick="window.applyBatchMercenaryPhase()" style="background:linear-gradient(135deg, #3b82f6, #2563eb); color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer;">
-                          Apply to All
-                        </button>
+                        <button id="mercApplyBatchPhaseBtn" type="button" class="wos-btn wos-btn--primary wos-btn--sm" onclick="window.applyBatchMercenaryPhase()">Apply to All</button>
                       </div>
                     </div>
 
                     <!-- 2. Auto-Fill from Tracker -->
-                    <button id="mercAutoFillBtn" type="button" onclick="window.autoFillBossProgressFromTracker()" style="width:100%; text-align:left; background:rgba(59,130,246,0.14); border:1px solid rgba(59,130,246,0.35); color:#60a5fa; padding:9px 12px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:12.5px; display:flex; align-items:center; justify-content:space-between;">
+                    <button id="mercAutoFillBtn" type="button" class="wos-admin-tools-item" onclick="window.autoFillBossProgressFromTracker()" style="justify-content:space-between;">
                       <span>⚡ Auto-Fill from Tracker</span>
-                      <span style="font-size:11px; opacity:0.8;">Sync 5 bosses</span>
+                      <span style="font-size:11px; opacity:0.75;">Sync 5 bosses</span>
                     </button>
 
                     <!-- 3. Manual Boss Override -->
                     ${window.renderMercenaryManualBossOverrideHtml(bossProgressData)}
 
                     <!-- 4. Copy Incomplete List -->
-                    <button id="mercCopyIncompleteBtn" type="button" onclick="window.copyMissingMercenaryList()" style="width:100%; text-align:left; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; padding:9px 12px; border-radius:9px; font-weight:bold; cursor:pointer; font-size:12.5px; display:flex; align-items:center; justify-content:space-between;">
+                    <button id="mercCopyIncompleteBtn" type="button" class="wos-admin-tools-item" onclick="window.copyMissingMercenaryList()" style="justify-content:space-between;">
                       <span>📋 Copy Incomplete List</span>
                       <span id="mercMissingCountTitle" style="font-size:11px;">(${missingNames.length})</span>
                     </button>
 
                     <!-- 5 & 6. Restore Archive + Reset -->
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; padding-top:4px; border-top:1px solid var(--border);">
-                      <button type="button" onclick="window.closeMercToolsMenu(); window.showEventArchiveRestoreModal('mercenary_prestige')" style="background:var(--bg-main); color:var(--text-main); border:1px solid var(--accent); padding:8px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">
-                        ↩️ Restore Archive
-                      </button>
-                      <button id="mercToolsResetBtn" type="button" onclick="window.showResetAndArchiveMercenaryModal()" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:white; border:none; padding:8px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px;">
-                        🔄 Reset
-                      </button>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; padding-top:6px; border-top:1px solid var(--wos-border, var(--border));">
+                      <button type="button" class="wos-btn wos-btn--ghost wos-btn--sm" onclick="window.closeMercToolsMenu(); window.showEventArchiveRestoreModal('mercenary_prestige')">↩️ Restore Archive</button>
+                      <button id="mercToolsResetBtn" type="button" class="wos-btn wos-btn--danger wos-btn--sm" onclick="window.showResetAndArchiveMercenaryModal()">🔄 Reset</button>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- 2-Tab Switcher -->
-            <div style="display:flex; gap:18px; border-bottom:1px solid var(--border); padding:0 4px; overflow-x:auto;">
-              <button id="mercAdminTabDeck" type="button" onclick="window.switchMercAdminTab('deck')" style="background:transparent; border:none; border-bottom:2px solid ${activeMercTab === 'deck' ? '#22d3ee' : 'transparent'}; color:${activeMercTab === 'deck' ? 'var(--text-main)' : 'var(--text-muted)'}; padding:10px 4px; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap; transition:0.2s;">
-                🎖️ Boss Command Deck (${unlockedBossCount}/5 Unlocked)
-              </button>
-              <button id="mercAdminTabRoster" type="button" onclick="window.switchMercAdminTab('roster')" style="background:transparent; border:none; border-bottom:2px solid ${activeMercTab === 'roster' ? '#22d3ee' : 'transparent'}; color:${activeMercTab === 'roster' ? 'var(--text-main)' : 'var(--text-muted)'}; padding:10px 4px; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap; transition:0.2s;">
-                📋 Chief Roster (<span id="mercTabRosterCount">${totalCount}</span>)
-              </button>
-            </div>
-
-            <!-- Tab 1 Panel: Boss Command Deck -->
-            <div id="mercTabPanelDeck" style="display:${activeMercTab === 'deck' ? 'flex' : 'none'}; flex-direction:column; gap:14px;">
-              ${window.renderMercenaryBossCommandDeckHtml(bossProgressData, true, { hideAdminTools: true })}
-              <button type="button" onclick="window.switchMercAdminTab('roster')" style="width:100%; text-align:left; background:rgba(15,23,42,0.55); border:1px solid var(--border); border-radius:12px; padding:12px 16px; color:var(--text-muted); font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px;">
-                <span>📋 Switch to <b style="color:#60a5fa;">Chief Roster</b> tab for instant search, <b style="color:#22d3ee;">Mains/All</b> toggle, and 1-tap milestone table</span>
-                <span style="color:#22d3ee; font-weight:bold;">→</span>
-              </button>
-            </div>
-
-            <!-- Tab 2 Panel: Chief Roster -->
-            <div id="mercTabPanelRoster" style="display:${activeMercTab === 'roster' ? 'flex' : 'none'}; flex-direction:column; gap:14px;">
-
-            <!-- Search & Filter Controls -->
-            <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:16px; display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-              <div style="position:relative; flex:1; min-width:200px;">
-                <input type="text" id="mercSearchInput" placeholder="🔍 Filter player name..." style="width:100%; box-sizing:border-box; padding:10px 34px 10px 14px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:14px;" onkeyup="window.filterMercTable(true)" onkeydown="if(event.key==='Escape'){ window.clearMercSearch(); }">
-                <button id="mercClearSearchBtn" onclick="window.clearMercSearch()" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer; font-weight:bold; font-size:16px; padding:4px 6px; line-height:1;" title="Clear search">✕</button>
-              </div>
-
-              <!-- Dual Mode Switcher: Mains Only (Showdown Alignment) vs All Roster -->
-              <div style="display:inline-flex; background:var(--bg-main); padding:3px; border-radius:10px; border:1px solid var(--border); gap:4px;">
-                <button id="mercModeBtnMains" onclick="window.setMercRosterMode('mains')" style="${window.mercRosterMode === 'mains' ? 'background:linear-gradient(135deg, #3b82f6, #2563eb); color:#fff;' : 'background:transparent; color:var(--text-muted);'} border:none; padding:7px 13px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;" title="Show main chiefs and alts who are actively participating (Showdown aligned)">
-                  ⭐ Mains Only
+            <div class="wos-admin-body">
+              <!-- Unclipped 2-Tab Grid Switcher -->
+              <div class="wos-chip-bar" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
+                <button id="mercAdminTabDeck" type="button" class="wos-chip ${activeMercTab === 'deck' ? 'is-active is-active-all' : ''}" onclick="window.switchMercAdminTab('deck')" style="justify-content:center;">
+                  🎖️ Boss Deck (${unlockedBossCount}/5)
                 </button>
-                <button id="mercModeBtnAll" onclick="window.setMercRosterMode('all')" style="${window.mercRosterMode === 'all' ? 'background:linear-gradient(135deg, #3b82f6, #2563eb); color:#fff;' : 'background:transparent; color:var(--text-muted);'} border:none; padding:7px 13px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;" title="Show all registered alliance characters including secondary alts">
-                  👥 All (${rosterList.length})
+                <button id="mercAdminTabRoster" type="button" class="wos-chip ${activeMercTab === 'roster' ? 'is-active is-active-all' : ''}" onclick="window.switchMercAdminTab('roster')" style="justify-content:center;">
+                  📋 Chief Roster (<span id="mercTabRosterCount">${totalCount}</span>)
                 </button>
               </div>
-              
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button id="mercFilterBtnAll" class="merc-filter-btn active" data-filter="all" onclick="window.setMercFilter('all')" style="padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--accent); color:white; font-weight:bold; cursor:pointer; font-size:13px;">All (${totalCount})</button>
-                <button id="mercFilterBtnPush" class="merc-filter-btn" data-filter="push" onclick="window.setMercFilter('push')" style="padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; cursor:pointer; font-size:13px;">🔥 Needs Push (${needsPushCount})</button>
-                <button id="mercFilterBtnYes" class="merc-filter-btn" data-filter="yes" onclick="window.setMercFilter('yes')" style="padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-weight:bold; cursor:pointer; font-size:13px;">★ Completed 25 (${yesCount})</button>
-              </div>
-              <div id="mercHiddenMemberPrompt" style="display:none; width:100%;"></div>
-            </div>
 
-            <!-- Roster Table with 1-Tap Milestone Pills -->
-            <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; overflow-x:auto;">
-              <table style="width:100%; border-collapse:collapse; text-align:left; font-size:14px; min-width:680px;">
-                <thead>
-                  <tr style="background:var(--bg-main); border-bottom:1px solid var(--border); color:var(--text-muted); font-size:12px; text-transform:uppercase;">
-                    <th style="padding:12px 20px;">Chief Name</th>
-                    <th style="padding:12px 10px;">Initiation Phase</th>
-                    <th style="padding:12px 10px;">Difficulty Tier</th>
-                    <th style="padding:12px 20px; text-align:right;">Scout Milestone</th>
-                  </tr>
-                </thead>
-                <tbody id="mercTableBody">
-                  ${rosterList.map(p => {
+              <!-- Tab 1 Panel: Boss Command Deck -->
+              <div id="mercTabPanelDeck" style="display:${activeMercTab === 'deck' ? 'flex' : 'none'}; flex-direction:column; gap:12px;">
+                ${window.renderMercenaryBossCommandDeckHtml(bossProgressData, true, { hideAdminTools: true })}
+                <button type="button" class="wos-card" onclick="window.switchMercAdminTab('roster')" style="cursor:pointer; flex-direction:row; align-items:center; justify-content:space-between; text-align:left;">
+                  <span style="font-size:13px; color:var(--wos-ink-muted, var(--text-muted));">📋 Switch to <strong style="color:var(--wos-accent, #60a5fa);">Chief Roster</strong> for tap-to-edit milestones</span>
+                  <span style="color:var(--wos-accent, #22d3ee); font-weight:800;">→</span>
+                </button>
+              </div>
+
+              <!-- Tab 2 Panel: Chief Roster -->
+              <div id="mercTabPanelRoster" style="display:${activeMercTab === 'roster' ? 'flex' : 'none'}; flex-direction:column; gap:10px;">
+                <!-- Search + Mains/All Control Bar -->
+                <div class="wos-control-bar">
+                  <div style="position:relative; flex:1; min-width:0;">
+                    <input type="text" id="mercSearchInput" class="wos-search-input" placeholder="🔍 Search..." style="width:100%; padding-right:32px; box-sizing:border-box;" onkeyup="window.filterMercTable(true)" onkeydown="if(event.key==='Escape'){ window.clearMercSearch(); }">
+                    <button id="mercClearSearchBtn" type="button" onclick="window.clearMercSearch()" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--wos-ink-muted, var(--text-muted)); cursor:pointer; font-weight:bold; font-size:14px; padding:4px;" title="Clear search">✕</button>
+                  </div>
+                  <div style="display:inline-flex; gap:4px; flex-shrink:0;">
+                    <button id="mercModeBtnMains" type="button" class="wos-chip ${window.mercRosterMode === 'mains' ? 'is-active is-active-all' : ''}" onclick="window.setMercRosterMode('mains')" title="Mains & participating alts">⭐ Mains</button>
+                    <button id="mercModeBtnAll" type="button" class="wos-chip ${window.mercRosterMode === 'all' ? 'is-active is-active-all' : ''}" onclick="window.setMercRosterMode('all')" title="All registered characters">👥 ${rosterList.length}</button>
+                  </div>
+                </div>
+
+                <!-- Filter Chips -->
+                <div class="wos-chip-bar">
+                  <button id="mercFilterBtnAll" type="button" class="wos-chip merc-filter-btn is-active is-active-all" data-filter="all" onclick="window.setMercFilter('all')">All <span class="wos-chip__count" id="mercChipAllCount">${totalCount}</span></button>
+                  <button id="mercFilterBtnPush" type="button" class="wos-chip merc-filter-btn is-missing" data-filter="push" onclick="window.setMercFilter('push')">Missing <span class="wos-chip__count" id="mercChipPushCount">${needsPushCount}</span></button>
+                  <button id="mercFilterBtnYes" type="button" class="wos-chip merc-filter-btn is-done" data-filter="yes" onclick="window.setMercFilter('yes')">Done <span class="wos-chip__count" id="mercChipYesCount">${yesCount}</span></button>
+                </div>
+                <div id="mercHiddenMemberPrompt" style="display:none; width:100%;"></div>
+
+                <!-- Sleek 2-Line Cards + Tap-to-Expand Inline Editor -->
+                <div id="mercTableBody" class="wos-card-list">
+                  ${rosterList.map((p, idx) => {
                       let gIdStr = (p.gameId && p.gameId.toString().trim()) ? p.gameId.toString().trim() : (p.name ? p.name.toLowerCase().replace(/[^a-z0-9]/g, '_') : '');
                       let record = (window.getEventRecord ? window.getEventRecord(mercenaryData, p) : null) || mercenaryData[gIdStr] || (p.name ? mercenaryData[p.name] : {}) || {};
                       let isDone = record && record.signedUp;
                       let scoutLvl = (record && record.scoutLevel !== undefined) ? parseInt(record.scoutLevel) || 0 : (isDone ? 25 : 0);
                       let currentPhase = (record && record.phase) ? record.phase : "";
                       let currentDiff = (record && record.difficulty) ? record.difficulty : "";
+                      let isComplete = (scoutLvl >= 25 || isDone);
+                      let shortPhase = currentPhase ? currentPhase.replace(/\s*Initiation$/i, '') : 'No Phase';
                       const isRowHidden = (window.mercRosterMode === 'mains' && p.isAlt && !p.showInEvents && !p.hasParticipation);
                       return `
-                        <tr class="merc-row" data-name="${escapeHTML((p.name || '').toLowerCase())}" data-gid="${gIdStr}" data-signed="${(scoutLvl >= 25 || isDone) ? 'yes' : 'no'}" data-scout-level="${scoutLvl}" data-is-alt="${p.isAlt ? 'true' : 'false'}" data-show-in-events="${p.showInEvents ? 'true' : 'false'}" data-has-participation="${p.hasParticipation ? 'true' : 'false'}" style="border-bottom:1px solid var(--border); ${isRowHidden ? 'display:none;' : ''}">
-                          <td class="merc-name-cell" style="padding:14px 20px; font-weight:bold; color:var(--text-main); font-size:15px;">
-                            <span class="merc-chief-name">${escapeHTML(p.name)}</span>${p.isAlt ? `<span style="background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.3); font-size:10px; padding:2px 6px; border-radius:6px; margin-left:6px; font-weight:bold;" title="Linked Alt Account">ALT</span>` : ''}
-                          </td>
-                          <td style="padding:14px 10px;">
-                            <select id="merc_phase_${gIdStr}" onchange="window.onMercTierChange('${gIdStr}')" style="background:var(--bg-main); color:${currentPhase ? 'var(--text-main)' : 'var(--text-muted)'}; border:1px solid ${currentPhase ? 'var(--border)' : 'rgba(239,68,68,0.35)'}; border-radius:6px; padding:6px 10px; font-size:12px; font-weight:bold; cursor:pointer;">
+                        <div class="wos-card merc-row ${isComplete ? 'is-done' : 'is-missed'}" data-name="${escapeHTML((p.name || '').toLowerCase())}" data-gid="${escapeHTML(gIdStr)}" data-signed="${isComplete ? 'yes' : 'no'}" data-scout-level="${scoutLvl}" data-is-alt="${p.isAlt ? 'true' : 'false'}" data-show-in-events="${p.showInEvents ? 'true' : 'false'}" data-has-participation="${p.hasParticipation ? 'true' : 'false'}" onclick="window.toggleMercCardExpand('${gIdStr}', event)" style="${isRowHidden ? 'display:none;' : ''} cursor:pointer;">
+                          <div class="wos-card__top">
+                            <div class="wos-card__lead">
+                              <span class="wos-card__rank merc-rank-badge">${idx + 1}</span>
+                              <span class="wos-card__title merc-name-cell"><span class="merc-chief-name">${escapeHTML(p.name)}</span>${p.isAlt ? ' <span class="wos-pill is-role">ALT</span>' : ''}</span>
+                              <span class="wos-pill ${isComplete ? 'is-gold' : (scoutLvl > 0 ? 'is-accent' : 'is-muted')} merc-lv-pill">LV ${scoutLvl}</span>
+                            </div>
+                            <div class="wos-card__control">
+                              <span class="merc-expand-chev" aria-hidden="true" style="font-size:13px; color:var(--wos-ink-muted, var(--text-muted)); padding:4px 6px;">▾</span>
+                            </div>
+                          </div>
+                          <div class="wos-card__pills">
+                            <span class="wos-pill ${currentPhase ? 'is-accent' : 'is-muted'} merc-phase-pill">${escapeHTML(shortPhase)}</span>
+                            <span class="wos-pill ${getMercDiffPillClass(currentDiff)} merc-diff-pill">${escapeHTML(currentDiff || 'No Tier')}</span>
+                            <span class="wos-pill ${isComplete ? 'is-clean' : 'is-missed'} merc-status-pill">${isComplete ? '✓ Done' : '⚠ Missing'}</span>
+                          </div>
+                          <div class="wos-card__expand" onclick="event.stopPropagation()">
+                            <select id="merc_phase_${escapeHTML(gIdStr)}" class="merc-phase-select" onchange="window.onMercTierChange('${gIdStr}')">
                               <option value="" ${!currentPhase ? 'selected' : ''}>-- Select Phase --</option>
                               ${window.MERCENARY_PHASES.map(ph => `<option value="${escapeHTML(ph)}" ${currentPhase === ph ? 'selected' : ''}>${escapeHTML(ph)}</option>`).join('')}
                             </select>
-                          </td>
-                          <td style="padding:14px 10px;">
-                            <select id="merc_diff_${gIdStr}" onchange="window.onMercTierChange('${gIdStr}')" style="background:var(--bg-main); color:${currentDiff ? 'var(--text-main)' : 'var(--text-muted)'}; border:1px solid ${currentDiff ? 'var(--border)' : 'rgba(239,68,68,0.35)'}; border-radius:6px; padding:6px 10px; font-size:12px; font-weight:bold; cursor:pointer;">
+
+                            <select id="merc_diff_${escapeHTML(gIdStr)}" onchange="window.onMercTierChange('${gIdStr}')" style="display:none;" aria-hidden="true">
                               <option value="" ${!currentDiff ? 'selected' : ''}>-- Select Tier --</option>
                               ${Object.entries(window.MERCENARY_DIFFICULTIES).map(([dk, dv]) => `<option value="${dk}" ${currentDiff === dk ? 'selected' : ''}>${dv.label}</option>`).join('')}
                             </select>
-                          </td>
-                          <td style="padding:12px 20px; text-align:right;">
-                            <div style="display:inline-flex; gap:4px; align-items:center; justify-content:flex-end; flex-wrap:wrap;">
+
+                            <div class="merc-diff-group" role="group" aria-label="Difficulty tier">
+                              ${['Normal', 'Hard', 'Nightmare', 'Easy', 'Insane'].filter(dk => window.MERCENARY_DIFFICULTIES[dk]).map(dk => `
+                                <button type="button" class="merc-diff-btn ${currentDiff === dk ? 'is-active' : ''}" data-diff="${dk}" onclick="window.onMercDiffPillSelect('${gIdStr}', '${dk}', this)">${dk}</button>
+                              `).join('')}
+                            </div>
+
+                            <div class="merc-lv-grid" role="group" aria-label="Scout milestone">
                               ${[0, 5, 10, 15, 20, 25].map(lvl => {
                                   const isActive = (lvl === 25) ? (scoutLvl >= 25) : (scoutLvl === lvl);
-                                  let btnStyle = "background:var(--bg-main); color:var(--text-muted); border:1px solid var(--border);";
-                                  let label = `${lvl}`;
-                                  if (lvl === 25) {
-                                      label = '25 ★';
-                                      if (isActive) btnStyle = "background:linear-gradient(135deg, #eab308, #ca8a04); color:#ffffff; border:none; box-shadow:0 2px 8px rgba(234,179,8,0.4);";
-                                  } else if (lvl === 0) {
-                                      if (isActive) btnStyle = "background:rgba(239,68,68,0.2); color:#ef4444; border:1px solid rgba(239,68,68,0.4);";
-                                  } else {
-                                      if (isActive) btnStyle = "background:#3b82f6; color:#ffffff; border:none; box-shadow:0 2px 6px rgba(59,130,246,0.3);";
-                                  }
-                                  return `
-                                    <button type="button" class="merc-milestone-pill ${isActive ? 'active' : ''}" data-level="${lvl}" onclick="window.onMercScoutLevelSelect('${gIdStr}', ${lvl}, this)" style="${btnStyle} padding:5px 9px; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer; transition:0.15s ease;" title="Set scout milestone to level ${lvl}">
-                                      ${label}
-                                    </button>
-                                  `;
+                                  return `<button type="button" class="merc-lv-btn merc-milestone-pill ${isActive ? 'active is-active' : ''}" data-level="${lvl}" onclick="window.onMercScoutLevelSelect('${gIdStr}', ${lvl}, this)" title="Set scout milestone to level ${lvl}">${lvl === 25 ? '25 ★' : lvl}</button>`;
                               }).join('')}
-                              <label style="display:inline-flex; align-items:center; gap:3px; margin-left:4px; padding:2px 6px; border-radius:6px; background:var(--bg-main); border:1px solid ${(scoutLvl > 0 && scoutLvl < 25 && scoutLvl % 5 !== 0) ? '#3b82f6' : 'var(--border)'}; box-shadow:${(scoutLvl > 0 && scoutLvl < 25 && scoutLvl % 5 !== 0) ? '0 0 0 1px rgba(59,130,246,0.35)' : 'none'};" title="Enter exact scout level (0–25)">
-                                <span style="font-size:10px; font-weight:bold; color:var(--text-muted); text-transform:uppercase;">Lv</span>
-                                <input type="number" min="0" max="25" step="1" class="merc-exact-lvl-input" value="${scoutLvl}" aria-label="Exact Scout Level for ${escapeHTML(p.name)}" onchange="window.onMercScoutLevelSelect('${gIdStr}', this.value, this)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); }" style="width:40px; background:transparent; border:none; outline:none; color:${(scoutLvl > 0 && scoutLvl < 25 && scoutLvl % 5 !== 0) ? '#60a5fa' : (scoutLvl >= 25 ? '#facc15' : 'var(--text-main)')}; font-weight:bold; font-size:12px; text-align:center; padding:2px 0;" />
-                              </label>
                             </div>
-                          </td>
-                        </tr>
+
+                            <div class="merc-expand-actions">
+                              <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:var(--wos-ink-muted, var(--text-muted));">
+                                <span>Exact Lv</span>
+                                <input type="number" min="0" max="25" step="1" class="merc-exact-lvl-input bt-amount-input" value="${scoutLvl}" aria-label="Exact Scout Level for ${escapeHTML(p.name)}" onchange="window.onMercScoutLevelSelect('${gIdStr}', this.value, this)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); }" style="width:54px;" />
+                              </label>
+                              <button type="button" class="wos-btn wos-btn--ghost wos-btn--sm" onclick="window.toggleMercCardExpand('${gIdStr}', event)">Done ▴</button>
+                            </div>
+                          </div>
+                        </div>
                       `;
                   }).join('')}
-                </tbody>
-              </table>
-            </div>
+                </div>
 
-            <!-- Smart Pagination Controls -->
-            <div id="mercPaginationContainer"></div>
+                <!-- Smart Pagination Controls -->
+                <div id="mercPaginationContainer"></div>
+              </div>
             </div>
 
           </div>
@@ -46032,6 +46046,16 @@ const views = {
         }
         window.mercMissingNames = missingNames;
 
+        window.toggleMercCardExpand = (gameId, ev) => {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            const row = document.querySelector(`.merc-row[data-gid="${gameId}"]`);
+            if (!row) return;
+            const willExpand = !row.classList.contains('is-expanded');
+            row.classList.toggle('is-expanded', willExpand);
+            const chev = row.querySelector('.merc-expand-chev');
+            if (chev) chev.textContent = willExpand ? '▴' : '▾';
+        };
+
         window.switchMercAdminTab = (tab) => {
             const nextTab = tab === 'roster' ? 'roster' : 'deck';
             window._mercAdminActiveTab = nextTab;
@@ -46042,25 +46066,40 @@ const views = {
             if (deckPanel) deckPanel.style.display = nextTab === 'deck' ? 'flex' : 'none';
             if (rosterPanel) rosterPanel.style.display = nextTab === 'roster' ? 'flex' : 'none';
             if (deckTab) {
-                deckTab.style.borderBottomColor = nextTab === 'deck' ? '#22d3ee' : 'transparent';
-                deckTab.style.color = nextTab === 'deck' ? 'var(--text-main)' : 'var(--text-muted)';
+                deckTab.classList.toggle('is-active', nextTab === 'deck');
+                deckTab.classList.toggle('is-active-all', nextTab === 'deck');
             }
             if (rosterTab) {
-                rosterTab.style.borderBottomColor = nextTab === 'roster' ? '#22d3ee' : 'transparent';
-                rosterTab.style.color = nextTab === 'roster' ? 'var(--text-main)' : 'var(--text-muted)';
+                rosterTab.classList.toggle('is-active', nextTab === 'roster');
+                rosterTab.classList.toggle('is-active-all', nextTab === 'roster');
             }
         };
 
         window.closeMercToolsMenu = () => {
             const menu = document.getElementById('mercToolsMenu');
-            if (menu) menu.style.display = 'none';
+            const btn = document.getElementById('mercToolsBtn');
+            if (menu) {
+                menu.classList.remove('open');
+                menu.style.display = 'none';
+            }
+            if (btn) {
+                btn.classList.remove('open');
+                btn.setAttribute('aria-expanded', 'false');
+            }
         };
 
         window.toggleMercToolsMenu = (evt) => {
             if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
             const menu = document.getElementById('mercToolsMenu');
+            const btn = document.getElementById('mercToolsBtn');
             if (!menu) return;
-            menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
+            const willOpen = !menu.classList.contains('open') && menu.style.display !== 'block';
+            menu.classList.toggle('open', willOpen);
+            menu.style.display = willOpen ? 'block' : 'none';
+            if (btn) {
+                btn.classList.toggle('open', willOpen);
+                btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            }
         };
 
         if (window._mercToolsOutsideHandler) {
@@ -46072,9 +46111,9 @@ const views = {
         window._mercToolsOutsideHandler = (e) => {
             const menu = document.getElementById('mercToolsMenu');
             const btn = document.getElementById('mercToolsBtn');
-            if (!menu || menu.style.display === 'none') return;
+            if (!menu || (!menu.classList.contains('open') && menu.style.display === 'none')) return;
             if (!menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
-                menu.style.display = 'none';
+                window.closeMercToolsMenu();
             }
         };
         window._mercToolsEscHandler = (e) => {
@@ -46101,18 +46140,13 @@ const views = {
             window.mercRosterMode = mode;
             const btnMains = document.getElementById('mercModeBtnMains');
             const btnAll = document.getElementById('mercModeBtnAll');
-            if (btnMains && btnAll) {
-                if (mode === 'mains') {
-                    btnMains.style.background = 'linear-gradient(135deg, #3b82f6, #2563eb)';
-                    btnMains.style.color = '#fff';
-                    btnAll.style.background = 'transparent';
-                    btnAll.style.color = 'var(--text-muted)';
-                } else {
-                    btnAll.style.background = 'linear-gradient(135deg, #3b82f6, #2563eb)';
-                    btnAll.style.color = '#fff';
-                    btnMains.style.background = 'transparent';
-                    btnMains.style.color = 'var(--text-muted)';
-                }
+            if (btnMains) {
+                btnMains.classList.toggle('is-active', mode === 'mains');
+                btnMains.classList.toggle('is-active-all', mode === 'mains');
+            }
+            if (btnAll) {
+                btnAll.classList.toggle('is-active', mode === 'all');
+                btnAll.classList.toggle('is-active-all', mode === 'all');
             }
             window.filterMercTable(true);
             window.updateMercStatsUI();
@@ -46137,13 +46171,12 @@ const views = {
                 const showInEvents = row.getAttribute('data-show-in-events') === 'true';
                 const hasPart = row.getAttribute('data-has-participation') === 'true';
 
-                // Skip hidden non-participating alts in mains mode
                 if (rosterMode === 'mains' && isAlt && !showInEvents && !hasPart) return;
 
                 total++;
                 const isSigned = row.getAttribute('data-signed') === 'yes';
                 const sLvl = parseInt(row.getAttribute('data-scout-level')) || 0;
-                const pName = row.querySelector('.merc-name-cell')?.textContent?.replace(/\s*ALT\s*$/, '').trim() || '';
+                const pName = row.querySelector('.merc-chief-name')?.textContent?.trim() || row.querySelector('.merc-name-cell')?.textContent?.replace(/\s*ALT\s*$/, '').trim() || '';
                 if (isSigned || sLvl >= 25) {
                     yes++;
                 } else {
@@ -46158,9 +46191,9 @@ const views = {
             const elPush = document.getElementById('mercStatPush');
             const elYes = document.getElementById('mercStatYes');
             const elPct = document.getElementById('mercStatPct');
-            const elBtnAll = document.getElementById('mercFilterBtnAll');
-            const elBtnPush = document.getElementById('mercFilterBtnPush');
-            const elBtnYes = document.getElementById('mercFilterBtnYes');
+            const elChipAll = document.getElementById('mercChipAllCount');
+            const elChipPush = document.getElementById('mercChipPushCount');
+            const elChipYes = document.getElementById('mercChipYesCount');
             const elMissingCount = document.getElementById('mercMissingCountTitle');
             const elTabRosterCount = document.getElementById('mercTabRosterCount');
 
@@ -46168,9 +46201,9 @@ const views = {
             if (elPush) elPush.textContent = push;
             if (elYes) elYes.textContent = yes;
             if (elPct) elPct.textContent = `${pct}%`;
-            if (elBtnAll) elBtnAll.textContent = `All (${total})`;
-            if (elBtnPush) elBtnPush.textContent = `🔥 Needs Push (${push})`;
-            if (elBtnYes) elBtnYes.textContent = `★ Completed 25 (${yes})`;
+            if (elChipAll) elChipAll.textContent = total;
+            if (elChipPush) elChipPush.textContent = push;
+            if (elChipYes) elChipYes.textContent = yes;
             if (elMissingCount) elMissingCount.textContent = `(${missingList.length})`;
             if (elTabRosterCount) elTabRosterCount.textContent = total;
             window.mercMissingNames = missingList;
@@ -46225,13 +46258,12 @@ const views = {
         window.setMercFilter = (filter) => {
             window.mercCurrentFilter = filter;
             document.querySelectorAll('.merc-filter-btn').forEach(b => {
-                if (b.getAttribute('data-filter') === filter) {
-                    b.style.background = 'var(--accent)';
-                    b.style.color = 'white';
-                } else {
-                    b.style.background = 'var(--bg-main)';
-                    b.style.color = 'var(--text-main)';
-                }
+                const f = b.getAttribute('data-filter');
+                const active = f === filter;
+                b.classList.toggle('is-active', active);
+                b.classList.toggle('is-active-all', active && f === 'all');
+                b.classList.toggle('is-active-missing', active && f === 'push');
+                b.classList.toggle('is-active-done', active && f === 'yes');
             });
             window.filterMercTable(true);
         };
@@ -46298,6 +46330,8 @@ const views = {
             matchingRows.forEach((row, idx) => {
                 if (idx >= startIdx && idx < endIdx) {
                     row.style.display = '';
+                    const rk = row.querySelector('.merc-rank-badge');
+                    if (rk) rk.textContent = String(idx + 1);
                 } else {
                     row.style.display = 'none';
                 }
@@ -46376,15 +46410,16 @@ const views = {
 
             rows.forEach(row => {
                 const gid = row.getAttribute('data-gid');
-                const pName = row.querySelector('.merc-name-cell')?.textContent?.trim() || '';
+                const pName = row.querySelector('.merc-chief-name')?.textContent?.trim() || row.querySelector('.merc-name-cell')?.textContent?.trim() || '';
                 const phaseSelect = row.querySelector(`select[id^="merc_phase_"]`);
                 const diffSelect = row.querySelector(`select[id^="merc_diff_"]`);
                 const curDiff = diffSelect ? diffSelect.value : "";
 
                 if (phaseSelect) {
                     phaseSelect.value = targetPhase;
-                    phaseSelect.style.color = targetPhase ? 'var(--text-main)' : 'var(--text-muted)';
-                    phaseSelect.style.border = targetPhase ? '1px solid var(--border)' : '1px solid rgba(239,68,68,0.35)';
+                }
+                if (typeof window.syncMercCardSummaryUI === 'function') {
+                    window.syncMercCardSummaryUI(row, { phase: targetPhase });
                 }
 
                 if (gid) {
@@ -51755,12 +51790,14 @@ window.resetBearTrapEvent = async () => {
                         ? '<div class="champ-match-status-badge draw">DRAW</div>'
                         : ''));
 
+            const cleanRoundDate = (r.date && !/^round\s*\d+$/i.test(String(r.date).trim())) ? String(r.date).trim() : '';
+
             return `
                 <div class="champ-match-card ${cardModifier}">
                     <div class="champ-match-header">
                         <span class="champ-match-round-title">⚔️ ROUND ${rNum}</span>
                         <div class="champ-match-header-actions">
-                            <span style="font-size:11.5px; color:var(--text-muted); font-weight:bold;">${escapeHTML(r.date || `Round ${rNum}`)}</span>
+                            ${cleanRoundDate ? `<span style="font-size:11.5px; color:var(--text-muted); font-weight:bold;">${escapeHTML(cleanRoundDate)}</span>` : ''}
                             <button onclick="window.copyChampRoundReport(${rNum})" style="background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.4); color:var(--accent); padding:3px 8px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition:0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.25)'" onmouseout="this.style.background='rgba(6,182,212,0.15)'" title="Copy Round ${rNum} Report to clipboard">📋 Copy Report</button>
                             ${isManager ? `<button type="button" id="pub_champ_r${rNum}_send_chat_btn" onclick="window.sendChampRoundReportToChat(${rNum})" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:3px 8px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 2px 6px rgba(16,185,129,0.25);" title="Queue Round ${rNum} Report for GateKeeper Pro to post in Alliance Chat">📢 Send to Chat</button>` : ''}
                         </div>

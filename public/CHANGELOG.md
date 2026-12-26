@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [3.4.89] - 2026-12-26
+- Unified all five Event Admins onto compact Polar-style cards.
+- Fixed Bear Trap switcher link and added missing bar.
+- Replaced clipped Mercenary table with tap-to-expand milestone cards.
+- Slimmed Bear Trap and Championship headers for instant scrolling.
+- Moved Furnace badge inline on Alliance Members cards.
+- Added full Midnight, Light, and Ombre theme surface support.
+
 ## [3.4.88] - 2026-12-26
 - Remodeled Admin Hub buttons into Cyber-Frosted Minimalist Tiles.
 - Added subtle glowing top accents matching dark theme.
