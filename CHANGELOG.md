@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## [3.4.90] - 2026-12-26
+- Removed all legacy database secrets from client code.
+- Locked Discord alerts and user records to verified admins.
+- Anchored root admin rules to verified email claims.
+- Fixed support ticket XSS using delegated click handlers.
+- Escaped error messages and blocked protocol-relative URLs.
+- Hardened backend Apps Script with strict token checks.
+- Locked proxy CORS origins and upgraded key randomness.
+
 ## [3.4.89] - 2026-12-26
 - Unified all five Event Admins onto compact Polar-style cards.
 - Fixed Bear Trap switcher link and added missing bar.

@@ -3255,7 +3255,7 @@ window.submitBulkMembershipManager = async () => {
     }
 };
 
-const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbyMNeVgHdN2LmJD-ZB80TGUp_NV57Y7s0mFvn4seTnjLtWoz17-BZQa5PbGUiLZ1Sk/exec';
+const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbxivsHWT99TVdM2GlcdAGiT1fPpjoPtqJeinKq1S-y8WRq0JNzmwD-ms8yrFumOBI0/exec';
 const VERCEL_API_BASE = 'https://wos-vercel-proxy.vercel.app/api';
 const VERIFY_PROXY_URL = `${VERCEL_API_BASE}/verify`; // Fallback / secondary proxy
 window.BDC_API_URL = window.BDC_API_URL || 'http://localhost:3188/api';
@@ -3646,7 +3646,7 @@ window.escapeHTML = escapeHTML;
 
 function safeUrl(url) {
   const s = String(url ?? '').trim();
-  if (!s) return '';
+  if (!s || s.startsWith('//')) return '';
   if (s.startsWith('/') || s.startsWith('./') || s.startsWith('#')) return s;
   try {
     const parsed = new URL(s, window.location.href);
@@ -4697,11 +4697,11 @@ window.sendBroadcastPush = async () => {
   statusEl.style.color = "var(--text-muted)";
   
   try {
-    const userToken = await getAuthToken();
-    const pushToken = userToken || "n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv";
+    const pushToken = await getAuthToken();
+    if (!pushToken) throw new Error('Admin login required to send push notifications.');
     const res = await fetch(API_BASE_URL, {
       method: 'POST',
-      body: JSON.stringify({ api: 'sendPush', title: title, body: body, secret: pushToken, token: pushToken }),
+      body: JSON.stringify({ api: 'sendPush', title: title, body: body, token: pushToken }),
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }
     }).then(r => r.json());
     
@@ -10766,7 +10766,7 @@ window.openAdminRepairUserModal = async (uid) => {
         }
 
     } catch (e) {
-        document.getElementById('adminRepairModalContent').innerHTML = `<div style="color:#ef4444; padding:20px; text-align:center;">Failed to load user: ${e.message}</div>`;
+        document.getElementById('adminRepairModalContent').innerHTML = `<div style="color:#ef4444; padding:20px; text-align:center;">Failed to load user: ${escapeHTML(e.message)}</div>`;
     }
 };
 
@@ -13937,7 +13937,6 @@ window.saveFirebaseNodeWithFallback = async (nodePath, payloadObj, method = 'PUT
     if (!nodePath || payloadObj === undefined) return false;
     const safeObj = window.sanitizeFirebaseObject(payloadObj);
     const cleanPath = String(nodePath).replace(/^\/+|\/+$/g, '');
-    const FB_SECRET = "n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv";
     try {
         if (method === 'POST') {
             const opRef = push(ref(db, cleanPath));
@@ -13954,7 +13953,9 @@ window.saveFirebaseNodeWithFallback = async (nodePath, payloadObj, method = 'PUT
         return true;
     } catch (sdkErr) {
         try {
-            const restUrl = `https://wos-dashboard-38d4c-default-rtdb.firebaseio.com/${cleanPath}.json?auth=${FB_SECRET}`;
+            const idToken = (typeof getAuthToken === 'function') ? await getAuthToken() : null;
+            if (!idToken) return false;
+            const restUrl = `https://wos-dashboard-38d4c-default-rtdb.firebaseio.com/${cleanPath}.json?auth=${encodeURIComponent(idToken)}`;
             const res = await fetch(restUrl, {
                 method: method === 'POST' ? 'POST' : 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -14949,7 +14950,7 @@ window.getLivePlayerEventRow = async (chiefName, pRow, headers) => {
     resDiv.innerHTML = html;
     
   } catch (err) {
-    resDiv.innerHTML = `<span style="color:var(--danger)">Error: ${err.message}</span>`;
+    resDiv.innerHTML = `<span style="color:var(--danger)">Error: ${escapeHTML(err.message)}</span>`;
   }
 };
 
@@ -15254,7 +15255,7 @@ window.searchPlayerFull = async (name) => {
     resDiv.innerHTML = html;
     
   } catch (err) {
-    resDiv.innerHTML = `<span style="color:var(--danger)">Error: ${err.message}</span>`;
+    resDiv.innerHTML = `<span style="color:var(--danger)">Error: ${escapeHTML(err.message)}</span>`;
   }
 };
 
@@ -15269,20 +15270,21 @@ window.savePlayerFull = async (name) => {
   resDiv.innerHTML = '<span style="color:var(--text-muted)">Saving changes to master sheets...</span>';
   
   try {
-    const token = (await getAuthToken()) || "n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv";
-    const res = await fetch(`${API_BASE_URL}?api=updateFull&name=${encodeURIComponent(name)}&ptStatus=${encodeURIComponent(ptStatus)}&acStatus=${encodeURIComponent(acStatus)}&btAdd=${encodeURIComponent(btAdd)}&admin=${encodeURIComponent(adminName)}&token=${encodeURIComponent(token)}&secret=n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv`).then(r => r.json());
+    const token = await getAuthToken();
+    if (!token) throw new Error('Admin login required.');
+    const res = await fetch(`${API_BASE_URL}?api=updateFull&name=${encodeURIComponent(name)}&ptStatus=${encodeURIComponent(ptStatus)}&acStatus=${encodeURIComponent(acStatus)}&btAdd=${encodeURIComponent(btAdd)}&admin=${encodeURIComponent(adminName)}&token=${encodeURIComponent(token)}`).then(r => r.json());
     if (res.success) {
       window.showToast("Player updated successfully!", "success");
-      let successMsg = `<div style="color:var(--success); font-weight:bold; margin-bottom:5px;">✅ ${res.message}</div>`;
+      let successMsg = `<div style="color:var(--success); font-weight:bold; margin-bottom:5px;">✅ ${escapeHTML(res.message)}</div>`;
       if (res.btRes && res.btRes.success) {
-        successMsg += `<div style="font-size:13px; color:var(--text-muted);">New Bear Total: ${res.btRes.newTotal}</div>`;
+        successMsg += `<div style="font-size:13px; color:var(--text-muted);">New Bear Total: ${escapeHTML(res.btRes.newTotal)}</div>`;
       }
       resDiv.innerHTML = successMsg;
     } else {
-      resDiv.innerHTML = `<span style="color:var(--danger)">Error: ${res.message}</span>`;
+      resDiv.innerHTML = `<span style="color:var(--danger)">Error: ${escapeHTML(res.message)}</span>`;
     }
   } catch (err) {
-    resDiv.innerHTML = `<span style="color:var(--danger)">Network Error: ${err.message}</span>`;
+    resDiv.innerHTML = `<span style="color:var(--danger)">Network Error: ${escapeHTML(err.message)}</span>`;
   }
 };
 
@@ -16666,7 +16668,7 @@ window.openChangelogModal = () => {
     
     content.innerHTML = md;
   } catch (err) {
-    content.innerHTML = `<div style="padding:20px; background:rgba(239,68,68,0.1); border:1px solid var(--danger); border-radius:8px; color:var(--danger);"><strong>Error loading changelog:</strong> ${err.message}</div>`;
+    content.innerHTML = `<div style="padding:20px; background:rgba(239,68,68,0.1); border:1px solid var(--danger); border-radius:8px; color:var(--danger);"><strong>Error loading changelog:</strong> ${escapeHTML(err.message)}</div>`;
   }
 };
 
@@ -23003,7 +23005,76 @@ window.openAdminNoteModal = (itemId, currentNote = '', currentCategory = '', cur
     }
 };
 
+window._findFeedbackItemById = (itemId) => {
+    if (!itemId) return null;
+    const pools = [window._adminFeedbackItemsCache, window._communityFeedbackItemsCache];
+    for (const pool of pools) {
+        if (Array.isArray(pool)) {
+            const hit = pool.find(i => i && String(i.id) === String(itemId));
+            if (hit) return hit;
+        }
+    }
+    return null;
+};
+
+window._ensureFeedbackDelegation = () => {
+    if (window._feedbackDelegationBound) return;
+    window._feedbackDelegationBound = true;
+
+    document.addEventListener('change', (e) => {
+        const el = e.target && e.target.closest ? e.target.closest('[data-fb-change][data-feedback-id]') : null;
+        if (!el) return;
+        const action = el.getAttribute('data-fb-change');
+        const id = el.getAttribute('data-feedback-id');
+        if (!id) return;
+        if (action === 'toggle-completed') window.toggleFeedbackCompleted(id, el.checked);
+        else if (action === 'update-urgency') window.updateFeedbackUrgency(id, el.value);
+        else if (action === 'update-type') window.updateFeedbackType(id, el.value);
+        else if (action === 'update-category') window.updateFeedbackCategory(id, el.value);
+        else if (action === 'update-status') window.updateFeedbackStatus(id, el.value);
+    });
+
+    document.addEventListener('click', (e) => {
+        const el = e.target && e.target.closest ? e.target.closest('[data-fb-click][data-feedback-id]') : null;
+        if (!el) return;
+        const action = el.getAttribute('data-fb-click');
+        const id = el.getAttribute('data-feedback-id');
+        if (!id) return;
+        if (action === 'view-reply') {
+            window.openViewFeedbackReplyModal(id);
+        } else if (action === 'edit-note') {
+            document.getElementById('feedbackReplyViewModal')?.remove();
+            const item = window._findFeedbackItemById(id);
+            if (item) {
+                window.openAdminNoteModal(item.id, item.adminNote || '', item.category || '', item.type || 'general', item.urgency || 'normal');
+            }
+        } else if (action === 'delete-item') {
+            window.deleteFeedbackItem(id);
+        } else if (action === 'toggle-vote') {
+            window.toggleFeedbackVote(id);
+        } else if (action === 'open-media') {
+            e.preventDefault();
+            const item = window._findFeedbackItemById(id);
+            if (!item) return;
+            if (item.videoUrl) {
+                const vUrl = safeUrl(item.videoUrl);
+                if (!vUrl) return;
+                window.openFeedbackMediaLightbox({
+                    type: (item.mediaType === 'gdrive_video' || vUrl.includes('drive.google.com')) ? 'gdrive_video' : 'video',
+                    url: vUrl,
+                    title: item.title || '',
+                    name: item.mediaName || 'feedback_clip.mp4'
+                });
+            } else if (item.imageUrl) {
+                const iUrl = safeUrl(item.imageUrl);
+                if (iUrl) window.openFeedbackMediaLightbox(iUrl);
+            }
+        }
+    });
+};
+
 window.openViewFeedbackReplyModal = async (itemId) => {
+    window._ensureFeedbackDelegation();
     let item = (window._adminFeedbackItemsCache || []).find(i => i.id === itemId);
     if (!item) {
         const items = await window.fetchFeedbackItems().catch(() => []);
@@ -23048,7 +23119,7 @@ window.openViewFeedbackReplyModal = async (itemId) => {
                 </div>
                 <div style="font-weight:bold; font-size:14px; color:var(--text-main); margin-bottom:4px;">${escapeHTML(item.title || '')}</div>
                 ${item.description ? `<div style="font-size:12.5px; color:var(--text-muted); line-height:1.45; white-space:pre-wrap; word-break:break-word;">${escapeHTML(item.description)}</div>` : ''}
-                ${item.videoUrl ? `<div style="margin-top:8px;"><a href="javascript:void(0)" onclick="window.openFeedbackMediaLightbox({ type:'${(item.mediaType === 'gdrive_video' || item.videoUrl.includes('drive.google.com')) ? 'gdrive_video' : 'video'}', url:'${escapeHTML(item.videoUrl)}', title:'${escapeHTML(item.title || '')}', name:'${escapeHTML(item.mediaName || 'feedback_clip.mp4')}' })" style="font-size:11.5px; color:#38bdf8; font-weight:bold; text-decoration:none; display:inline-flex; align-items:center; gap:5px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); padding:4px 10px; border-radius:6px;">${(item.mediaType === 'gdrive_video' || item.videoUrl.includes('drive.google.com')) ? '📁 View Drive Video' : `🎥 View Video Clip ${item.mediaDuration ? '(' + window.formatVideoDuration(item.mediaDuration) + ')' : ''}`}</a></div>` : (item.imageUrl ? `<div style="margin-top:8px;"><a href="javascript:void(0)" onclick="window.openFeedbackMediaLightbox('${escapeHTML(item.imageUrl)}')" style="font-size:11.5px; color:#38bdf8; font-weight:bold; text-decoration:none; display:inline-flex; align-items:center; gap:5px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.25); padding:4px 10px; border-radius:6px;">🖼️ View Screenshot</a></div>` : '')}
+                ${item.videoUrl ? `<div style="margin-top:8px;"><a href="javascript:void(0)" data-fb-click="open-media" data-feedback-id="${escapeHTML(item.id)}" style="font-size:11.5px; color:#38bdf8; font-weight:bold; text-decoration:none; display:inline-flex; align-items:center; gap:5px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); padding:4px 10px; border-radius:6px;">${(item.mediaType === 'gdrive_video' || item.videoUrl.includes('drive.google.com')) ? '📁 View Drive Video' : `🎥 View Video Clip ${item.mediaDuration ? '(' + window.formatVideoDuration(item.mediaDuration) + ')' : ''}`}</a></div>` : (item.imageUrl ? `<div style="margin-top:8px;"><a href="javascript:void(0)" data-fb-click="open-media" data-feedback-id="${escapeHTML(item.id)}" style="font-size:11.5px; color:#38bdf8; font-weight:bold; text-decoration:none; display:inline-flex; align-items:center; gap:5px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.25); padding:4px 10px; border-radius:6px;">🖼️ View Screenshot</a></div>` : '')}
             </div>
 
             <!-- Glowing Staff Response Box -->
@@ -23066,7 +23137,7 @@ window.openViewFeedbackReplyModal = async (itemId) => {
 
             <!-- Footer Actions -->
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:4px;">
-                <button type="button" onclick="document.getElementById('feedbackReplyViewModal')?.remove(); window.openAdminNoteModal('${item.id}', '${escapeHTML(item.adminNote || '')}', '${escapeHTML(item.category || '')}', '${escapeHTML(item.type || 'general')}', '${escapeHTML(item.urgency || 'normal')}');" style="background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.35); color:#38bdf8; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                <button type="button" data-fb-click="edit-note" data-feedback-id="${escapeHTML(item.id)}" style="background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.35); color:#38bdf8; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                     ✏️ Edit Reply Note
                 </button>
                 <button type="button" onclick="document.getElementById('feedbackReplyViewModal')?.remove()" style="background:var(--bg-main); border:1px solid var(--border); color:var(--text-main); padding:8px 18px; border-radius:8px; font-size:12.5px; font-weight:bold; cursor:pointer;">
@@ -23669,6 +23740,7 @@ window.renderAdminFeedbackTab = async () => {
     try {
         const items = await window.fetchFeedbackItems();
         window._adminFeedbackItemsCache = items;
+        window._ensureFeedbackDelegation();
         if (items.length === 0) {
             container.innerHTML = `
                 <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:30px; text-align:center; color:var(--text-muted);">
@@ -23727,17 +23799,17 @@ window.renderAdminFeedbackTab = async () => {
                 return `
                 <tr style="border-bottom:1px solid var(--border); background:${rowBg}; opacity:${isArchived ? '0.6' : '1'}; vertical-align:top;">
                     <td style="padding:12px; text-align:center; vertical-align:top;">
-                        <input type="checkbox" onchange="window.toggleFeedbackCompleted('${item.id}', this.checked)" ${isCompleted ? 'checked' : ''} style="width:18px; height:18px; accent-color:#10b981; cursor:pointer; margin-top:2px;" title="Mark Completed / Done">
+                        <input type="checkbox" data-fb-change="toggle-completed" data-feedback-id="${escapeHTML(item.id)}" ${isCompleted ? 'checked' : ''} style="width:18px; height:18px; accent-color:#10b981; cursor:pointer; margin-top:2px;" title="Mark Completed / Done">
                     </td>
                     <td style="padding:12px; white-space:nowrap; vertical-align:top;">
-                        <select onchange="window.updateFeedbackUrgency('${item.id}', this.value)" style="padding:4px 6px; border-radius:6px; border:1px solid ${urgency === 'urgent' ? 'rgba(239,68,68,0.4)' : urgency === 'high' ? 'rgba(234,179,8,0.4)' : 'rgba(16,185,129,0.3)'}; background:${urgency === 'urgent' ? 'rgba(239,68,68,0.15)' : urgency === 'high' ? 'rgba(234,179,8,0.15)' : 'rgba(16,185,129,0.1)'}; color:${urgency === 'urgent' ? '#ef4444' : urgency === 'high' ? '#eab308' : '#10b981'}; font-size:11px; font-weight:bold; cursor:pointer;" title="Change Urgency Priority">
+                        <select data-fb-change="update-urgency" data-feedback-id="${escapeHTML(item.id)}" style="padding:4px 6px; border-radius:6px; border:1px solid ${urgency === 'urgent' ? 'rgba(239,68,68,0.4)' : urgency === 'high' ? 'rgba(234,179,8,0.4)' : 'rgba(16,185,129,0.3)'}; background:${urgency === 'urgent' ? 'rgba(239,68,68,0.15)' : urgency === 'high' ? 'rgba(234,179,8,0.15)' : 'rgba(16,185,129,0.1)'}; color:${urgency === 'urgent' ? '#ef4444' : urgency === 'high' ? '#eab308' : '#10b981'}; font-size:11px; font-weight:bold; cursor:pointer;" title="Change Urgency Priority">
                             <option value="normal" ${urgency !== 'high' && urgency !== 'urgent' ? 'selected' : ''}>🟢 Normal</option>
                             <option value="high" ${urgency === 'high' ? 'selected' : ''}>🟡 High</option>
                             <option value="urgent" ${urgency === 'urgent' ? 'selected' : ''}>🔴 Urgent</option>
                         </select>
                     </td>
                     <td style="padding:12px; white-space:nowrap; vertical-align:top;">
-                        <select onchange="window.updateFeedbackType('${item.id}', this.value)" style="padding:4px 6px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold; cursor:pointer;" title="Change Ticket Type">
+                        <select data-fb-change="update-type" data-feedback-id="${escapeHTML(item.id)}" style="padding:4px 6px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold; cursor:pointer;" title="Change Ticket Type">
                             <option value="support_account" ${item.type === 'support_account' ? 'selected' : ''}>🆘 Account</option>
                             <option value="bug" ${item.type === 'bug' ? 'selected' : ''}>🐞 Bug</option>
                             <option value="feature" ${item.type === 'feature' ? 'selected' : ''}>💡 Feature</option>
@@ -23747,17 +23819,17 @@ window.renderAdminFeedbackTab = async () => {
                     <td style="padding:12px; min-width:280px; vertical-align:top;">
                         <div style="font-weight:bold; font-size:13px; color:var(--text-main); ${isCompleted ? 'text-decoration:line-through; opacity:0.75;' : ''}">${escapeHTML(item.title || '')}</div>
                         ${item.description ? `<div style="font-size:11.5px; color:var(--text-muted); margin-top:3px; max-width:420px; line-height:1.45; word-break:break-word;">${escapeHTML(item.description)}</div>` : ''}
-                        ${item.videoUrl ? `<div style="margin-top:4px;"><a href="javascript:void(0)" onclick="window.openFeedbackMediaLightbox({ type:'${(item.mediaType === 'gdrive_video' || item.videoUrl.includes('drive.google.com')) ? 'gdrive_video' : 'video'}', url:'${escapeHTML(item.videoUrl)}', title:'${escapeHTML(item.title || '')}', name:'${escapeHTML(item.mediaName || 'feedback_clip.mp4')}' })" style="font-size:11px; color:#38bdf8; font-weight:bold; text-decoration:none; display:inline-flex; align-items:center; gap:4px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); padding:2px 8px; border-radius:4px;">${(item.mediaType === 'gdrive_video' || item.videoUrl.includes('drive.google.com')) ? '📁 View Drive Video' : `🎥 View Video Clip ${item.mediaDuration ? '(' + window.formatVideoDuration(item.mediaDuration) + ')' : ''}`}</a></div>` : (item.imageUrl ? `<div style="margin-top:4px;"><a href="javascript:void(0)" onclick="window.openFeedbackMediaLightbox('${escapeHTML(item.imageUrl)}')" style="font-size:11px; color:#38bdf8; font-weight:bold; text-decoration:none; display:inline-flex; align-items:center; gap:4px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.25); padding:2px 8px; border-radius:4px;">🖼️ View Screenshot</a></div>` : '')}
+                        ${item.videoUrl ? `<div style="margin-top:4px;"><a href="javascript:void(0)" data-fb-click="open-media" data-feedback-id="${escapeHTML(item.id)}" style="font-size:11px; color:#38bdf8; font-weight:bold; text-decoration:none; display:inline-flex; align-items:center; gap:4px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); padding:2px 8px; border-radius:4px;">${(item.mediaType === 'gdrive_video' || item.videoUrl.includes('drive.google.com')) ? '📁 View Drive Video' : `🎥 View Video Clip ${item.mediaDuration ? '(' + window.formatVideoDuration(item.mediaDuration) + ')' : ''}`}</a></div>` : (item.imageUrl ? `<div style="margin-top:4px;"><a href="javascript:void(0)" data-fb-click="open-media" data-feedback-id="${escapeHTML(item.id)}" style="font-size:11px; color:#38bdf8; font-weight:bold; text-decoration:none; display:inline-flex; align-items:center; gap:4px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.25); padding:2px 8px; border-radius:4px;">🖼️ View Screenshot</a></div>` : '')}
                         ${item.adminNote ? `
                             <div style="margin-top:6px;">
-                                <button type="button" id="btnViewReply_${item.id}" onclick="window.openViewFeedbackReplyModal('${item.id}')" style="background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); color:#38bdf8; padding:5px 11px; border-radius:6px; font-size:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.22)'" onmouseout="this.style.background='rgba(6,182,212,0.12)'" title="Click to view leadership reply in modal">
+                                <button type="button" id="btnViewReply_${escapeHTML(item.id)}" data-fb-click="view-reply" data-feedback-id="${escapeHTML(item.id)}" style="background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); color:#38bdf8; padding:5px 11px; border-radius:6px; font-size:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.22)'" onmouseout="this.style.background='rgba(6,182,212,0.12)'" title="Click to view leadership reply in modal">
                                     <span>💬</span> <span>View Reply</span> <span style="font-size:10px; opacity:0.9; background:rgba(6,182,212,0.2); padding:1px 6px; border-radius:4px;">${escapeHTML(item.repliedByName || item.repliedBy?.name || 'Staff')}</span> <span>➔</span>
                                 </button>
                             </div>
                         ` : ''}
                     </td>
                     <td style="padding:12px; white-space:nowrap; vertical-align:top;">
-                        <select onchange="window.updateFeedbackCategory('${item.id}', this.value)" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold; cursor:pointer;" title="Reclassify Category">
+                        <select data-fb-change="update-category" data-feedback-id="${escapeHTML(item.id)}" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold; cursor:pointer;" title="Reclassify Category">
                             ${window.FEEDBACK_CATEGORIES.map(c => `<option value="${c.value}" ${(item.category || 'General UI') === c.value ? 'selected' : ''}>${c.label}</option>`).join('')}
                         </select>
                     </td>
@@ -23767,7 +23839,7 @@ window.renderAdminFeedbackTab = async () => {
                     </td>
                     <td style="padding:12px; text-align:center; font-weight:bold; color:var(--accent); font-family:var(--mono); vertical-align:top;">👍 ${item.voteCount || 0}</td>
                     <td style="padding:12px; white-space:nowrap; vertical-align:top;">
-                        <select onchange="window.updateFeedbackStatus('${item.id}', this.value)" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold;">
+                        <select data-fb-change="update-status" data-feedback-id="${escapeHTML(item.id)}" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold;">
                             <option value="pending" ${isPending ? 'selected' : ''}>🟡 Under Review</option>
                             <option value="in_progress" ${isInProgress ? 'selected' : ''}>🔵 In Progress</option>
                             <option value="completed" ${isCompleted ? 'selected' : ''}>✅ Completed</option>
@@ -23775,8 +23847,8 @@ window.renderAdminFeedbackTab = async () => {
                         </select>
                     </td>
                     <td style="padding:12px; white-space:nowrap; text-align:right; vertical-align:top;">
-                        <button onclick="window.openAdminNoteModal('${item.id}', '${escapeHTML(item.adminNote || '')}', '${escapeHTML(item.category || '')}', '${escapeHTML(item.type || 'general')}', '${escapeHTML(item.urgency || 'normal')}')" style="background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:var(--accent); padding:4px 8px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer;" title="Add or edit resolution note">✏️ Note</button>
-                        <button onclick="window.deleteFeedbackItem('${item.id}')" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#ef4444; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; margin-left:4px;" title="Delete ticket">🗑️</button>
+                        <button type="button" data-fb-click="edit-note" data-feedback-id="${escapeHTML(item.id)}" style="background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:var(--accent); padding:4px 8px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer;" title="Add or edit resolution note">✏️ Note</button>
+                        <button type="button" data-fb-click="delete-item" data-feedback-id="${escapeHTML(item.id)}" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#ef4444; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; margin-left:4px;" title="Delete ticket">🗑️</button>
                     </td>
                 </tr>`;
             }).join('');
@@ -25420,12 +25492,16 @@ window.flushAutoBotHubKeepalive = () => {
             requestedAt: Date.now(),
             status: 'pending'
         };
-        fetch('https://wos-dashboard-38d4c-default-rtdb.firebaseio.com/showdown_meta/sync_request.json?auth=n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-            keepalive: true
-        }).catch(() => {});
+        (async () => {
+            const idToken = (typeof getAuthToken === 'function') ? await getAuthToken() : null;
+            if (!idToken) return;
+            fetch(`https://wos-dashboard-38d4c-default-rtdb.firebaseio.com/showdown_meta/sync_request.json?auth=${encodeURIComponent(idToken)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                keepalive: true
+            }).catch(() => {});
+        })().catch(() => {});
     } catch (e) {}
 };
 
@@ -29924,8 +30000,8 @@ window.handleSaveCountdownAlert = async function(e, editKey = '') {
     // Optional device push broadcast
     if (sendPush) {
       try {
-        const userToken = await getAuthToken();
-        const pushToken = userToken || "n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv";
+        const pushToken = await getAuthToken();
+        if (!pushToken) throw new Error('Admin login required for push broadcast');
         const catMeta = window.getCountdownAlertCategoryMeta(category);
         const prefix = (alertType === 'staff') ? '🛡️ [STAFF ONLY]' : (catMeta.icon || '📢');
         const pushTitle = `${prefix} ${title}`;
@@ -33687,8 +33763,9 @@ window.pushGatekeeperReportToDiscord = async function(btnEl = null, customPayloa
 
     // 2. Fallback to Google Apps Script Proxy if direct fetch was blocked
     if (!success) {
-      const adminToken = (await getAuthToken()) || "n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv";
-      const gasUrl = `${API_BASE_URL}?api=postDiscordReport&token=${encodeURIComponent(adminToken)}&secret=n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv&msgId=${encodeURIComponent(savedMsgId)}&payload=${encodeURIComponent(JSON.stringify(payload))}`;
+      const adminToken = await getAuthToken();
+      if (!adminToken) throw new Error("Admin authentication required for Discord report dispatch");
+      const gasUrl = `${API_BASE_URL}?api=postDiscordReport&token=${encodeURIComponent(adminToken)}&msgId=${encodeURIComponent(savedMsgId)}&payload=${encodeURIComponent(JSON.stringify(payload))}`;
       const gasRes = await fetch(gasUrl);
       const gasData = await gasRes.json();
       if (gasData && gasData.success) {
@@ -46682,9 +46759,9 @@ const views = {
       try {
         const res = await fetch(`${API_BASE_URL}?api=lookup&name=${encodeURIComponent(name)}`).then(r => r.json());
         if (res.success) {
-          resDiv.innerHTML = `<span style="color:var(--success)">${res.name} Total: ${res.total}</span>`;
+          resDiv.innerHTML = `<span style="color:var(--success)">${escapeHTML(res.name)} Total: ${escapeHTML(res.total)}</span>`;
         } else {
-          resDiv.innerHTML = `<span style="color:var(--danger)">${res.message}</span>`;
+          resDiv.innerHTML = `<span style="color:var(--danger)">${escapeHTML(res.message)}</span>`;
         }
       } catch {
         resDiv.innerHTML = `<span style="color:var(--danger)">Network error.</span>`;
@@ -46908,7 +46985,7 @@ window.resetBearTrapEvent = async () => {
         }
       } catch (e) {
         console.error("Error reading Bear Trap Firebase logs:", e);
-        logDiv.innerHTML = `<span style="color:var(--danger)">Error loading logs: ${e.message}</span>`;
+        logDiv.innerHTML = `<span style="color:var(--danger)">Error loading logs: ${escapeHTML(e.message)}</span>`;
       }
     };
 
@@ -53643,6 +53720,9 @@ window.resetBearTrapEvent = async () => {
                 filtered.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
             }
 
+            window._communityFeedbackItemsCache = filtered;
+            window._ensureFeedbackDelegation();
+
             let cardsHtml = '';
             if (filtered.length === 0) {
                 cardsHtml = `
@@ -53701,39 +53781,39 @@ window.resetBearTrapEvent = async () => {
                     let adminControlsHtml = isManager ? `
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; border-top:1px solid rgba(255,255,255,0.06); padding-top:10px; margin-top:10px;">
                             <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:bold; color:${isCompleted ? '#10b981' : 'var(--text-muted)'}; cursor:pointer;">
-                                <input type="checkbox" onchange="window.toggleFeedbackCompleted('${item.id}', this.checked)" ${isCompleted ? 'checked' : ''} style="width:16px; height:16px; accent-color:#10b981; cursor:pointer;">
+                                <input type="checkbox" data-fb-change="toggle-completed" data-feedback-id="${escapeHTML(item.id)}" ${isCompleted ? 'checked' : ''} style="width:16px; height:16px; accent-color:#10b981; cursor:pointer;">
                                 <span>Done</span>
                             </label>
 
-                            <select onchange="window.updateFeedbackUrgency('${item.id}', this.value)" style="padding:4px 6px; border-radius:6px; border:1px solid ${urgency === 'urgent' ? 'rgba(239,68,68,0.4)' : urgency === 'high' ? 'rgba(234,179,8,0.4)' : 'rgba(16,185,129,0.3)'}; background:${urgency === 'urgent' ? 'rgba(239,68,68,0.15)' : urgency === 'high' ? 'rgba(234,179,8,0.15)' : 'rgba(16,185,129,0.1)'}; color:${urgency === 'urgent' ? '#ef4444' : urgency === 'high' ? '#eab308' : '#10b981'}; font-size:11px; font-weight:bold; cursor:pointer;" title="Change Priority">
+                            <select data-fb-change="update-urgency" data-feedback-id="${escapeHTML(item.id)}" style="padding:4px 6px; border-radius:6px; border:1px solid ${urgency === 'urgent' ? 'rgba(239,68,68,0.4)' : urgency === 'high' ? 'rgba(234,179,8,0.4)' : 'rgba(16,185,129,0.3)'}; background:${urgency === 'urgent' ? 'rgba(239,68,68,0.15)' : urgency === 'high' ? 'rgba(234,179,8,0.15)' : 'rgba(16,185,129,0.1)'}; color:${urgency === 'urgent' ? '#ef4444' : urgency === 'high' ? '#eab308' : '#10b981'}; font-size:11px; font-weight:bold; cursor:pointer;" title="Change Priority">
                                 <option value="normal" ${urgency !== 'high' && urgency !== 'urgent' ? 'selected' : ''}>🟢 Normal</option>
                                 <option value="high" ${urgency === 'high' ? 'selected' : ''}>🟡 High</option>
                                 <option value="urgent" ${urgency === 'urgent' ? 'selected' : ''}>🔴 Urgent</option>
                             </select>
 
-                            <select onchange="window.updateFeedbackType('${item.id}', this.value)" style="padding:4px 6px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold; cursor:pointer;" title="Change Ticket Type">
+                            <select data-fb-change="update-type" data-feedback-id="${escapeHTML(item.id)}" style="padding:4px 6px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold; cursor:pointer;" title="Change Ticket Type">
                                 <option value="support_account" ${item.type === 'support_account' ? 'selected' : ''}>🆘 Account</option>
                                 <option value="bug" ${item.type === 'bug' ? 'selected' : ''}>🐞 Bug</option>
                                 <option value="feature" ${item.type === 'feature' ? 'selected' : ''}>💡 Feature</option>
                                 <option value="general" ${item.type === 'general' ? 'selected' : ''}>❓ General</option>
                             </select>
                             
-                            <select onchange="window.updateFeedbackStatus('${item.id}', this.value)" style="padding:4px 6px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold;" title="Update Status">
+                            <select data-fb-change="update-status" data-feedback-id="${escapeHTML(item.id)}" style="padding:4px 6px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold;" title="Update Status">
                                 <option value="pending" ${isPending ? 'selected' : ''}>🟡 Under Review</option>
                                 <option value="in_progress" ${isInProgress ? 'selected' : ''}>🔵 In Progress</option>
                                 <option value="completed" ${isCompleted ? 'selected' : ''}>✅ Resolved</option>
                                 <option value="archived" ${item.status === 'archived' ? 'selected' : ''}>⚪ Archived</option>
                             </select>
 
-                            <select onchange="window.updateFeedbackCategory('${item.id}', this.value)" style="padding:4px 6px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold; cursor:pointer;" title="Reclassify Category">
+                            <select data-fb-change="update-category" data-feedback-id="${escapeHTML(item.id)}" style="padding:4px 6px; border-radius:6px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:11px; font-weight:bold; cursor:pointer;" title="Reclassify Category">
                                 ${window.FEEDBACK_CATEGORIES.map(c => `<option value="${c.value}" ${(item.category || 'General UI') === c.value ? 'selected' : ''}>${c.label}</option>`).join('')}
                             </select>
 
-                            <button onclick="window.openAdminNoteModal('${item.id}', '${escapeHTML(item.adminNote || '')}', '${escapeHTML(item.category || '')}', '${escapeHTML(item.type || 'general')}', '${escapeHTML(item.urgency || 'normal')}')" style="background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:var(--accent); padding:4px 10px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                            <button type="button" data-fb-click="edit-note" data-feedback-id="${escapeHTML(item.id)}" style="background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:var(--accent); padding:4px 10px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
                                 ✏️ ${item.adminNote ? 'Edit Note' : 'Add Note'}
                             </button>
 
-                            <button onclick="window.deleteFeedbackItem('${item.id}')" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#ef4444; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; margin-left:auto;">
+                            <button type="button" data-fb-click="delete-item" data-feedback-id="${escapeHTML(item.id)}" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#ef4444; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; margin-left:auto;">
                                 🗑️ Delete
                             </button>
                         </div>
@@ -53748,7 +53828,7 @@ window.resetBearTrapEvent = async () => {
                                     <span style="font-size:11px; color:var(--text-muted); font-weight:bold; background:var(--bg-main); border:1px solid var(--border); padding:2px 8px; border-radius:6px;">[${escapeHTML(item.category || 'General')}]</span>
                                 </div>
                                 <div style="display:flex; align-items:center; gap:10px;">
-                                    <button onclick="window.toggleFeedbackVote('${item.id}')" style="${hasVoted ? 'background:linear-gradient(135deg, rgba(6,182,212,0.3), rgba(168,85,247,0.3)); border:1.5px solid #06b6d4; color:#38bdf8;' : 'background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text-main);'} padding:6px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; display:inline-flex; align-items:center; gap:6px; transition:0.2s;" title="Upvote this ticket">
+                                    <button type="button" data-fb-click="toggle-vote" data-feedback-id="${escapeHTML(item.id)}" style="${hasVoted ? 'background:linear-gradient(135deg, rgba(6,182,212,0.3), rgba(168,85,247,0.3)); border:1.5px solid #06b6d4; color:#38bdf8;' : 'background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text-main);'} padding:6px 14px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:13px; display:inline-flex; align-items:center; gap:6px; transition:0.2s;" title="Upvote this ticket">
                                         <span>👍</span> <span>${voteCount}</span>
                                     </button>
                                 </div>
@@ -53760,8 +53840,8 @@ window.resetBearTrapEvent = async () => {
                                 ${item.description ? `<p style="margin:0; font-size:13px; color:var(--text-muted); line-height:1.45; white-space:pre-line;">${escapeHTML(item.description)}</p>` : ''}
                                 ${item.videoUrl ? `
                                     <div style="margin-top:10px; position:relative; max-width:480px;">
-                                        <div onclick="window.openFeedbackMediaLightbox({ type:'${(item.mediaType === 'gdrive_video' || item.videoUrl.includes('drive.google.com')) ? 'gdrive_video' : 'video'}', url:'${escapeHTML(item.videoUrl)}', title:'${escapeHTML(item.title || '')}', name:'${escapeHTML(item.mediaName || 'feedback_clip.mp4')}' })" style="position:relative; cursor:pointer; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.15); box-shadow:0 4px 14px rgba(0,0,0,0.35); background:#000; display:inline-block; max-width:100%; transition:transform 0.2s ease;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
-                                            ${item.videoThumbnail ? `<img src="${escapeHTML(item.videoThumbnail)}" style="max-height:200px; width:auto; max-width:100%; object-fit:cover; display:block; filter:brightness(0.85);">` : `<div style="height:140px; width:260px; background:linear-gradient(135deg, rgba(6,182,212,0.2), rgba(139,92,246,0.2)); display:flex; align-items:center; justify-content:center; font-size:32px;">🎬</div>`}
+                                        <div data-fb-click="open-media" data-feedback-id="${escapeHTML(item.id)}" style="position:relative; cursor:pointer; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.15); box-shadow:0 4px 14px rgba(0,0,0,0.35); background:#000; display:inline-block; max-width:100%; transition:transform 0.2s ease;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
+                                            ${item.videoThumbnail ? `<img src="${escapeHTML(safeUrl(item.videoThumbnail))}" style="max-height:200px; width:auto; max-width:100%; object-fit:cover; display:block; filter:brightness(0.85);">` : `<div style="height:140px; width:260px; background:linear-gradient(135deg, rgba(6,182,212,0.2), rgba(139,92,246,0.2)); display:flex; align-items:center; justify-content:center; font-size:32px;">🎬</div>`}
                                             <div style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); width:44px; height:44px; border-radius:50%; background:rgba(6,182,212,0.85); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; color:#fff; font-size:18px; box-shadow:0 0 16px rgba(6,182,212,0.6); pointer-events:none;">▶</div>
                                             <div style="position:absolute; bottom:8px; right:8px; background:rgba(0,0,0,0.75); color:#fff; padding:2px 8px; border-radius:4px; font-size:10.5px; font-weight:bold; letter-spacing:0.5px; display:flex; align-items:center; gap:4px;">
                                                 <span>${(item.mediaType === 'gdrive_video' || item.videoUrl.includes('drive.google.com')) ? '📁 Google Drive' : (item.mediaDuration ? `🎥 ${window.formatVideoDuration(item.mediaDuration)}` : '🎥 Video Clip')}</span>
@@ -53770,7 +53850,7 @@ window.resetBearTrapEvent = async () => {
                                     </div>
                                 ` : (item.imageUrl ? `
                                     <div style="margin-top:10px;">
-                                        <img src="${escapeHTML(item.imageUrl)}" onclick="window.openFeedbackMediaLightbox('${escapeHTML(item.imageUrl)}')" style="max-height:180px; max-width:100%; border-radius:8px; border:1px solid rgba(255,255,255,0.15); cursor:pointer; object-fit:cover; transition:transform 0.2s ease, box-shadow 0.2s ease; box-shadow:0 4px 14px rgba(0,0,0,0.35);" title="Click to view full screenshot" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
+                                        <img src="${escapeHTML(safeUrl(item.imageUrl))}" data-fb-click="open-media" data-feedback-id="${escapeHTML(item.id)}" style="max-height:180px; max-width:100%; border-radius:8px; border:1px solid rgba(255,255,255,0.15); cursor:pointer; object-fit:cover; transition:transform 0.2s ease, box-shadow 0.2s ease; box-shadow:0 4px 14px rgba(0,0,0,0.35);" title="Click to view full screenshot" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
                                     </div>
                                 ` : '')}
                             </div>
@@ -54127,7 +54207,7 @@ window.fetchScheduleLiveData = async () => {
     }
   } catch(e) {
     try {
-      const res = await fetch("https://wos-dashboard-38d4c-default-rtdb.firebaseio.com/schedule_live.json?auth=n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv", { signal: AbortSignal.timeout(4000) });
+      const res = await fetch("https://wos-dashboard-38d4c-default-rtdb.firebaseio.com/schedule_live.json", { signal: AbortSignal.timeout(4000) });
       if (res.ok) {
         const json = await res.json();
         if (json && typeof json === 'object') return json;
@@ -56133,7 +56213,7 @@ window.fetchRewardsEditorCatalog = async (forceRefreshSheet = false) => {
       }
     } catch (e) {
       try {
-        const res = await fetch("https://wos-dashboard-38d4c-default-rtdb.firebaseio.com/rewards_editor_catalog.json?auth=n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv", { signal: AbortSignal.timeout(3500) });
+        const res = await fetch("https://wos-dashboard-38d4c-default-rtdb.firebaseio.com/rewards_editor_catalog.json", { signal: AbortSignal.timeout(3500) });
         if (res.ok) {
           const json = await res.json();
           if (json && Array.isArray(json.items) && json.items.length > 0) {
@@ -56470,7 +56550,11 @@ window.syncRewardsCatalogChangeEverywhere = async (catalogItems, queueOp = null,
         repeatDays: String(queueOp.repeatDays || 0),
         syncToCalendar: cleanOp.syncToCalendar !== undefined ? (cleanOp.syncToCalendar ? '1' : '0') : ''
       });
-      fetch(`${API_BASE_URL}?${params.toString()}`, { mode: 'no-cors' }).catch(() => pushFallbackQueue());
+      (async () => {
+        const tok = (typeof getAuthToken === 'function') ? await getAuthToken() : '';
+        if (tok) params.set('token', tok);
+        return fetch(`${API_BASE_URL}?${params.toString()}`, { mode: 'no-cors' });
+      })().catch(() => pushFallbackQueue());
     } else {
       pushFallbackQueue();
     }

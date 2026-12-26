@@ -1,16 +1,17 @@
 {
-  "version": "3.4.89",
+  "version": "3.4.90",
   "releaseDate": "2026-12-26",
   "forceReload": true,
-  "title": "What's New in v3.4.89",
+  "title": "What's New in v3.4.90",
   "notes": [
-    "Unified all 5 Event Admins onto compact Polar-Terrors cards",
-    "Added tap-to-expand Mercenary editor and Bear Trap Spears cards",
-    "Moved Furnace badge inline on Alliance Members with 3-theme tokens"
+    "Scrubbed legacy database secrets from client bundle and scripts",
+    "Hardened Firebase security rules for admins, users, and alerts",
+    "Patched support ticket XSS, URL checks, and backend auth"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.89",
+    "version": "3.4.90",
     "latestChanges": [
+      "v3.4.90: Hardened security end-to-end: scrubbed legacy RTDB secrets from client and Apps Script, locked config/discordAlerts and /users rules to verified admins, anchored root admin to verified email claim, fixed community_feedback stored XSS via delegated listeners, escaped error innerHTML sinks, hardened safeUrl(), enforced fail-closed Identity Toolkit auth in GAS (@207), and locked wos-vercel-proxy CORS & CSPRNG",
       "v3.4.89: Unified all 5 Event Admins (Bear Trap, Championship, Mercenary, Showdown, Polar Terrors) onto shared .wos-admin-shell and .wos-card design system, fixed inverted Bear Trap switcher link, added tap-to-expand Mercenary editor, moved FC badge inline in Admin Users (-40% card height), removed duplicate public Round label, and unified Midnight/Light/Ombre surface tokens",
       "v3.4.88: Remodeled all 12 Admin Hub buttons into Cyber-Frosted Minimalist Tiles with glowing top accents, crisp light-mode overrides, and responsive 3-col desktop / 2-col mobile grid",
       "v3.4.87: Streamlined Admin Menu (8->5 tabs), added 2-tab Settings drawer, sticky 5-event switcher bar, compact 1-line daemon status rows, unclipped mobile PWA banner, balanced Guest Hero buttons, removed Frost tab from Account Hub, gated GitHub API 403 checks, compressed app icons 93%, hardened URL escaping, and split Vite vendor chunks",

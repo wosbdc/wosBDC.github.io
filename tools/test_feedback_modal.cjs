@@ -85,34 +85,34 @@ assert(mainContent.includes('window.updateFeedbackType = async (itemId, newType)
 assert(mainContent.includes('window.updateFeedbackCategory = async (itemId, newCategory) => {'), 'window.updateFeedbackCategory is defined');
 assert(mainContent.includes('window.updateFeedbackUrgency = async (itemId, newUrgency) => {'), 'window.updateFeedbackUrgency is defined');
 
-// 7. Admin Feedback table includes urgency, type and category update selects
+// 7. Admin Feedback table includes urgency, type and category update selects (delegated XSS-safe handlers)
 assert(
-  mainContent.includes("onchange=\"window.updateFeedbackType('${item.id}', this.value)\"") &&
+  mainContent.includes('data-fb-change="update-type"') &&
   mainContent.includes('title="Change Ticket Type"'),
   'Admin table includes editable type dropdown'
 );
 assert(
-  mainContent.includes("onchange=\"window.updateFeedbackUrgency('${item.id}', this.value)\"") &&
+  mainContent.includes('data-fb-change="update-urgency"') &&
   mainContent.includes('title="Change Urgency Priority"'),
   'Admin table includes editable urgency dropdown'
 );
 assert(
-  mainContent.includes("onchange=\"window.updateFeedbackCategory('${item.id}', this.value)\"") &&
+  mainContent.includes('data-fb-change="update-category"') &&
   mainContent.includes('title="Reclassify Category"'),
   'Admin table includes reclassify category dropdown'
 );
 
-// 8. Community feedback cards include urgency, type and category update selects for managers
+// 8. Community feedback cards include urgency, type and category update selects for managers (delegated XSS-safe handlers)
 assert(
-  mainContent.includes("window.updateFeedbackType('${item.id}', this.value)"),
+  mainContent.includes("else if (action === 'update-type') window.updateFeedbackType(id, el.value);"),
   'Community feedback cards include type dropdown in manager controls'
 );
 assert(
-  mainContent.includes("window.updateFeedbackUrgency('${item.id}', this.value)"),
+  mainContent.includes("else if (action === 'update-urgency') window.updateFeedbackUrgency(id, el.value);"),
   'Community feedback cards include urgency dropdown in manager controls'
 );
 assert(
-  mainContent.includes("window.updateFeedbackCategory('${item.id}', this.value)"),
+  mainContent.includes("else if (action === 'update-category') window.updateFeedbackCategory(id, el.value);"),
   'Community feedback cards include category dropdown in manager controls'
 );
 

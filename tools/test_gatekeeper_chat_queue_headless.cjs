@@ -58,7 +58,11 @@ function runStaticVerification() {
 
   const rulesObj = JSON.parse(rulesJson);
   assert(rulesObj.rules.gatekeeper_chat_queue, 'database.rules.json must define gatekeeper_chat_queue');
-  assert(rulesObj.rules.gatekeeper_chat_queue['.write'].includes('318843189'), 'gatekeeper_chat_queue write rule must restrict to R4/R5 admins');
+  assert(
+    rulesObj.rules.gatekeeper_chat_queue['.write'].includes("auth.token.email === 'briandivacox@gmail.com'") &&
+    rulesObj.rules.gatekeeper_chat_queue['.write'].includes("config/admins"),
+    'gatekeeper_chat_queue write rule must restrict to verified R4/R5 admins'
+  );
   assert(mainJs.includes('window.openSendToGateKeeperModal ='), 'main.js must define consolidated window.openSendToGateKeeperModal');
   assert(mainJs.includes('window.buildChampionshipEventSummaryText ='), 'main.js must define window.buildChampionshipEventSummaryText');
   assert(mainJs.includes('window.sendChampionshipSummaryToChat ='), 'main.js must define window.sendChampionshipSummaryToChat');
