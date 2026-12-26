@@ -6782,7 +6782,7 @@ body.user-signed-in .mah-signin-btn {
   right: auto !important;
   transform: translateX(-50%) !important;
   bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
-  z-index: 8600 !important;
+  z-index: 8700 !important;
   width: min(560px, calc(100vw - 16px)) !important;
   max-width: calc(100vw - 16px) !important;
   flex-wrap: nowrap !important;
@@ -7998,6 +7998,338 @@ body.user-signed-in .mah-signin-btn {
   border-radius: 50%;
   background: #f97316;
   box-shadow: 0 0 6px #f97316;
+}
+
+/* =========================================================================
+   v3.4.87: Approved Redesign Styles (Drawers, Install Banner, Hubs & Rows)
+   ========================================================================= */
+
+/* Redesign #3: 2-Tab Settings Drawer */
+.settings-drawer-header {
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  align-items: center;
+}
+
+.settings-drawer-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 15px 12px 15px;
+  padding: 4px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.settings-drawer-tab {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.settings-drawer-tab:hover {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.settings-drawer-tab.active {
+  color: #ecfeff;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.34), rgba(14, 165, 233, 0.24));
+  border-color: rgba(34, 211, 238, 0.65);
+  box-shadow: 0 0 14px rgba(6, 182, 212, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.settings-tab-panel {
+  display: none;
+}
+
+.settings-tab-panel.active {
+  display: block;
+}
+
+[data-theme="light"] .settings-drawer-tabs {
+  background: rgba(241, 245, 249, 0.92);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .settings-drawer-tab.active {
+  color: #0e7490;
+  background: rgba(6, 182, 212, 0.14);
+  border-color: rgba(6, 182, 212, 0.5);
+  box-shadow: 0 2px 10px rgba(6, 182, 212, 0.16);
+}
+
+/* Redesign #1: Unclip PWA Install Banner Above Bottom Pill Dock + Guest Hero Buttons */
+#auto-pwa-install-banner,
+#pwaInstallBanner,
+.pwa-install-banner {
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 8600 !important;
+  box-sizing: border-box;
+  max-width: min(460px, calc(100vw - 24px)) !important;
+}
+
+@media (max-width: 480px) {
+  #auto-pwa-install-banner,
+  #pwaInstallBanner,
+  .pwa-install-banner {
+    width: calc(100vw - 20px) !important;
+    padding: 12px 14px !important;
+    gap: 10px !important;
+    flex-wrap: wrap;
+    border-radius: 16px !important;
+  }
+
+  #auto-pwa-install-banner > div:last-child,
+  #pwaInstallBanner > div:last-child,
+  .pwa-install-banner > div:last-child {
+    margin-left: auto;
+  }
+}
+
+.guest-hero-actions {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.guest-hero-actions > button,
+.guest-hero-actions > a {
+  min-height: 44px;
+  padding: 10px 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  box-sizing: border-box;
+  line-height: 1.2;
+}
+
+@media (max-width: 420px) {
+  .guest-hero-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .guest-hero-actions > button,
+  .guest-hero-actions > a {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* Redesign #2: Admin Hub 5-Tab Compact Grid & Responsive #systemStatsGrid */
+.admin-tools-compact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-tools-compact-grid > * {
+  min-inline-size: 0;
+}
+
+@media (max-width: 480px) {
+  .admin-tools-compact-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+#systemStatsGrid {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important;
+}
+
+/* Redesign #4: Sticky Event Switcher Pill Bar */
+.event-admin-switcher-bar {
+  position: sticky;
+  top: 64px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 14px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.event-admin-switcher-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.event-admin-switcher-pill {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.7);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.18s ease;
+}
+
+.event-admin-switcher-pill:hover {
+  color: var(--text-main);
+  border-color: rgba(34, 211, 238, 0.45);
+}
+
+.event-admin-switcher-pill.active {
+  color: #ecfeff;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.34), rgba(14, 165, 233, 0.24));
+  border-color: rgba(34, 211, 238, 0.72);
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.32);
+}
+
+.event-admin-switcher-public {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.18s ease;
+}
+
+.event-admin-switcher-public:hover {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(52, 211, 153, 0.7);
+}
+
+/* Redesign #5: Compact 1-Line Daemon / Sync Status Rows */
+.daemon-status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  min-inline-size: 0;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.daemon-status-row:hover {
+  border-color: rgba(34, 211, 238, 0.35);
+  background: rgba(15, 23, 42, 0.8);
+}
+
+.daemon-status-dot {
+  flex: 0 0 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #64748b;
+  box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.2);
+}
+
+.daemon-status-dot.is-online,
+.daemon-status-dot.is-ok {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
+}
+
+.daemon-status-dot.is-warn,
+.daemon-status-dot.is-stale {
+  background: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+}
+
+.daemon-status-dot.is-error,
+.daemon-status-dot.is-offline {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+}
+
+.daemon-status-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daemon-status-meta {
+  flex: 0 1 auto;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.daemon-status-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.daemon-status-actions > button {
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .daemon-status-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .daemon-status-meta {
+    order: 3;
+    flex: 1 1 100%;
+    padding-left: 19px;
+    font-size: 11px;
+  }
+
+  .daemon-status-actions {
+    margin-left: auto;
+  }
 }
 
 

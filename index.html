@@ -17,7 +17,6 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="WOS BDC" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
@@ -40,7 +39,7 @@
               👁️ <span id="views-counter">...</span>
             </span>
             <span id="versionBadge" onclick="window.openChangelogModal && window.openChangelogModal()" title="Click to view Changelog" style="background: rgba(168, 85, 247, 0.2); color: #a855f7; padding: 2px 6px; border-radius: 10px; font-weight: bold; display:flex; align-items:center; gap:4px; cursor:pointer;">
-              v3.4.86
+              v3.4.87
             </span>
             <span id="navbar-user-indicator" onclick="if(window.views && window.views.account) window.views.account('Profile');" title="Click to open Account Hub" style="display:none; background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.4); color: #60a5fa; padding: 2px 8px; border-radius: 10px; font-weight: bold; align-items:center; gap:4px; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;">
             </span>
@@ -52,7 +51,7 @@
             <span id="mobileHeaderAvatar" class="mah-avatar">❄️</span>
             <span class="mah-text-col">
               <span id="mobileHeaderTitle" class="mah-title">WOS</span>
-              <span id="mobileHeaderSub" class="mah-sub" onclick="event.stopPropagation(); window.openChangelogModal && window.openChangelogModal()">BDC Alliance • v3.4.86</span>
+              <span id="mobileHeaderSub" class="mah-sub" onclick="event.stopPropagation(); window.openChangelogModal && window.openChangelogModal()">BDC Alliance • v3.4.87</span>
             </span>
           </button>
         </div>
@@ -97,21 +96,14 @@
     <!-- Settings Sidebar -->
     <div id="sidebarOverlay" class="sidebar-overlay"></div>
     <div id="settingsSidebar" class="settings-sidebar">
-      <div class="sidebar-header" style="align-items:flex-start;">
-        <div style="display:flex; flex-direction:column; gap:10px; min-width:0;">
-          <h2 style="margin:0; line-height:1.15;">Settings</h2>
-          <div id="sidebarLiveStatsStrip" style="font-size:12px; color:var(--text-muted); font-weight:600; display:flex; align-items:center; gap:6px; white-space:nowrap;">
-            <span title="Currently Online">🟢 <span id="sidebar-online-counter" style="color:var(--text-main);">1</span> Online</span>
-            <span style="opacity:0.45;">•</span>
-            <span title="Total Views">👁️ <span id="sidebar-views-counter" style="color:var(--text-main);">...</span> Views</span>
-          </div>
-        </div>
+      <div class="sidebar-header settings-drawer-header">
+        <h2 style="margin:0; line-height:1.15;">Settings</h2>
         <button id="closeSidebar" class="close-btn" title="Close Window">✕</button>
       </div>
       
       <!-- Section 1: User Account (Compact Mini Buttons) -->
-      <div class="sidebar-section" id="sidebarAccountSection" style="margin-top:12px; margin-bottom:14px; background:var(--bg-main); padding:10px 12px; border-radius:10px; border:1px solid var(--border);">
-        <h3 style="margin-top:0; margin-bottom:8px; font-size:12px; color:var(--text-muted); border-bottom:1px solid var(--border); padding-bottom:5px; display:flex; align-items:center; gap:6px; text-transform:uppercase; letter-spacing:0.5px;">👤 User Account</h3>
+      <div class="sidebar-section" id="sidebarAccountSection" style="margin:0 15px 10px 15px; background:var(--bg-main); padding:10px 12px; border-radius:10px; border:1px solid var(--border);">
+        <h3 style="margin-top:0; margin-bottom:8px; font-size:11px; color:var(--text-muted); border-bottom:1px solid var(--border); padding-bottom:5px; display:flex; align-items:center; gap:6px; text-transform:uppercase; letter-spacing:0.5px;">👤 User Account</h3>
         <div style="display:flex; gap:6px; width:100%; align-items:stretch;">
           <button id="authSidebarBtn" class="sidebar-action-btn primary sidebar-mini-btn" style="flex:1;">
             🔐 Sign In / Register
@@ -122,131 +114,146 @@
         </div>
       </div>
 
-      <!-- Section 2: Alliance Clocks & Daily Timers -->
-      <div class="sidebar-section" id="sidebarTimersSection" style="margin-bottom:14px; background:var(--bg-main); padding:12px; border-radius:10px; border:1px solid var(--border);">
-        <h3 style="margin-top:0; margin-bottom:10px; font-size:12px; color:var(--text-muted); border-bottom:1px solid var(--border); padding-bottom:6px; display:flex; align-items:center; gap:6px; text-transform:uppercase; letter-spacing:0.5px;">🕐 Alliance Clocks & Timers</h3>
+      <!-- 2-Tab Settings Drawer Switcher (App & Help default active for 375px above-the-fold clarity) -->
+      <div class="settings-drawer-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" class="settings-drawer-tab active" role="tab" aria-selected="true" aria-controls="settingsTabApp" data-settings-tab="app">
+          ⚙️ App &amp; Help
+        </button>
+        <button type="button" class="settings-drawer-tab" role="tab" aria-selected="false" aria-controls="settingsTabClocks" data-settings-tab="clocks">
+          🕐 Clocks
+        </button>
+      </div>
 
-        <!-- Clock Format Toggle -->
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
-          <span style="font-size:11px; color:var(--text-muted); font-weight:bold; text-transform:uppercase; letter-spacing:0.5px;">Clock Format</span>
-          <div id="clockFormatToggle" style="display:flex; background:var(--card-bg); border:1px solid var(--border); border-radius:6px; overflow:hidden; cursor:pointer;">
-            <span class="clock-fmt-btn" data-format="12" style="padding:3px 10px; font-size:11px; font-weight:bold; transition:0.2s;">12hr</span>
-            <span class="clock-fmt-btn" data-format="24" style="padding:3px 10px; font-size:11px; font-weight:bold; transition:0.2s;">24hr</span>
+      <!-- Tab Panel 1: App & Help (Default Active) -->
+      <div id="settingsTabApp" class="settings-tab-panel active" role="tabpanel" data-settings-panel="app">
+        <!-- Preferences & Appearance (Mini Grid) -->
+        <div class="sidebar-section" id="sidebarPrefsSection" style="margin:0 15px 12px 15px; background:var(--bg-main); padding:12px; border-radius:10px; border:1px solid var(--border);">
+          <h3 style="margin-top:0; margin-bottom:8px; font-size:12px; color:var(--text-muted); border-bottom:1px solid var(--border); padding-bottom:5px; display:flex; align-items:center; gap:6px; text-transform:uppercase; letter-spacing:0.5px;">🎨 Display & Preferences</h3>
+          <div class="sidebar-btn-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <button onclick="window.openThemeModal && window.openThemeModal()" class="sidebar-action-btn sidebar-mini-btn" title="Theme Engine">
+              🎨 Themes
+            </button>
+            <button onclick="window.openChangelogModal && window.openChangelogModal()" class="sidebar-action-btn sidebar-mini-btn" title="View Version Changelog & Release Notes">
+              📜 Changelog
+            </button>
+            <button onclick="window.openMobileNavModal && window.openMobileNavModal()" class="sidebar-action-btn sidebar-mini-btn" title="Mobile Navigation Layout">
+              📱 Mobile Nav
+            </button>
+            <button onclick="window.showAppInstallSelector && window.showAppInstallSelector()" class="sidebar-action-btn sidebar-mini-btn" title="Install App on Device">
+              📲 Install App
+            </button>
+            <button id="contactSidebarBtn" class="sidebar-action-btn sidebar-mini-btn" style="grid-column: span 2;" title="Contact Support">
+              💬 Contact
+            </button>
           </div>
         </div>
 
-        <!-- Clocks -->
-        <div id="global-timers" style="display:flex; flex-direction:column; gap:8px;">
-          <!-- Split Local & UTC Time Row in the Same Box -->
-          <div style="display:grid; grid-template-columns:1fr 1fr; background:rgba(15,23,42,0.6); border:1px solid var(--border); border-radius:8px; overflow:hidden;">
-            <!-- Local Half -->
-            <div style="padding:8px 10px; border-right:1px solid var(--border); display:flex; flex-direction:column; justify-content:center;">
-              <div style="font-size:10px; font-weight:800; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px; display:flex; align-items:center; gap:4px; margin-bottom:2px;">
-                <span>📍</span> <span>Local</span>
-              </div>
-              <span id="local-clock" style="color:var(--text-main); font-size:13px; font-weight:bold; font-family:monospace; letter-spacing:0.5px; display:block;">00:00:00</span>
-              <span id="local-date" style="color:var(--text-muted); font-size:9.5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block;"></span>
-            </div>
-            <!-- UTC Half -->
-            <div style="padding:8px 10px; background:rgba(245,158,11,0.04); display:flex; flex-direction:column; justify-content:center;">
-              <div style="font-size:10px; font-weight:800; color:#f59e0b; text-transform:uppercase; letter-spacing:0.5px; display:flex; align-items:center; gap:4px; margin-bottom:2px;">
-                <span>🌐</span> <span>UTC</span>
-              </div>
-              <span id="utc-clock" style="color:var(--text-main); font-size:13px; font-weight:bold; font-family:monospace; letter-spacing:0.5px; display:block;">00:00:00</span>
-              <span id="utc-date" style="color:var(--text-muted); font-size:9.5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block;"></span>
-            </div>
+        <!-- Help & Support Tickets -->
+        <div class="sidebar-section" id="sidebarFeedbackSection" style="margin:0 15px 16px 15px; background:var(--bg-main); padding:12px; border-radius:10px; border:1px solid rgba(6,182,212,0.35); box-shadow:0 4px 15px rgba(6,182,212,0.08);">
+          <h3 style="margin-top:0; margin-bottom:6px; font-size:12px; color:var(--text-muted); border-bottom:1px solid var(--border); padding-bottom:5px; display:flex; align-items:center; justify-content:space-between; text-transform:uppercase; letter-spacing:0.5px;">
+            <span style="display:flex; align-items:center; gap:5px; color:var(--accent);">🎫 Help & Support Tickets</span>
+            <span style="background:rgba(6,182,212,0.15); color:var(--accent); font-size:9px; font-weight:bold; padding:1px 6px; border-radius:8px; border:1px solid rgba(6,182,212,0.3);">CONFIDENTIAL</span>
+          </h3>
+          <p style="margin:4px 0 10px 0; font-size:11px; color:var(--text-muted); line-height:1.4;">Submit private support requests, account help, and bug reports directly to leadership!</p>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <button id="submitTicketSidebarBtn" onclick="if(window.closeSidebarFunc) window.closeSidebarFunc(); if(window.openSubmitFeedbackModal) window.openSubmitFeedbackModal();" class="sidebar-action-btn primary sidebar-mini-btn" style="width:100%; display:flex; align-items:center; justify-content:center; gap:6px; font-weight:bold; background:linear-gradient(135deg, #06b6d4, #8b5cf6); color:#fff; border:none; box-shadow:0 2px 8px rgba(6,182,212,0.3);">
+              ➕ Submit Support Ticket
+            </button>
+            <button id="feedbackSidebarBtn" onclick="if(window.closeSidebarFunc) window.closeSidebarFunc(); if(window.views && window.views.feedback) window.views.feedback();" class="sidebar-action-btn sidebar-mini-btn" style="width:100%; display:flex; align-items:center; justify-content:center; gap:6px; font-weight:bold; background:rgba(255,255,255,0.04); border:1px solid var(--border); color:var(--text-muted);">
+              📋 My Submitted Tickets
+            </button>
           </div>
-
-          <!-- Daily Reset -->
-          <div style="background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.18); border-radius:8px; padding:8px 10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="color:var(--text-muted); font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px;">⏳ Daily Reset</span>
-              <span id="reset-timer" style="color:var(--text-main); font-size:12px; font-weight:bold; font-family:monospace;">00h 00m 00s</span>
-            </div>
-            <div style="text-align:right; margin-top:2px;">
-              <span id="reset-timer-local" style="color:var(--text-muted); font-size:10px;"></span>
-            </div>
-          </div>
-
-          <!-- Inte Reset -->
-          <div style="background:rgba(251,146,60,0.06); border:1px solid rgba(251,146,60,0.22); border-radius:8px; padding:8px 10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="color:var(--text-muted); font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px;">⚡ Intel Reset</span>
-              <span id="inte-reset-timer" style="color:var(--text-main); font-size:12px; font-weight:bold; font-family:monospace;">00h 00m 00s</span>
-            </div>
-            <div style="text-align:right; margin-top:2px;">
-              <span id="inte-reset-local" style="color:var(--text-muted); font-size:10px;">Next: calculating...</span>
-            </div>
-          </div>
-
-          <!-- Active / Next Event Widget -->
-          <div id="active-event-card" style="background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.22); border-radius:8px; padding:8px 10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span id="active-event-label" style="color:var(--text-muted); font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px;">🔥 Current Event</span>
-              <span id="active-event-status" style="background:rgba(16,185,129,0.15); color:#10b981; font-size:9px; font-weight:bold; padding:1px 5px; border-radius:8px;">LIVE</span>
-            </div>
-            <div id="active-event-name" style="color:var(--text-main); font-size:12px; font-weight:bold; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-              Loading event...
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:3px;">
-              <span id="active-event-time" style="color:var(--text-muted); font-size:10px;"></span>
-              <span id="active-event-timer" style="color:var(--accent); font-size:11px; font-weight:bold; font-family:monospace;"></span>
-            </div>
-          </div>
-
-          <!-- Optional Custom Timers Widget (Toggled via Options / Preferences) -->
-          <div id="sidebarCustomTimersCard" style="display:none; background:rgba(15,23,42,0.7); border:1px solid var(--border); border-radius:10px; padding:6px; margin-top:8px;">
-            <div style="display:flex; gap:8px;">
-              <button onclick="if(window.openPersonalShieldModal) window.openPersonalShieldModal();" id="sidebarShieldBtn" style="flex:1; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); color:#10b981; padding:9px 8px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; transition:all 0.2s ease;" title="Set Personal Shield Timer">
-                <span style="font-size:12.5px; font-weight:800; display:flex; align-items:center; gap:4px;">🛡️ Shield</span>
-                <span id="sidebarShieldTimerText" style="font-size:11.5px; font-weight:800; font-family:monospace; letter-spacing:0.5px; opacity:0.95;">Set ➔</span>
-              </button>
-              <button onclick="if(window.openAutoJoinModal) window.openAutoJoinModal();" id="sidebarAutoJoinBtn" style="flex:1; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; padding:9px 8px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; transition:all 0.2s ease;" title="Set Auto-Join Renewal Timer">
-                <span style="font-size:12.5px; font-weight:800; display:flex; align-items:center; gap:4px;">⚔️ Auto-Join</span>
-                <span id="sidebarAutoJoinTimerText" style="font-size:11.5px; font-weight:800; font-family:monospace; letter-spacing:0.5px; opacity:0.95;">8h ➔</span>
-              </button>
-            </div>
-          </div>
-
         </div>
       </div>
 
-      <!-- Section 3: Help & Support Tickets -->
-      <div class="sidebar-section" id="sidebarFeedbackSection" style="margin-bottom:14px; background:var(--bg-main); padding:12px; border-radius:10px; border:1px solid rgba(6,182,212,0.35); box-shadow:0 4px 15px rgba(6,182,212,0.08);">
-        <h3 style="margin-top:0; margin-bottom:6px; font-size:12px; color:var(--text-muted); border-bottom:1px solid var(--border); padding-bottom:5px; display:flex; align-items:center; justify-content:space-between; text-transform:uppercase; letter-spacing:0.5px;">
-          <span style="display:flex; align-items:center; gap:5px; color:var(--accent);">🎫 Help & Support Tickets</span>
-          <span style="background:rgba(6,182,212,0.15); color:var(--accent); font-size:9px; font-weight:bold; padding:1px 6px; border-radius:8px; border:1px solid rgba(6,182,212,0.3);">CONFIDENTIAL</span>
-        </h3>
-        <p style="margin:4px 0 10px 0; font-size:11px; color:var(--text-muted); line-height:1.4;">Submit private support requests, account help, and bug reports directly to leadership!</p>
-        <div style="display:flex; flex-direction:column; gap:6px;">
-          <button id="submitTicketSidebarBtn" onclick="if(window.closeSidebarFunc) window.closeSidebarFunc(); if(window.openSubmitFeedbackModal) window.openSubmitFeedbackModal();" class="sidebar-action-btn primary sidebar-mini-btn" style="width:100%; display:flex; align-items:center; justify-content:center; gap:6px; font-weight:bold; background:linear-gradient(135deg, #06b6d4, #8b5cf6); color:#fff; border:none; box-shadow:0 2px 8px rgba(6,182,212,0.3);">
-            ➕ Submit Support Ticket
-          </button>
-          <button id="feedbackSidebarBtn" onclick="if(window.closeSidebarFunc) window.closeSidebarFunc(); if(window.views && window.views.feedback) window.views.feedback();" class="sidebar-action-btn sidebar-mini-btn" style="width:100%; display:flex; align-items:center; justify-content:center; gap:6px; font-weight:bold; background:rgba(255,255,255,0.04); border:1px solid var(--border); color:var(--text-muted);">
-            📋 My Submitted Tickets
-          </button>
-        </div>
-      </div>
+      <!-- Tab Panel 2: Alliance Clocks & Daily Timers -->
+      <div id="settingsTabClocks" class="settings-tab-panel" role="tabpanel" data-settings-panel="clocks" hidden>
+        <div class="sidebar-section" id="sidebarTimersSection" style="margin:0 15px 16px 15px; background:var(--bg-main); padding:12px; border-radius:10px; border:1px solid var(--border);">
+          <h3 style="margin-top:0; margin-bottom:10px; font-size:12px; color:var(--text-muted); border-bottom:1px solid var(--border); padding-bottom:6px; display:flex; align-items:center; gap:6px; text-transform:uppercase; letter-spacing:0.5px;">🕐 Alliance Clocks & Timers</h3>
 
-      <!-- Section 4: Preferences & Appearance (Mini Grid) -->
-      <div class="sidebar-section" id="sidebarPrefsSection" style="margin-bottom:16px; background:var(--bg-main); padding:12px; border-radius:10px; border:1px solid var(--border);">
-        <h3 style="margin-top:0; margin-bottom:8px; font-size:12px; color:var(--text-muted); border-bottom:1px solid var(--border); padding-bottom:5px; display:flex; align-items:center; gap:6px; text-transform:uppercase; letter-spacing:0.5px;">🎨 Display & Preferences</h3>
-        <div class="sidebar-btn-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-          <button onclick="window.openThemeModal && window.openThemeModal()" class="sidebar-action-btn sidebar-mini-btn" title="Theme Engine">
-            🎨 Themes
-          </button>
-          <button onclick="window.openChangelogModal && window.openChangelogModal()" class="sidebar-action-btn sidebar-mini-btn" title="View Version Changelog & Release Notes">
-            📜 Changelog
-          </button>
-          <button onclick="window.openMobileNavModal && window.openMobileNavModal()" class="sidebar-action-btn sidebar-mini-btn" title="Mobile Navigation Layout">
-            📱 Mobile Nav
-          </button>
-          <button onclick="window.showAppInstallSelector && window.showAppInstallSelector()" class="sidebar-action-btn sidebar-mini-btn" title="Install App on Device">
-            📲 Install App
-          </button>
-          <button id="contactSidebarBtn" class="sidebar-action-btn sidebar-mini-btn" style="grid-column: span 2;" title="Contact Support">
-            💬 Contact
-          </button>
+          <!-- Clock Format Toggle -->
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+            <span style="font-size:11px; color:var(--text-muted); font-weight:bold; text-transform:uppercase; letter-spacing:0.5px;">Clock Format</span>
+            <div id="clockFormatToggle" style="display:flex; background:var(--card-bg); border:1px solid var(--border); border-radius:6px; overflow:hidden; cursor:pointer;">
+              <span class="clock-fmt-btn" data-format="12" style="padding:3px 10px; font-size:11px; font-weight:bold; transition:0.2s;">12hr</span>
+              <span class="clock-fmt-btn" data-format="24" style="padding:3px 10px; font-size:11px; font-weight:bold; transition:0.2s;">24hr</span>
+            </div>
+          </div>
+
+          <!-- Clocks -->
+          <div id="global-timers" style="display:flex; flex-direction:column; gap:8px;">
+            <!-- Split Local & UTC Time Row in the Same Box -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; background:rgba(15,23,42,0.6); border:1px solid var(--border); border-radius:8px; overflow:hidden;">
+              <!-- Local Half -->
+              <div style="padding:8px 10px; border-right:1px solid var(--border); display:flex; flex-direction:column; justify-content:center;">
+                <div style="font-size:10px; font-weight:800; color:#38bdf8; text-transform:uppercase; letter-spacing:0.5px; display:flex; align-items:center; gap:4px; margin-bottom:2px;">
+                  <span>📍</span> <span>Local</span>
+                </div>
+                <span id="local-clock" style="color:var(--text-main); font-size:13px; font-weight:bold; font-family:monospace; letter-spacing:0.5px; display:block;">00:00:00</span>
+                <span id="local-date" style="color:var(--text-muted); font-size:9.5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block;"></span>
+              </div>
+              <!-- UTC Half -->
+              <div style="padding:8px 10px; background:rgba(245,158,11,0.04); display:flex; flex-direction:column; justify-content:center;">
+                <div style="font-size:10px; font-weight:800; color:#f59e0b; text-transform:uppercase; letter-spacing:0.5px; display:flex; align-items:center; gap:4px; margin-bottom:2px;">
+                  <span>🌐</span> <span>UTC</span>
+                </div>
+                <span id="utc-clock" style="color:var(--text-main); font-size:13px; font-weight:bold; font-family:monospace; letter-spacing:0.5px; display:block;">00:00:00</span>
+                <span id="utc-date" style="color:var(--text-muted); font-size:9.5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block;"></span>
+              </div>
+            </div>
+
+            <!-- Daily Reset -->
+            <div style="background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.18); border-radius:8px; padding:8px 10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="color:var(--text-muted); font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px;">⏳ Daily Reset</span>
+                <span id="reset-timer" style="color:var(--text-main); font-size:12px; font-weight:bold; font-family:monospace;">00h 00m 00s</span>
+              </div>
+              <div style="text-align:right; margin-top:2px;">
+                <span id="reset-timer-local" style="color:var(--text-muted); font-size:10px;"></span>
+              </div>
+            </div>
+
+            <!-- Intel Reset -->
+            <div style="background:rgba(251,146,60,0.06); border:1px solid rgba(251,146,60,0.22); border-radius:8px; padding:8px 10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="color:var(--text-muted); font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px;">⚡ Intel Reset</span>
+                <span id="inte-reset-timer" style="color:var(--text-main); font-size:12px; font-weight:bold; font-family:monospace;">00h 00m 00s</span>
+              </div>
+              <div style="text-align:right; margin-top:2px;">
+                <span id="inte-reset-local" style="color:var(--text-muted); font-size:10px;">Next: calculating...</span>
+              </div>
+            </div>
+
+            <!-- Active / Next Event Widget -->
+            <div id="active-event-card" style="background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.22); border-radius:8px; padding:8px 10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span id="active-event-label" style="color:var(--text-muted); font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px;">🔥 Current Event</span>
+                <span id="active-event-status" style="background:rgba(16,185,129,0.15); color:#10b981; font-size:9px; font-weight:bold; padding:1px 5px; border-radius:8px;">LIVE</span>
+              </div>
+              <div id="active-event-name" style="color:var(--text-main); font-size:12px; font-weight:bold; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                Loading event...
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:3px;">
+                <span id="active-event-time" style="color:var(--text-muted); font-size:10px;"></span>
+                <span id="active-event-timer" style="color:var(--accent); font-size:11px; font-weight:bold; font-family:monospace;"></span>
+              </div>
+            </div>
+
+            <!-- Optional Custom Timers Widget (Toggled via Options / Preferences) -->
+            <div id="sidebarCustomTimersCard" style="display:none; background:rgba(15,23,42,0.7); border:1px solid var(--border); border-radius:10px; padding:6px; margin-top:8px;">
+              <div style="display:flex; gap:8px;">
+                <button onclick="if(window.openPersonalShieldModal) window.openPersonalShieldModal();" id="sidebarShieldBtn" style="flex:1; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); color:#10b981; padding:9px 8px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; transition:all 0.2s ease;" title="Set Personal Shield Timer">
+                  <span style="font-size:12.5px; font-weight:800; display:flex; align-items:center; gap:4px;">🛡️ Shield</span>
+                  <span id="sidebarShieldTimerText" style="font-size:11.5px; font-weight:800; font-family:monospace; letter-spacing:0.5px; opacity:0.95;">Set ➔</span>
+                </button>
+                <button onclick="if(window.openAutoJoinModal) window.openAutoJoinModal();" id="sidebarAutoJoinBtn" style="flex:1; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; padding:9px 8px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; transition:all 0.2s ease;" title="Set Auto-Join Renewal Timer">
+                  <span style="font-size:12.5px; font-weight:800; display:flex; align-items:center; gap:4px;">⚔️ Auto-Join</span>
+                  <span id="sidebarAutoJoinTimerText" style="font-size:11.5px; font-weight:800; font-family:monospace; letter-spacing:0.5px; opacity:0.95;">8h ➔</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
         </div>
       </div>
     </div>

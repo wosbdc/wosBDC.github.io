@@ -3644,6 +3644,18 @@ function escapeHTML(str) {
 }
 window.escapeHTML = escapeHTML;
 
+function safeUrl(url) {
+  const s = String(url ?? '').trim();
+  if (!s) return '';
+  if (s.startsWith('/') || s.startsWith('./') || s.startsWith('#')) return s;
+  try {
+    const parsed = new URL(s, window.location.href);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return s;
+  } catch (e) {}
+  return '';
+}
+window.safeUrl = safeUrl;
+
 window.translateWosApiError = (msg, code = null) => {
   if (typeof msg === 'object' && msg !== null) {
     if (msg.code !== undefined) code = msg.code;
@@ -4018,6 +4030,50 @@ const closeSidebarFunc = () => {
 
 window.openSidebar = openSidebar;
 window.closeSidebarFunc = closeSidebarFunc;
+
+// Redesign #3: 2-Tab Settings Drawer Switcher (App & Help / Clocks)
+window.switchSettingsDrawerTab = (tabName = 'app') => {
+  const active = tabName === 'clocks' ? 'clocks' : 'app';
+  document.querySelectorAll('.settings-drawer-tab[data-settings-tab]').forEach(btn => {
+    const isAct = btn.getAttribute('data-settings-tab') === active;
+    btn.classList.toggle('active', isAct);
+    btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+  });
+  const appPanel = document.getElementById('settingsTabApp');
+  const clocksPanel = document.getElementById('settingsTabClocks');
+  if (appPanel) {
+    appPanel.classList.toggle('active', active === 'app');
+    appPanel.hidden = active !== 'app';
+  }
+  if (clocksPanel) {
+    clocksPanel.classList.toggle('active', active === 'clocks');
+    clocksPanel.hidden = active !== 'clocks';
+  }
+};
+
+document.querySelectorAll('.settings-drawer-tab[data-settings-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    window.switchSettingsDrawerTab(btn.getAttribute('data-settings-tab'));
+  });
+});
+window.switchSettingsDrawerTab('app');
+
+// Redesign #4: Shared Sticky Event Switcher Pill Bar across all 5 Event Admin views
+window.renderEventAdminSwitcherBar = (activeKey = '') => {
+  const events = [
+    { key: 'beartrap', label: '🐻 Bear Trap', adminCall: 'views.beartrap()', publicCall: "if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.bearTrapAdmin()" },
+    { key: 'showdown', label: '⚔️ Showdown', adminCall: 'views.showdownAdmin()', publicCall: "if(window.flushAutoBotHubShowdownSync) window.flushAutoBotHubShowdownSync(); if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.showdown()" },
+    { key: 'championship', label: '🏆 Championship', adminCall: 'views.championshipAdmin()', publicCall: "if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.championship()" },
+    { key: 'mercenary', label: '⚔️ Mercenary', adminCall: 'views.mercenaryAdmin()', publicCall: "if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.mercenary()" },
+    { key: 'polar', label: '🐻‍❄️ Polar Terrors', adminCall: 'views.polarTerrorsAdmin()', publicCall: "if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.polarTerrors()" }
+  ];
+  const current = events.find(e => e.key === activeKey) || events[0];
+  const pillsHtml = events.map(ev => {
+    const isActive = ev.key === activeKey;
+    return `<button type="button" class="event-admin-switcher-pill${isActive ? ' active' : ''}" onclick="if(window.flushAutoBotHubShowdownSync && '${activeKey}' === 'showdown') window.flushAutoBotHubShowdownSync(); ${ev.adminCall}">${ev.label}</button>`;
+  }).join('');
+  return `<div class="event-admin-switcher-bar" role="navigation" aria-label="Event Admin Switcher">${pillsHtml}<button type="button" class="event-admin-switcher-public" onclick="${current.publicCall}">👁️ View Public Board</button></div>`;
+};
 
 const mobileSettingsBtn = document.getElementById('mobileSettingsBtn');
 if(mobileSettingsBtn) mobileSettingsBtn.addEventListener('click', () => {
@@ -16827,9 +16883,9 @@ window.renderMembersOnlyGuard = (viewName = "Alliance Portal") => {
        <p style="color:#94a3b8; font-size:15px; line-height:1.7; margin-bottom:32px; max-width:540px; margin-left:auto; margin-right:auto;">
           Already an alliance member? Link your email to claim your profile! Instantly track your live Bear Trap donations, Showdown rankings, alliance event scores, and personal activity logs—all in real time!
        </p>
-       <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap; max-width:420px; margin:0 auto;">
-          <button onclick="window.openAuthModal('register')" class="btn-auth-primary" style="flex:1; min-width:180px; padding:14px 24px; border-radius:12px; font-size:15px;">✨ Claim / Create Account</button>
-          <button onclick="window.openAuthModal('login')" class="btn-auth-secondary" style="flex:1; min-width:140px; padding:14px 24px; border-radius:12px; font-size:15px;">🔑 Sign In</button>
+       <div class="guest-hero-actions">
+          <button onclick="window.openAuthModal('register')" class="btn-auth-primary" style="flex:1; padding:12px 18px; border-radius:12px; font-size:14.5px;">✨ Claim / Create Account</button>
+          <button onclick="window.openAuthModal('login')" class="btn-auth-secondary" style="flex:1; padding:12px 18px; border-radius:12px; font-size:14.5px;">🔑 Sign In</button>
        </div>
     </div>`;
 };
@@ -17076,6 +17132,10 @@ let devModePollingInterval = null;
 let lastDeployStatus = null;
 
 const checkDeploymentStatus = async (arg = false) => {
+  const isDevMode = localStorage.getItem('devMode') === 'true';
+  const activeUser = (typeof currentUser !== 'undefined' ? currentUser : null) || window.currentUser;
+  const isAdmin = Boolean(activeUser && typeof window.isAdminUser === 'function' && window.isAdminUser(activeUser));
+  if (!isAdmin && !isDevMode) return;
   const isManual = arg === true || (arg && typeof arg === 'object' && 'type' in arg);
   if (!isManual && window.__WOS_AUTO_SLEEP__) return;
   const statusEl = document.getElementById('github-deploy-status');
@@ -17123,12 +17183,10 @@ const checkDeploymentStatus = async (arg = false) => {
 };
 
 
-// Auto start polling if dev mode is enabled on load
+// Auto start polling only when dev mode is enabled on load (avoids unauthenticated 403 console errors)
 if (localStorage.getItem('devMode') === 'true') {
     checkDeploymentStatus();
     devModePollingInterval = setInterval(checkDeploymentStatus, 60000);
-} else {
-    checkDeploymentStatus();
 }
 
 // Also check when the user opens the sidebar
@@ -18094,15 +18152,6 @@ window.DEFAULT_SD_HISTORY_BLOCKS = {
             { name: "dwarf2", d1: 50000, d2: 37552, d3: 58100, d4: 28950, d5: 27450, d6: 133406, total: 335458 }
         ]
     }
-};
-
-window.getMergedShowdownHistoryObj = (rawHistoryObj) => {
-    if (window._isVaultWiped) return {};
-    const base = Object.assign({}, window.DEFAULT_SD_HISTORY_BLOCKS || {});
-    if (rawHistoryObj && typeof rawHistoryObj === 'object') {
-        Object.assign(base, rawHistoryObj);
-    }
-    return base;
 };
 
 window.restoreDefaultShowdownHistory = async () => {
@@ -22442,7 +22491,7 @@ window.openFeedbackMediaLightbox = (options = {}) => {
     }
 
     const driveButtonsHtml = isDrive && viewUrl ? `
-        <a href="${escapeHTML(viewUrl)}" target="_blank" style="background:rgba(6,182,212,0.2); border:1px solid rgba(6,182,212,0.4); color:#38bdf8; padding:6px 14px; border-radius:8px; font-weight:bold; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
+        <a href="${escapeHTML(safeUrl(viewUrl))}" target="_blank" style="background:rgba(6,182,212,0.2); border:1px solid rgba(6,182,212,0.4); color:#38bdf8; padding:6px 14px; border-radius:8px; font-weight:bold; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
             📁 Open in Drive
         </a>
     ` : '';
@@ -22458,7 +22507,7 @@ window.openFeedbackMediaLightbox = (options = {}) => {
                 </span>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                     ${driveButtonsHtml}
-                    <a href="${escapeHTML(downloadHref)}" ${!isExternalStream ? `download="${escapeHTML(downloadName)}"` : ''} target="_blank" style="background:rgba(255,255,255,0.15); color:#fff; border:none; padding:6px 14px; border-radius:8px; font-weight:bold; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
+                    <a href="${escapeHTML(safeUrl(downloadHref))}" ${!isExternalStream ? `download="${escapeHTML(downloadName)}"` : ''} target="_blank" style="background:rgba(255,255,255,0.15); color:#fff; border:none; padding:6px 14px; border-radius:8px; font-weight:bold; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
                         ⬇️ Download ${isDrive ? 'from Drive' : (isVideo ? 'Video' : 'Image')}
                     </a>
                     <button id="closeFeedbackLightboxBtn" style="background:rgba(255,255,255,0.2); border:none; color:#fff; width:34px; height:34px; border-radius:50%; font-size:18px; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
@@ -28692,17 +28741,6 @@ window.dismissBellItem = (itemKey) => {
     window.openAllianceAlertsModal();
   }
   if (window.showToast) window.showToast("✓ Notification dismissed", "info");
-};
-
-window.markAllBellAlertsRead = () => {
-  const now = Date.now();
-  localStorage.setItem('last_seen_broadcast_timestamp', String(now));
-  localStorage.setItem('last_seen_feedback_timestamp', String(now));
-  if (typeof window.updateNewMemberBadge === 'function') window.updateNewMemberBadge();
-  if (document.getElementById('notificationsModalOverlay') && typeof window.openAllianceAlertsModal === 'function') {
-    window.openAllianceAlertsModal();
-  }
-  if (window.showToast) window.showToast("✓ All notifications marked as read!", "success");
 };
 
 window.filterBellStream = (category) => {
@@ -38794,190 +38832,6 @@ const views = {
       if (window.deduplicateRosterLive) window.deduplicateRosterLive().catch(() => null);
 
       
-      window.broadcastPresets = {
-        shields: {
-          title: "Shields Up!!",
-          body: "Shields up alliance! Sunfire / SvS battle is active. Keep your shields ON and check the dashboard for instructions!"
-        },
-        beartrap: {
-          title: "Bear Trap in 5 Minutes!",
-          body: "Bear Trap opens in 5 minutes! Set your rallies and join promptly for max alliance rewards."
-        },
-        championship: {
-          title: "Alliance Championship Starting!",
-          body: "Championship battles are beginning! Check your matchups and ensure defensive setups are ready."
-        },
-        giftcode: {
-          title: "New Gift Code Released!",
-          body: "A new game gift code is live! Visit the dashboard to auto-claim rewards for all your accounts."
-        },
-        reset: {
-          title: "Daily Reset / Events Updated!",
-          body: "Daily game reset is complete. Check the alliance dashboard for today's active events and schedules."
-        }
-      };
-
-      window.applyBroadcastPreset = function(presetKey) {
-        const preset = window.broadcastPresets ? window.broadcastPresets[presetKey] : null;
-        if (!preset) return;
-        const titleEl = document.getElementById('adminPushTitle');
-        const bodyEl = document.getElementById('adminPushBody');
-        if (titleEl) titleEl.value = preset.title;
-        if (bodyEl) bodyEl.value = preset.body;
-      };
-
-      window.openBroadcastPushModalWithPreset = function(presetKey) {
-        if (typeof window.openBroadcastPushModal === 'function') {
-          window.openBroadcastPushModal();
-          setTimeout(() => {
-            if (presetKey && typeof window.applyBroadcastPreset === 'function') {
-              window.applyBroadcastPreset(presetKey);
-            }
-          }, 50);
-        }
-      };
-
-      window.openBroadcastPushModal = function() {
-          let existing = document.getElementById('broadcastPushModal');
-          if (existing) existing.remove();
-
-          const overlay = document.createElement('div');
-          overlay.id = 'broadcastPushModal';
-          overlay.style.cssText = `
-              position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-              background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(6px);
-              z-index: 99999; display: flex; justify-content: center; align-items: center;
-              padding: 20px; box-sizing: border-box; animation: fadeIn 0.2s ease;
-          `;
-
-          overlay.innerHTML = `
-              <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 480px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); display: flex; flex-direction: column; gap: 15px; text-align: left;">
-                  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 12px; flex-wrap: wrap; gap: 8px;">
-                      <div style="display: flex; align-items: center; gap: 8px;">
-                        <h3 style="margin: 0; color: var(--accent); font-size: 18px; display: flex; align-items: center; gap: 8px;">
-                            🚀 Blast Notifications (<span id="bpmHeaderCount">...</span>)
-                        </h3>
-                      </div>
-                      <div style="display: flex; align-items: center; gap: 8px;">
-                        <button type="button" onclick="document.getElementById('broadcastPushModal').remove(); window.openCreateCountdownAlertModal(null, 'timer');" style="background: linear-gradient(135deg, #a855f7, #6366f1); color: #fff; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11.5px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 6px rgba(168,85,247,0.3);" title="Create a scheduled announcement with live countdown timer">
-                            ⏳ Countdown Alert
-                        </button>
-                        <button onclick="document.getElementById('broadcastPushModal').remove()" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#cbd5e1; font-size:18px; width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; cursor:pointer; line-height:1; transition:0.15s;" onmouseover="this.style.background='rgba(239,68,68,0.2)'; this.style.borderColor='rgba(239,68,68,0.4)'; this.style.color='#ef4444'" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.borderColor='rgba(255,255,255,0.12)'; this.style.color='#cbd5e1'" title="Close Window">✕</button>
-                      </div>
-                  </div>
-                  
-                  <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Send an instant <strong>wosBDC Alert</strong> notification to all <strong id="bpmSubCount" style="color:var(--accent);">...</strong> registered devices.</p>
-
-                  <!-- Quick Preset Templates -->
-                  <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;">
-                      <div style="font-size: 11px; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-                          <span>⚡ Quick Preset Templates:</span>
-                      </div>
-                      <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                          <button type="button" onclick="window.applyBroadcastPreset('shields')" style="background: rgba(236,72,153,0.15); border: 1px solid rgba(236,72,153,0.35); color: #f472b6; padding: 4px 9px; border-radius: 6px; font-size: 11.5px; font-weight: bold; cursor: pointer; transition: 0.15s;">🛡️ Shields Up!</button>
-                          <button type="button" onclick="window.applyBroadcastPreset('beartrap')" style="background: rgba(249,115,22,0.15); border: 1px solid rgba(249,115,22,0.35); color: #f97316; padding: 4px 9px; border-radius: 6px; font-size: 11.5px; font-weight: bold; cursor: pointer; transition: 0.15s;">🪤 Bear Trap</button>
-                          <button type="button" onclick="window.applyBroadcastPreset('championship')" style="background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.35); color: #60a5fa; padding: 4px 9px; border-radius: 6px; font-size: 11.5px; font-weight: bold; cursor: pointer; transition: 0.15s;">⚔️ Championship</button>
-                          <button type="button" onclick="window.applyBroadcastPreset('giftcode')" style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); color: #10b981; padding: 4px 9px; border-radius: 6px; font-size: 11.5px; font-weight: bold; cursor: pointer; transition: 0.15s;">🎁 Gift Code</button>
-                          <button type="button" onclick="window.applyBroadcastPreset('reset')" style="background: rgba(168,85,247,0.15); border: 1px solid rgba(168,85,247,0.35); color: #c084fc; padding: 4px 9px; border-radius: 6px; font-size: 11.5px; font-weight: bold; cursor: pointer; transition: 0.15s;">🔄 Daily Reset</button>
-                      </div>
-                  </div>
-
-                  <div>
-                      <label style="font-size: 12px; font-weight: bold; color: var(--text-main); display: block; margin-bottom: 6px;">Notification Title</label>
-                      <input type="text" id="adminPushTitle" placeholder="e.g. Bear Trap Starting in 5 Minutes!" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-main); color: var(--text-main); font-weight: bold; box-sizing: border-box;">
-                  </div>
-
-                  <div>
-                      <label style="font-size: 12px; font-weight: bold; color: var(--text-main); display: block; margin-bottom: 6px;">Message Body</label>
-                      <textarea id="adminPushBody" placeholder="Enter message details..." style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-main); color: var(--text-main); min-height: 90px; box-sizing: border-box;"></textarea>
-                  </div>
-
-                  <div id="adminPushStatus" style="font-size: 12px; font-weight: bold; text-align: center;"></div>
-
-                  <div style="display: flex; gap: 10px; margin-top: 5px;">
-                      <button onclick="document.getElementById('broadcastPushModal').remove()" style="flex: 1; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-main); color: var(--text-main); font-weight: bold; cursor: pointer;">Cancel</button>
-                      <button onclick="window.sendBroadcastPush()" style="flex: 1; padding: 12px; border-radius: 8px; border: none; background: var(--danger); color: #fff; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(239,68,68,0.3);">Send Alert (<span id="bpmBtnCount">...</span>) 🚀</button>
-                  </div>
-              </div>
-          `;
-
-          document.body.appendChild(overlay);
-
-          if (typeof window.getPushSubscriberCount === 'function') {
-            window.getPushSubscriberCount().then(res => {
-              const h = document.getElementById('bpmHeaderCount');
-              const s = document.getElementById('bpmSubCount');
-              const b = document.getElementById('bpmBtnCount');
-              if (h) h.textContent = `${res.displayCount}`;
-              if (s) s.textContent = `${res.displayCount}`;
-              if (b) b.textContent = `${res.displayCount}`;
-            });
-          }
-      };
-
-      window.sendBroadcastPush = async () => {
-        let rawTitle = document.getElementById('adminPushTitle').value.trim();
-        const body = document.getElementById('adminPushBody').value.trim();
-        const statusEl = document.getElementById('adminPushStatus');
-        
-        if (!rawTitle || !body) {
-          statusEl.textContent = "Title and Body are required.";
-          statusEl.style.color = "var(--danger)";
-          return;
-        }
-        
-        const title = /^wosBDC\s*Alert/i.test(rawTitle) ? rawTitle : 'wosBDC Alert: ' + rawTitle;
-
-        const confirmed = await window.customConfirm("Are you sure you want to broadcast this notification to all subscribed users?");
-        if (!confirmed) return;
-        
-        statusEl.textContent = "Sending...";
-        statusEl.style.color = "var(--text-muted)";
-        
-        try {
-          const userToken = await getAuthToken();
-          const pushToken = userToken || "n5fTnxcK5J5ddNsT77AhZIoQGTogW3ROpk4k03Sv";
-          const res = await fetch(API_BASE_URL, {
-            method: 'POST',
-            body: JSON.stringify({ api: 'sendPush', title: title, body: body, secret: pushToken, token: pushToken }),
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' }
-          }).then(r => r.json());
-          
-          if (res.success) {
-            statusEl.textContent = "🚀 " + res.message;
-            statusEl.style.color = "var(--success)";
-            if (window.showToast) window.showToast("🚀 Broadcast Notification Sent!", "success");
-            
-            try {
-              const newAlertRef = push(ref(db, 'broadcastAlerts'));
-              await set(newAlertRef, {
-                id: newAlertRef.key,
-                title: title,
-                body: body,
-                senderName: (currentUser && (currentUser.name || currentUser.chiefName)) || "Leadership",
-                senderId: (currentUser && currentUser.gameId) || "",
-                timestamp: Date.now(),
-                isoDate: new Date().toISOString()
-              });
-            } catch(dbErr) {
-              console.warn("Failed to write broadcast to RTDB:", dbErr);
-            }
-
-            document.getElementById('adminPushTitle').value = "";
-            document.getElementById('adminPushBody').value = "";
-          } else {
-            statusEl.textContent = "Error: " + (res.message || "Failed to send broadcast");
-            statusEl.style.color = "var(--danger)";
-            if (window.showToast) window.showToast("Push failed: " + (res.message || "Error"), "error");
-          }
-        } catch(e) {
-          console.error("Broadcast push error:", e);
-          statusEl.textContent = "Network Error: " + (e.message || e);
-          statusEl.style.color = "var(--danger)";
-          if (window.showToast) window.showToast("Network Error: " + (e.message || e), "error");
-        }
-      };
-      
       // System stats - ping Vercel proxy /api/stats
       window.refreshSystemStats = async () => {
         const statusEl = document.getElementById('sysStatStatus');
@@ -40661,24 +40515,6 @@ const views = {
           await views.admin('tab-activity-matrix');
       };
 
-      // Fetch / Cache persistent player event stats from Firebase
-      window.fetchPlayerEventStats = async () => {
-        if (window._playerEventStatsCache) return window.sanitizeStatsObject ? window.sanitizeStatsObject(window._playerEventStatsCache) : window._playerEventStatsCache;
-        try {
-          const snap = await get(ref(db, 'player_event_stats'));
-          if (snap && snap.exists()) {
-            const raw = snap.val() || {};
-            window._playerEventStatsCache = window.sanitizeStatsObject ? window.sanitizeStatsObject(raw) : raw;
-          } else {
-            window._playerEventStatsCache = {};
-          }
-        } catch(e) {
-          console.warn("Firebase player_event_stats read error:", e);
-          window._playerEventStatsCache = {};
-        }
-        return window._playerEventStatsCache;
-      };
-
       // Archive current cycle & increment lifetime miss counters for missing players
       window.archiveAndResetEventCycle = async () => {
         const activeUser = currentUser || window.currentUser;
@@ -41082,48 +40918,43 @@ const views = {
                 #adminTabNav::-webkit-scrollbar-track { background: transparent; }
                 .admin-tab-btn { flex-shrink: 0; user-select: none; }
               </style>
-              <button class="admin-tab-btn ${targetTab !== 'tab-bots' && targetTab !== 'tab-users' ? 'active' : ''}" data-tab="tab-tools" style="background:none; border:none; color:${targetTab !== 'tab-bots' && targetTab !== 'tab-users' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab !== 'tab-bots' && targetTab !== 'tab-users' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">🛠️ Daily Tools</button>
-              <button class="admin-tab-btn ${targetTab === 'tab-bots' ? 'active' : ''}" data-tab="tab-bots" style="background:none; border:none; color:${targetTab === 'tab-bots' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab === 'tab-bots' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">🤖 Bots</button>
-              <button class="admin-tab-btn" data-tab="tab-indev" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">🧪 In-Dev</button>
-              <button class="admin-tab-btn" data-tab="tab-feedback" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">🎫 Tickets</button>
+              <button class="admin-tab-btn ${targetTab !== 'tab-bots' && targetTab !== 'tab-users' && targetTab !== 'tab-feedback' && targetTab !== 'tab-system' ? 'active' : ''}" data-tab="tab-tools" style="background:none; border:none; color:${targetTab !== 'tab-bots' && targetTab !== 'tab-users' && targetTab !== 'tab-feedback' && targetTab !== 'tab-system' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab !== 'tab-bots' && targetTab !== 'tab-users' && targetTab !== 'tab-feedback' && targetTab !== 'tab-system' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">🛠️ Events &amp; Tools</button>
               <button class="admin-tab-btn ${targetTab === 'tab-users' ? 'active' : ''}" data-tab="tab-users" style="background:none; border:none; color:${targetTab === 'tab-users' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab === 'tab-users' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">👥 Users</button>
-              ${isR5 ? `<button class="admin-tab-btn" data-tab="tab-settings" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">⚙️ Settings</button>` : ''}
-              <button class="admin-tab-btn" data-tab="tab-logs" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">📋 Logs</button>
-              ${isR5 ? `<button class="admin-tab-btn" data-tab="tab-system" style="background:none; border:none; color:var(--text-muted); font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid transparent; flex-shrink:0;">⚡ System</button>` : ''}
+              <button class="admin-tab-btn ${targetTab === 'tab-bots' ? 'active' : ''}" data-tab="tab-bots" style="background:none; border:none; color:${targetTab === 'tab-bots' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab === 'tab-bots' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">🤖 Bots</button>
+              <button class="admin-tab-btn ${targetTab === 'tab-feedback' ? 'active' : ''}" data-tab="tab-feedback" style="background:none; border:none; color:${targetTab === 'tab-feedback' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab === 'tab-feedback' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">🎫 Tickets</button>
+              ${isR5 ? `<button class="admin-tab-btn ${targetTab === 'tab-system' ? 'active' : ''}" data-tab="tab-system" style="background:none; border:none; color:${targetTab === 'tab-system' ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:bold; font-size:15px; cursor:pointer; padding:6px 12px; border-bottom:2px solid ${targetTab === 'tab-system' ? 'var(--accent)' : 'transparent'}; flex-shrink:0;">⚡ System</button>` : ''}
             </div>
           </div>
           
-          <!-- Tab 1: Daily Tools -->
-          <div id="tab-tools" class="admin-tab-content" style="display:${targetTab !== 'tab-bots' && targetTab !== 'tab-users' ? 'block' : 'none'};">
+          <!-- Tab 1: Events & Tools -->
+          <div id="tab-tools" class="admin-tab-content" style="display:${targetTab !== 'tab-bots' && targetTab !== 'tab-users' && targetTab !== 'tab-feedback' && targetTab !== 'tab-system' ? 'block' : 'none'};">
             <!-- Category 1: Active Alliance Events Tools -->
-            <div style="background:var(--bg-main); padding:20px; border-radius:12px; border:1px solid var(--accent); margin-bottom:20px;">
-              <h3 style="margin:0 0 5px 0; color:var(--accent); text-align:left; font-size:16px;">⚔️ Active Alliance Events Tools</h3>
-              <p style="margin:0 0 15px 0; font-size:12px; color:var(--text-muted); text-align:left;">Live event management, score tracking, and log recording.</p>
+            <div style="background:var(--bg-main); padding:18px; border-radius:12px; border:1px solid var(--accent); margin-bottom:16px;">
+              <h3 style="margin:0 0 4px 0; color:var(--accent); text-align:left; font-size:16px;">⚔️ Active Alliance Events Tools</h3>
+              <p style="margin:0 0 12px 0; font-size:12px; color:var(--text-muted); text-align:left;">Live event management, score tracking, and schedule editing.</p>
               
-              <div style="display:flex; flex-direction:column; gap:12px; align-items:center;">
-                <button onclick="views.beartrap()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:12px 24px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:16px; width:100%; max-width:320px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">🐻 Bear Trap</button>
-                <button onclick="views.showdownAdmin()" style="background:var(--accent); color:#fff; border:none; padding:12px 24px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:16px; width:100%; max-width:320px;">⚔️ ShowDown</button>
-                <button onclick="views.championshipAdmin()" style="background:linear-gradient(135deg, #f59e0b, #d97706); color:#fff; border:none; padding:12px 24px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:16px; width:100%; max-width:320px; box-shadow:0 4px 12px rgba(217,119,6,0.3);">🏆 Alliance Championship</button>
-                <button onclick="views.mercenaryAdmin()" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:#fff; border:none; padding:12px 24px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:16px; width:100%; max-width:320px; box-shadow:0 4px 12px rgba(239,68,68,0.3);">⚔️ Mercenary Prestige</button>
-                <button onclick="views.polarTerrorsAdmin()" style="background:linear-gradient(135deg, #0ea5e9, #0284c7); color:#fff; border:none; padding:12px 24px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:16px; width:100%; max-width:320px; box-shadow:0 4px 12px rgba(14,165,233,0.3);">🐻‍❄️ Polar Terrors Tracker</button>
+              <div class="admin-tools-compact-grid">
+                <button onclick="views.beartrap()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(16,185,129,0.25);">🐻 Bear Trap</button>
+                <button onclick="views.showdownAdmin()" style="background:var(--accent); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px;">⚔️ ShowDown</button>
+                <button onclick="views.championshipAdmin()" style="background:linear-gradient(135deg, #f59e0b, #d97706); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(217,119,6,0.25);">🏆 Championship</button>
+                <button onclick="views.mercenaryAdmin()" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(239,68,68,0.25);">⚔️ Mercenary Prestige</button>
+                <button onclick="views.polarTerrorsAdmin()" style="background:linear-gradient(135deg, #0ea5e9, #0284c7); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(14,165,233,0.25);">🐻‍❄️ Polar Terrors</button>
+                <button onclick="window.openScheduleEditorModal()" style="background:linear-gradient(135deg, #8b5cf6, #6d28d9); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(139,92,246,0.25);">📅 Live Schedule Manager</button>
               </div>
             </div>
 
-            <!-- Category 2: System & Roster Tools -->
-            <div style="background:var(--bg-main); padding:20px; border-radius:12px; border:1px solid var(--border); margin-bottom:20px;">
-              <h3 style="margin:0 0 5px 0; color:var(--text-main); text-align:left; font-size:16px;">👥 Member & Roster Management</h3>
-              <p style="margin:0 0 15px 0; font-size:12px; color:var(--text-muted); text-align:left;">Manage Chief profiles, fix game IDs, review signups, and sync master sheets.</p>
+            <!-- Category 2: Alliance & Sheet Tools (zero duplicates with Users/Tickets tabs) -->
+            <div style="background:var(--bg-main); padding:18px; border-radius:12px; border:1px solid var(--border); margin-bottom:16px;">
+              <h3 style="margin:0 0 4px 0; color:var(--text-main); text-align:left; font-size:16px;">🧰 Operations &amp; Sync Tools</h3>
+              <p style="margin:0 0 12px 0; font-size:12px; color:var(--text-muted); text-align:left;">Invites, alt linking, sheet sync, audit logs, and cleanup.</p>
               
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
-                <button onclick="window.openMemberInviteModal()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(16,185,129,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">📢 Member Invite & Announcement Hub</button>
-                <button onclick="views.feedback()" style="background:linear-gradient(135deg, #06b6d4, #8b5cf6); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(6,182,212,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">💡 Feature & Bug Tracker</button>
-                <button onclick="views.admin('tab-users')" style="background:linear-gradient(135deg, #6366f1, #4f46e5); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(99,102,241,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">👥 Member Database & User Hub</button>
-                <button onclick="document.querySelector('.admin-tab-btn[data-tab=\'tab-users\']')?.click(); if(window.showToast) window.showToast('Click ✏️ Edit next to any member to edit Profile, Game ID, Role, or Linked Alts!', 'info');" style="background:linear-gradient(135deg, #a855f7, #9333ea); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(168,85,247,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">🛠️ Chief Character & ID Repair</button>
-                <button onclick="window.openAdminAssignAltModal()" style="background:linear-gradient(135deg, #0284c7, #0369a1); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(2,132,199,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">🔗 Assign Alt to Main</button>
-                <button onclick="window.openNewMembersModal()" style="background:linear-gradient(135deg, #06b6d4, #3b82f6); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(6,182,212,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">🔔 Recent Member Signups</button>
-                <button id="syncAllSheetsBtn" onclick="window.syncAllSheetsToFirebase()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(16,185,129,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">⚡ Master Sync Sheets ➔ Firebase</button>
-                <button onclick="window.syncScheduleDirectly()" style="background:linear-gradient(135deg, #3b82f6, #2563eb); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(59,130,246,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">📅 Sync Schedule ➔ Site</button>
-                <button onclick="window.auditAndCleanInactiveEventRecords()" style="background:linear-gradient(135deg, #ef4444, #b91c1c); color:#fff; border:none; padding:12px 18px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(239,68,68,0.3); display:flex; align-items:center; justify-content:center; gap:8px;">🧹 Purge Orphaned Event Records</button>
+              <div class="admin-tools-compact-grid">
+                <button onclick="window.openMemberInviteModal()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; box-shadow:0 4px 12px rgba(16,185,129,0.25); display:flex; align-items:center; justify-content:center; gap:6px;">📢 Member Invite & Announcement Hub</button>
+                <button onclick="window.openAdminAssignAltModal()" style="background:linear-gradient(135deg, #0284c7, #0369a1); color:#fff; border:none; padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; box-shadow:0 4px 12px rgba(2,132,199,0.25); display:flex; align-items:center; justify-content:center; gap:6px;">🔗 Assign Alt to Main</button>
+                <button id="syncAllSheetsBtn" onclick="window.syncAllSheetsToFirebase()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; box-shadow:0 4px 12px rgba(16,185,129,0.25); display:flex; align-items:center; justify-content:center; gap:6px;">⚡ Master Sync Sheets ➔ Firebase</button>
+                <button onclick="window.syncScheduleDirectly()" style="background:linear-gradient(135deg, #3b82f6, #2563eb); color:#fff; border:none; padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; box-shadow:0 4px 12px rgba(59,130,246,0.25); display:flex; align-items:center; justify-content:center; gap:6px;">📅 Sync Schedule ➔ Site</button>
+                <button onclick="document.querySelectorAll('.admin-tab-content').forEach(c=>c.style.display='none'); const l=document.getElementById('tab-logs'); if(l) l.style.display='block'; window.scrollTo({top:0,behavior:'instant'});" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--border); padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; display:flex; align-items:center; justify-content:center; gap:6px;">📋 Admin Audit Logs</button>
+                <button onclick="window.auditAndCleanInactiveEventRecords()" style="background:linear-gradient(135deg, #ef4444, #b91c1c); color:#fff; border:none; padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; box-shadow:0 4px 12px rgba(239,68,68,0.25); display:flex; align-items:center; justify-content:center; gap:6px;">🧹 Purge Orphaned Event Records</button>
               </div>
             </div>
           </div>
@@ -41151,206 +40982,86 @@ const views = {
               ${window.getBotOperationsRadarHtml ? window.getBotOperationsRadarHtml() : ''}
             </div>
 
-            <!-- SubTab 2: Background Daemons & Webhooks -->
+            <!-- SubTab 2: Background Daemons & Webhooks (Compact 1-Line Rows — Redesign #5) -->
             <div id="botsSubTabDaemonsContainer" style="display:none;">
               <!-- Main Bots Hub View -->
-              <div id="botsHubMainContainer" style="display:flex; flex-direction:column; gap:20px; margin-bottom:20px;">
-              
-              <!-- Hub Header -->
-              <div style="background:linear-gradient(135deg, rgba(30,41,59,0.95), rgba(15,23,42,0.9)); padding:18px 20px; border-radius:14px; border:1px solid rgba(56,189,248,0.3); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                <div style="display:flex; align-items:center; gap:12px;">
-                  <div style="width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg, #0ea5e9, #6366f1); display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 14px rgba(14,165,233,0.35); flex-shrink:0;">
-                    🤖
-                  </div>
-                  <div>
-                    <h3 style="margin:0; color:#38bdf8; font-size:18px; font-weight:800;">Autonomous Bots & Background Daemons Hub</h3>
-                    <p style="margin:2px 0 0 0; font-size:12px; color:var(--text-muted);">24/7 web scraping engines, scheduled nightly character audits, and live Discord webhooks.</p>
-                  </div>
+              <div id="botsHubMainContainer" style="display:flex; flex-direction:column; gap:10px; margin-bottom:18px;">
+
+              <!-- Daemon 1: Nightly Account Maintenance (1-line status row + collapsible details) -->
+              <div class="daemon-status-row">
+                <span class="daemon-status-dot is-online"></span>
+                <span class="daemon-status-name">🌙 Nightly Maintenance <span id="maintBotStatusPill" style="display:none;">ACTIVE</span></span>
+                <span class="daemon-status-meta">Last: <strong id="maintBotLastRun">-</strong></span>
+                <div class="daemon-status-actions">
+                  <button id="btnTriggerManualMaintBotsTab" onclick="window.runNightlyMaintenanceSweep(this)" style="background:linear-gradient(135deg, #8b5cf6, #6d28d9); color:#fff; border:none; padding:6px 12px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">▶ Run Now</button>
+                  <button type="button" onclick="const d=document.getElementById('maintBotDetails'); if(d) d.style.display=d.style.display==='none'?'block':'none';" style="background:rgba(255,255,255,0.06); color:var(--text-main); border:1px solid var(--border); padding:6px 10px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">Details</button>
+                </div>
+              </div>
+              <div id="maintBotDetails" style="display:none; background:rgba(15,23,42,0.85); border:1px solid rgba(139,92,246,0.3); border-radius:10px; padding:12px; font-size:12px;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-bottom:8px;">
+                  <div>⏳ Next: <strong id="maintBotNextRun" style="color:#a78bfa;">2:00 AM UTC</strong></div>
+                  <div>👥 Audited: <strong id="maintBotAuditedCount" style="color:#38bdf8;">0</strong></div>
+                  <div>🔑 Tokens: <strong id="maintBotRefreshedCount" style="color:#10b981;">0</strong></div>
+                  <div>🔥 Upgrades: <strong id="maintBotUpgradesCount" style="color:#f59e0b;">0</strong></div>
+                  <div>🏷️ Names: <strong id="maintBotNameChangesCount" style="color:#ec4899;">0</strong></div>
+                </div>
+                <div id="maintBotSummaryBox" style="background:rgba(0,0,0,0.3); padding:8px 10px; border-radius:6px; font-family:monospace; font-size:11.5px; color:#cbd5e1;">
+                  <span id="maintBotSummaryText">Ready. Runs automatically every day at 2:00 AM UTC.</span>
                 </div>
               </div>
 
-              <!-- Daemon 1: Nightly Account Maintenance -->
-              <div style="background:linear-gradient(135deg, rgba(15,23,42,0.9), rgba(30,41,59,0.85)); border:1px solid rgba(139,92,246,0.35); border-radius:14px; padding:18px; box-shadow:0 8px 24px rgba(0,0,0,0.2);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:12px;">
-                  <div style="display:flex; align-items:center; gap:10px;">
-                    <div style="width:38px; height:38px; border-radius:10px; background:rgba(139,92,246,0.15); border:1px solid rgba(139,92,246,0.4); display:flex; align-items:center; justify-content:center; font-size:18px;">
-                      🌙
-                    </div>
-                    <div>
-                      <div style="font-weight:bold; font-size:15px; color:#fff; display:flex; align-items:center; gap:8px;">
-                        <span>Nightly Account Maintenance Daemon</span>
-                        <span id="maintBotStatusPill" style="background:rgba(16,185,129,0.2); color:#10b981; border:1px solid rgba(16,185,129,0.4); padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold; display:inline-flex; align-items:center; gap:4px;">
-                          🟢 ACTIVE & SCHEDULED
-                        </span>
-                      </div>
-                      <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">
-                        Automated 2:00 AM UTC Audit: queries official game servers with 30-day tokens, syncs stove levels & nicknames to Firebase, and mirrors Chief's List on Google Sheets.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button id="btnTriggerManualMaintBotsTab" onclick="window.runNightlyMaintenanceSweep(this)" style="background:linear-gradient(135deg, #8b5cf6, #6d28d9); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 2px 10px rgba(139,92,246,0.35); transition:0.2s;">
-                      🌙 Run Maintenance Now
-                    </button>
-                  </div>
+              <!-- Daemon 2: Auto Gift Code Bot (1-line status row + collapsible details) -->
+              <div class="daemon-status-row">
+                <span class="daemon-status-dot is-online"></span>
+                <span class="daemon-status-name">🎁 Gift Code Bot <span id="gcBotStatusPill" style="display:none;">ACTIVE</span></span>
+                <span class="daemon-status-meta">Last: <strong id="gcBotLastSweepTime">Just now</strong></span>
+                <div class="daemon-status-actions">
+                  <button id="btnTriggerManualSweepBotsTab" onclick="window.runLiveGiftCodeSweep(this)" style="background:linear-gradient(135deg, #0ea5e9, #0284c7); color:#fff; border:none; padding:6px 12px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">▶ Run Now</button>
+                  <button type="button" onclick="const d=document.getElementById('gcBotDetails'); if(d) d.style.display=d.style.display==='none'?'block':'none';" style="background:rgba(255,255,255,0.06); color:var(--text-main); border:1px solid var(--border); padding:6px 10px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">Details</button>
                 </div>
-
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; font-size:12px; margin-bottom:12px;">
-                  <div style="background:rgba(0,0,0,0.25); padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);">
-                    <div style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:bold;">🕒 Last Run</div>
-                    <div id="maintBotLastRun" style="color:#fff; font-weight:bold; margin-top:2px;">-</div>
-                  </div>
-                  <div style="background:rgba(0,0,0,0.25); padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);">
-                    <div style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:bold;">⏳ Next Scheduled Run</div>
-                    <div id="maintBotNextRun" style="color:#a78bfa; font-weight:bold; margin-top:2px;">Tonight @ 2:00 AM UTC</div>
-                  </div>
-                  <div style="background:rgba(0,0,0,0.25); padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);">
-                    <div style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:bold;">👥 Audited</div>
-                    <div id="maintBotAuditedCount" style="color:#38bdf8; font-weight:bold; font-size:14px; margin-top:2px;">0</div>
-                  </div>
-                  <div style="background:rgba(0,0,0,0.25); padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);">
-                    <div style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:bold;">🔑 Verified Tokens</div>
-                    <div id="maintBotRefreshedCount" style="color:#10b981; font-weight:bold; font-size:14px; margin-top:2px;">0</div>
-                  </div>
-                  <div style="background:rgba(0,0,0,0.25); padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);">
-                    <div style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:bold;">🔥 Stove Upgrades</div>
-                    <div id="maintBotUpgradesCount" style="color:#f59e0b; font-weight:bold; font-size:14px; margin-top:2px;">0</div>
-                  </div>
-                  <div style="background:rgba(0,0,0,0.25); padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);">
-                    <div style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:bold;">🏷️ Nickname Changes</div>
-                    <div id="maintBotNameChangesCount" style="color:#ec4899; font-weight:bold; font-size:14px; margin-top:2px;">0</div>
-                  </div>
+              </div>
+              <div id="gcBotDetails" style="display:none; background:rgba(15,23,42,0.85); border:1px solid rgba(16,185,129,0.3); border-radius:10px; padding:12px; font-size:12px;">
+                <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px; align-items:center;">
+                  <span>⏳ Next: <strong id="gcBotNextSweepTime" style="color:#38bdf8;">~45 mins</strong></span>
+                  <span>🌐 Sources: <strong style="color:#10b981;">5 Feeds Online</strong></span>
                 </div>
-
-                <div id="maintBotSummaryBox" style="background:rgba(0,0,0,0.35); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); font-family:monospace; font-size:12px; color:#cbd5e1;">
-                  📡 <strong>Maintenance Log:</strong> <span id="maintBotSummaryText">Ready. Nightly maintenance runs automatically every day at 2:00 AM UTC.</span>
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                  <button onclick="window.runManualGiftbotSync(this)" style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.35); padding:6px 12px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">🔄 Resync Members</button>
+                  <button onclick="window.openGiftCodeDispatcherModal()" style="background:linear-gradient(135deg, #ec4899, #d946ef); color:#fff; border:none; padding:6px 12px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">🎁 Mass Dispatcher</button>
+                  <button onclick="window.openAllianceGiftCodesManager()" style="background:linear-gradient(135deg, #ec4899, #be185d); color:#fff; border:none; padding:6px 12px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">🎁 Gift Codes Manager ➔</button>
+                </div>
+                <div id="gcBotRecentLogBox" style="background:rgba(0,0,0,0.3); padding:8px 10px; border-radius:6px; font-family:monospace; font-size:11.5px; color:#cbd5e1;">
+                  <span id="gcBotRecentLogText">Monitoring web feeds for newly released gift codes...</span>
                 </div>
               </div>
 
-              <!-- Daemon 2: Auto Gift Code Bot -->
-              <div style="background:linear-gradient(135deg, rgba(15,23,42,0.9), rgba(30,41,59,0.85)); border:1px solid rgba(16,185,129,0.35); border-radius:14px; padding:18px; box-shadow:0 8px 24px rgba(0,0,0,0.2);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:12px;">
-                  <div style="display:flex; align-items:center; gap:10px;">
-                    <div style="width:38px; height:38px; border-radius:10px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); display:flex; align-items:center; justify-content:center; font-size:18px;">
-                      🎁
-                    </div>
-                    <div>
-                      <div style="font-weight:bold; font-size:15px; color:#fff; display:flex; align-items:center; gap:8px;">
-                        <span>Auto Gift Code Bot Daemon</span>
-                        <span id="gcBotStatusPill" style="background:rgba(16,185,129,0.2); color:#10b981; border:1px solid rgba(16,185,129,0.4); padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold; display:inline-flex; align-items:center; gap:4px;">
-                          🟢 ACTIVE & MONITORING
-                        </span>
-                      </div>
-                      <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">
-                        Autonomous 24/7 Engine: monitors 5 active web feeds (WosRewards, PocketTactics, Beebom, TouchTapPlay, PocketGamer) and auto-redeems active codes for 100% of registered alliance members &amp; linked alts.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button onclick="window.runManualGiftbotSync(this)" style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.35); padding:8px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:6px; transition:0.2s;">
-                      🔄 Resync Claimed Members
-                    </button>
-                    <button id="btnTriggerManualSweepBotsTab" onclick="window.runLiveGiftCodeSweep(this)" style="background:linear-gradient(135deg, #0ea5e9, #0284c7); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 2px 10px rgba(14,165,233,0.35); transition:0.2s;">
-                      ▶️ Run Live Sweep Now
-                    </button>
-                    <button onclick="window.openGiftCodeDispatcherModal()" style="background:linear-gradient(135deg, #ec4899, #d946ef); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 2px 10px rgba(236,72,153,0.35); transition:0.2s;">
-                      🎁 Mass Code Dispatcher
-                    </button>
-                  </div>
-                </div>
-
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; font-size:12px; margin-bottom:12px;">
-                  <div style="background:rgba(0,0,0,0.25); padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);">
-                    <div style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:bold;">🕒 Last Sweep</div>
-                    <div id="gcBotLastSweepTime" style="color:#fff; font-weight:bold; margin-top:2px;">Just now</div>
-                  </div>
-                  <div style="background:rgba(0,0,0,0.25); padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);">
-                    <div style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:bold;">⏳ Next Scheduled Sweep</div>
-                    <div id="gcBotNextSweepTime" style="color:#38bdf8; font-weight:bold; margin-top:2px;">In ~45 mins</div>
-                  </div>
-                  <div style="background:rgba(0,0,0,0.25); padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.04);">
-                    <div style="color:var(--text-muted); font-size:11px; text-transform:uppercase; font-weight:bold;">🌐 Monitored Sources</div>
-                    <div style="color:#10b981; font-weight:bold; margin-top:2px;">5 Feeds Online</div>
-                  </div>
-                </div>
-
-                <div id="gcBotRecentLogBox" style="background:rgba(0,0,0,0.35); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); font-family:monospace; font-size:12px; color:#cbd5e1; margin-bottom:14px;">
-                  📡 <strong>Bot Log:</strong> <span id="gcBotRecentLogText">Monitoring web feeds for newly released Whiteout Survival gift codes...</span>
-                </div>
-
-                <!-- Alliance Gift Codes Manager Entrypoint Button -->
-                <div style="background:linear-gradient(135deg, rgba(236,72,153,0.12), rgba(217,70,239,0.08)); border:1px solid rgba(236,72,153,0.3); border-radius:10px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                  <div>
-                    <div style="font-weight:bold; font-size:13.5px; color:#f472b6; display:flex; align-items:center; gap:6px;">
-                      🎁 Alliance Gift Codes Manager
-                    </div>
-                    <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">
-                      View active/expired code history, test codes live, review alliance claim totals, or manually add promotional codes.
-                    </div>
-                  </div>
-                  <button onclick="window.openAllianceGiftCodesManager()" style="background:linear-gradient(135deg, #ec4899, #d946ef); color:#fff; border:none; padding:9px 18px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 3px 12px rgba(236,72,153,0.35); transition:0.2s;">
-                    🎁 Open Gift Codes Manager ➔
-                  </button>
+              <!-- Daemon 3: Discord Gatekeeper & Alerts Bot (1-line status row + collapsible details) -->
+              <div class="daemon-status-row">
+                <span class="daemon-status-dot is-online"></span>
+                <span class="daemon-status-name">🏰 Discord Gatekeeper</span>
+                <span class="daemon-status-meta">Connected • #alerts</span>
+                <div class="daemon-status-actions">
+                  <button onclick="window.pushGatekeeperReportToDiscord(this)" style="background:linear-gradient(135deg, #0ea5e9, #6366f1); color:#fff; border:none; padding:6px 12px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">⚡ Update</button>
+                  <button type="button" onclick="const d=document.getElementById('gkBotDetails'); if(d) d.style.display=d.style.display==='none'?'block':'none';" style="background:rgba(255,255,255,0.06); color:var(--text-main); border:1px solid var(--border); padding:6px 10px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">Details</button>
                 </div>
               </div>
-
-              <!-- Daemon 3: Discord Gatekeeper & Alerts Bot -->
-              <div style="background:linear-gradient(135deg, rgba(15,23,42,0.9), rgba(30,41,59,0.85)); border:1px solid rgba(14,165,233,0.35); border-radius:14px; padding:18px; box-shadow:0 8px 24px rgba(0,0,0,0.2);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:${isR5 ? '16px' : '0'}; border-bottom:${isR5 ? '1px solid rgba(255,255,255,0.06)' : 'none'}; padding-bottom:${isR5 ? '14px' : '0'};">
-                  <div style="display:flex; align-items:center; gap:10px;">
-                    <div style="width:38px; height:38px; border-radius:10px; background:rgba(14,165,233,0.15); border:1px solid rgba(14,165,233,0.4); display:flex; align-items:center; justify-content:center; font-size:18px;">
-                      🏰
-                    </div>
-                    <div>
-                      <div style="font-weight:bold; font-size:15px; color:#fff; display:flex; align-items:center; gap:8px;">
-                        <span>Discord Gatekeeper & Webhook Bot</span>
-                        <span style="background:rgba(14,165,233,0.2); color:#38bdf8; border:1px solid rgba(14,165,233,0.4); padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold;">
-                          🟢 CONNECTED
-                        </span>
-                      </div>
-                      <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">
-                        Automated Discord webhook engine for roster changes, unregistered member audits, and gatekeeper alerts.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button onclick="window.openGatekeeperReportEditorModal()" style="background:linear-gradient(135deg, #0ea5e9, #6366f1); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 2px 10px rgba(14,165,233,0.35); transition:0.2s;">
-                      ✏️ Edit & Preview Report
-                    </button>
-                    <button onclick="window.pushGatekeeperReportToDiscord(this)" style="background:rgba(255,255,255,0.06); border:1px solid var(--border); color:var(--text-main); padding:8px 14px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:6px; transition:0.2s;">
-                      ⚡ Fast Update #alerts
-                    </button>
-                    ${isR5 ? `<button onclick="window.openBroadcastPushModal()" style="background:linear-gradient(135deg, #ec4899, #be185d); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 2px 10px rgba(236,72,153,0.35);">🚀 Blast Notifications (<span id="adminBlastPushBtnCount">...</span>)</button>` : ''}
-                  </div>
+              <div id="gkBotDetails" style="display:none; background:rgba(15,23,42,0.85); border:1px solid rgba(14,165,233,0.3); border-radius:10px; padding:12px; font-size:12px;">
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:${isR5 ? '10px' : '0'};">
+                  <button onclick="window.openGatekeeperReportEditorModal()" style="background:linear-gradient(135deg, #0ea5e9, #6366f1); color:#fff; border:none; padding:6px 12px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">✏️ Edit &amp; Preview Report</button>
+                  ${isR5 ? `<button onclick="window.openBroadcastPushModal()" style="background:linear-gradient(135deg, #ec4899, #be185d); color:#fff; border:none; padding:6px 12px; border-radius:7px; font-size:12px; font-weight:bold; cursor:pointer;">🚀 Blast Notifications (<span id="adminBlastPushBtnCount">...</span>)</button>` : ''}
                 </div>
-
                 ${isR5 ? `
-                <!-- R5 Only: Webhook Configuration & Test Panel -->
-                <div style="background:rgba(0,0,0,0.25); padding:14px; border-radius:10px; border:1px solid rgba(255,255,255,0.04); display:flex; flex-direction:column; gap:12px; margin-top:10px;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                    <span style="font-size:12px; font-weight:bold; color:#38bdf8; display:flex; align-items:center; gap:6px;">
-                      👑 R5 Webhook Configuration (Brian Only)
-                    </span>
-                    <div style="display:flex; gap:8px;">
-                      <button onclick="window.testDiscordWebhook()" style="background:rgba(16,185,129,0.15); color:var(--success); border:1px solid rgba(16,185,129,0.3); padding:6px 12px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; display:flex; align-items:center; gap:4px;">
-                        🧪 Test Webhook
-                      </button>
-                      <button onclick="window.saveDiscordAlertSettings()" style="background:var(--accent); color:#fff; border:none; padding:6px 14px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer; box-shadow:0 2px 8px rgba(6,182,212,0.3);">
-                        💾 Save Settings
-                      </button>
+                <div style="background:rgba(0,0,0,0.25); padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); display:flex; flex-direction:column; gap:8px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                    <span style="font-size:11.5px; font-weight:bold; color:#38bdf8;">👑 R5 Webhook Configuration</span>
+                    <div style="display:flex; gap:6px;">
+                      <button onclick="window.testDiscordWebhook()" style="background:rgba(16,185,129,0.15); color:var(--success); border:1px solid rgba(16,185,129,0.3); padding:5px 10px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer;">🧪 Test</button>
+                      <button onclick="window.saveDiscordAlertSettings()" style="background:var(--accent); color:#fff; border:none; padding:5px 12px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer;">💾 Save</button>
                     </div>
                   </div>
-
-                  <div>
-                    <label style="display:block; font-size:11px; font-weight:bold; color:var(--text-muted); margin-bottom:4px;">💬 Discord Webhook URL</label>
-                    <input type="text" id="discordWebhookUrlInput" placeholder="https://discord.com/api/webhooks/..." style="width:100%; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg-card); color:var(--text-main); font-size:12px; font-family:monospace; box-sizing:border-box;">
-                  </div>
-
+                  <input type="text" id="discordWebhookUrlInput" placeholder="https://discord.com/api/webhooks/..." style="width:100%; padding:7px 9px; border-radius:6px; border:1px solid var(--border); background:var(--bg-card); color:var(--text-main); font-size:12px; font-family:monospace; box-sizing:border-box;">
                   <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12px; font-weight:bold; color:var(--text-main);">
-                    <input type="checkbox" id="discordAlertsEnabledCheckbox" checked style="width:16px; height:16px; accent-color:var(--accent);">
+                    <input type="checkbox" id="discordAlertsEnabledCheckbox" checked style="width:15px; height:15px; accent-color:var(--accent);">
                     <span>Enable Real-Time New Member Discord Alerts</span>
                   </label>
                 </div>
@@ -41446,22 +41157,7 @@ const views = {
 
           </div>
 
-            <!-- Tab: In-Dev (Projects & Feature Lab) -->
-          <div id="tab-indev" class="admin-tab-content" style="display:none;">
-            <div style="background:var(--bg-main); padding:20px; border-radius:12px; border:1px solid rgba(168,85,247,0.4); margin-bottom:20px;">
-              <div style="display:flex; align-items:center; gap:12px; margin-bottom:15px;">
-                <div style="width:40px; height:40px; border-radius:10px; background:rgba(168,85,247,0.15); display:flex; align-items:center; justify-content:center; font-size:20px; border:1px solid rgba(168,85,247,0.3);">🧪</div>
-                <div style="text-align:left;">
-                  <h3 style="margin:0; color:#c084fc; font-size:18px;">Projects & Feature Lab (In-Dev)</h3>
-                  <p style="margin:2px 0 0 0; font-size:12px; color:var(--text-muted);">Private development workspace for upcoming features, experimental tools, and draft projects.</p>
-                </div>
-              </div>
-              
-              <div style="background:var(--card-bg); padding:20px; border-radius:12px; border:1px solid var(--border); text-align:center; display:flex; flex-direction:column; gap:15px; align-items:center;">
-                <button onclick="window.openScheduleEditorModal()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:12px 24px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:16px; width:100%; max-width:300px; box-shadow:0 4px 12px rgba(16,185,129,0.3);">📅 Live Schedule Manager</button>
-              </div>
-            </div>
-          </div>
+            <!-- Tab: In-Dev merged into Events & Tools (Redesign #2) -->
 
           <!-- Tab: Support Tickets -->
           <div id="tab-feedback" class="admin-tab-content" style="display:none;">
@@ -42497,111 +42193,86 @@ const views = {
           `;
       
       html += `
-          <!-- Tab 3: Settings -->
-          ${isR5 ? `
-          <div id="tab-settings" class="admin-tab-content" style="display:none;">
-            <div style="background:var(--bg-main); padding:15px; border-radius:12px; border:1px solid var(--danger); margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <h3 style="margin:0; color:var(--danger);">Maintenance Mode</h3>
-                <p style="margin:5px 0 0 0; font-size:12px; color:var(--text-muted);">Lock out all non-admin users and display a maintenance screen.</p>
-              </div>
-              <button onclick="window.toggleMaintenance()" style="background:${maintenanceMode ? 'var(--bg-main)' : 'var(--danger)'}; color:${maintenanceMode ? 'var(--success)' : '#fff'}; border:1px solid ${maintenanceMode ? 'var(--success)' : 'transparent'}; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:bold; min-width:100px;">
-                ${maintenanceMode ? '🟢 Turn OFF' : '🔴 Turn ON'}
-              </button>
-            </div>
-            
-            <div style="background:var(--bg-main); padding:15px; border-radius:12px; border:1px solid var(--accent); margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <h3 style="margin:0; color:var(--text-main);">Dev Mode (Track Deployment)</h3>
-                <p style="margin:5px 0 0 0; font-size:12px; color:var(--text-muted);">When enabled, checks for active GitHub deployments and auto-refreshes the page.</p>
-                <div id="github-deploy-status" style="margin-top:8px; font-weight:bold; font-size:13px; color:var(--text-muted);">
-                  ⏳ Fetching status...
-                </div>
-              </div>
-              <label style="position:relative; display:inline-block; width:40px; height:20px; flex-shrink:0;">
-                <input type="checkbox" id="devModeToggleAdmin" style="opacity:0; width:0; height:0;">
-                <span style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background-color:var(--border); transition:.4s; border-radius:20px;">
-                  <span id="devModeSliderAdmin" style="position:absolute; content:''; height:14px; width:14px; left:3px; bottom:3px; background-color:white; transition:.4s; border-radius:50%;"></span>
-                </span>
-              </label>
-            </div>
-            
+          <!-- Tab: System (merged Settings + Proxy Status, R5 only — Redesign #2) -->
+          ${isR5 ? `<div id="tab-system" class="admin-tab-content" style="display:${targetTab === 'tab-system' ? 'block' : 'none'};">
+            <div style="display:flex; flex-direction:column; gap:12px;">
 
-            <div style="background:var(--bg-main); padding:16px; border-radius:14px; border:1px solid var(--accent); margin-bottom:20px; box-shadow:0 4px 20px rgba(0,0,0,0.25);">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px;">
-                <div>
-                  <h3 style="margin:0; color:var(--text-main); font-size:16px; display:flex; align-items:center; gap:8px;">
-                    <span>🔄</span> <span>Live Database Sync Status</span>
-                  </h3>
-                  <p style="margin:4px 0 0 0; font-size:12px; color:var(--text-muted);">Real-time tracking of when each master Google Sheet was pushed to Firebase.</p>
-                </div>
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <button type="button" id="adminRefreshSyncBtn" onclick="window.refreshAdminSyncStatus()" style="background:rgba(255,255,255,0.08); border:1px solid var(--border); color:var(--text-main); border-radius:8px; padding:6px 12px; font-size:12px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:5px;" title="Refresh timestamps">
-                    <span>↻</span> <span>Refresh</span>
-                  </button>
-                  <button type="button" id="adminForceSyncSheetsBtn" onclick="window.triggerAdminSheetsSync()" style="background:linear-gradient(135deg, #0ea5e9, #0284c7); color:#fff; border:none; border-radius:8px; padding:6px 14px; font-size:12px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(14,165,233,0.35);" title="Trigger Google Sheets synchronization">
-                    <span>⚡</span> <span>Sync Sheets Now</span>
+              <!-- Compact 1-Line Control Rows (Redesign #5) -->
+              <div class="daemon-status-row">
+                <span class="daemon-status-dot ${maintenanceMode ? 'is-error' : 'is-online'}"></span>
+                <span class="daemon-status-name">🛠️ Maintenance Mode</span>
+                <span class="daemon-status-meta">${maintenanceMode ? 'Locked for members' : 'Site live'}</span>
+                <div class="daemon-status-actions">
+                  <button onclick="window.toggleMaintenance()" style="background:${maintenanceMode ? 'var(--bg-main)' : 'var(--danger)'}; color:${maintenanceMode ? 'var(--success)' : '#fff'}; border:1px solid ${maintenanceMode ? 'var(--success)' : 'transparent'}; padding:6px 12px; border-radius:7px; cursor:pointer; font-weight:bold; font-size:12px;">
+                    ${maintenanceMode ? '🟢 Turn OFF' : '🔴 Turn ON'}
                   </button>
                 </div>
               </div>
 
-              <!-- Filter & Search Controls -->
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button type="button" onclick="window.filterAdminSyncStatus('all')" id="syncFilterTab_all" class="sync-filter-pill active-pill" style="background:var(--accent); color:#fff; border:none; border-radius:20px; padding:4px 12px; font-size:11px; font-weight:bold; cursor:pointer;">All Sheets (<span id="syncCountAll">0</span>)</button>
-                  <button type="button" onclick="window.filterAdminSyncStatus('today')" id="syncFilterTab_today" class="sync-filter-pill" style="background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border); border-radius:20px; padding:4px 12px; font-size:11px; font-weight:bold; cursor:pointer;">🟢 Today (<span id="syncCountToday">0</span>)</button>
-                  <button type="button" onclick="window.filterAdminSyncStatus('recent')" id="syncFilterTab_recent" class="sync-filter-pill" style="background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border); border-radius:20px; padding:4px 12px; font-size:11px; font-weight:bold; cursor:pointer;">🟡 Recent (<span id="syncCountRecent">0</span>)</button>
-                  <button type="button" onclick="window.filterAdminSyncStatus('older')" id="syncFilterTab_older" class="sync-filter-pill" style="background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border); border-radius:20px; padding:4px 12px; font-size:11px; font-weight:bold; cursor:pointer;">⚪ Older (<span id="syncCountOlder">0</span>)</button>
-                </div>
-                <div style="position:relative; min-width:180px; max-width:240px; flex:1;">
-                  <input type="text" id="adminSyncSearchInput" oninput="window.renderAdminSyncStatusList()" placeholder="🔍 Search sheets..." style="width:100%; box-sizing:border-box; background:rgba(0,0,0,0.25); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:12px; color:var(--text-main);">
+              <div class="daemon-status-row">
+                <span class="daemon-status-dot is-online"></span>
+                <span class="daemon-status-name">🧪 Dev Mode</span>
+                <span class="daemon-status-meta" id="github-deploy-status">⏳ Ready</span>
+                <div class="daemon-status-actions">
+                  <label style="position:relative; display:inline-block; width:40px; height:20px; flex-shrink:0;">
+                    <input type="checkbox" id="devModeToggleAdmin" style="opacity:0; width:0; height:0;">
+                    <span style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background-color:var(--border); transition:.4s; border-radius:20px;">
+                      <span id="devModeSliderAdmin" style="position:absolute; content:''; height:14px; width:14px; left:3px; bottom:3px; background-color:white; transition:.4s; border-radius:50%;"></span>
+                    </span>
+                  </label>
                 </div>
               </div>
-
-              <!-- List Container -->
-              <div id="adminSyncStatusList" style="max-height:380px; overflow-y:auto; padding-right:4px;">
-                 <div style="color:var(--text-muted); font-size:12px; text-align:center; padding:15px;">Loading sync data from Firebase...</div>
-              </div>
-            </div>
-          </div>
-          ` : ''}
-          
-          <!-- Tab 4: Logs -->
-          <!-- System Status Tab (R5 only) -->
-          ${isR5 ? `<div id="tab-system" class="admin-tab-content" style="display:none;">
-            <div style="display:flex; flex-direction:column; gap:16px;">
 
               <!-- Proxy Status Card -->
-              <div style="background:var(--bg-main); padding:20px; border-radius:12px; border:1px solid var(--border);">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                  <h3 style="margin:0; color:var(--text-main);">⚡ Vercel Proxy Status</h3>
+              <div style="background:var(--bg-main); padding:16px; border-radius:12px; border:1px solid var(--border);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                  <h3 style="margin:0; color:var(--text-main); font-size:15px;">⚡ Vercel Proxy Status</h3>
                   <button onclick="window.refreshSystemStats()" style="background:var(--accent); color:white; border:none; border-radius:6px; padding:6px 14px; cursor:pointer; font-weight:bold; font-size:12px;">🔄 Refresh</button>
                 </div>
-                <div id="systemStatsGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:16px;">
-                  <div style="background:var(--card-bg); border-radius:10px; padding:16px; text-align:center; border:1px solid var(--border);">
-                    <div id="sysStatStatus" style="font-size:28px;">⏳</div>
-                    <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">Proxy Status</div>
+                <div id="systemStatsGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-bottom:12px;">
+                  <div style="background:var(--card-bg); border-radius:10px; padding:12px; text-align:center; border:1px solid var(--border);">
+                    <div id="sysStatStatus" style="font-size:24px;">⏳</div>
+                    <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">Proxy Status</div>
                   </div>
-                  <div style="background:var(--card-bg); border-radius:10px; padding:16px; text-align:center; border:1px solid var(--border);">
-                    <div id="sysStatInvocations" style="font-size:22px; font-weight:bold; color:var(--accent);">—</div>
-                    <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">Self-Tracked Requests</div>
+                  <div style="background:var(--card-bg); border-radius:10px; padding:12px; text-align:center; border:1px solid var(--border);">
+                    <div id="sysStatInvocations" style="font-size:20px; font-weight:bold; color:var(--accent);">—</div>
+                    <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">Self-Tracked Requests</div>
                   </div>
-                  <div style="background:var(--card-bg); border-radius:10px; padding:16px; text-align:center; border:1px solid var(--border);">
-                    <div id="sysStatLatency" style="font-size:22px; font-weight:bold; color:var(--success);">—</div>
-                    <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">Response Time</div>
+                  <div style="background:var(--card-bg); border-radius:10px; padding:12px; text-align:center; border:1px solid var(--border);">
+                    <div id="sysStatLatency" style="font-size:20px; font-weight:bold; color:var(--success);">—</div>
+                    <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">Response Time</div>
                   </div>
                 </div>
-                <p style="font-size:11px; color:var(--text-muted); margin:0; text-align:center;">⚠️ Self-tracked count resets on server cold start. For official totals, use the Vercel dashboard below.</p>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <a href="https://vercel.com/wosproxyid/~/usage" target="_blank" style="background:var(--accent); color:white; border:none; border-radius:8px; padding:8px 14px; font-weight:bold; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">⚡ Usage Dashboard</a>
+                  <a href="https://vercel.com/wosproxyid/wos-vercel-proxy" target="_blank" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:8px 14px; font-weight:bold; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">📁 Project</a>
+                  <a href="https://vercel.com/wosproxyid/wos-vercel-proxy/logs" target="_blank" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:8px 14px; font-weight:bold; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">📋 Live Logs</a>
+                </div>
               </div>
 
-              <!-- Direct Dashboard Link Card -->
-              <div style="background:var(--bg-main); padding:20px; border-radius:12px; border:1px solid var(--border);">
-                <h3 style="margin:0 0 8px 0; color:var(--text-main);">📊 Official Usage Dashboard</h3>
-                <p style="margin:0 0 16px 0; font-size:13px; color:var(--text-muted);">View official invocation counts, bandwidth, and monthly limits on Vercel.</p>
-                <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                  <a href="https://vercel.com/wosproxyid/~/usage" target="_blank" style="background:var(--accent); color:white; border:none; border-radius:8px; padding:12px 20px; cursor:pointer; font-weight:bold; font-size:14px; text-decoration:none; display:inline-flex; align-items:center; gap:8px;">⚡ Open Usage Dashboard</a>
-                  <a href="https://vercel.com/wosproxyid/wos-vercel-proxy" target="_blank" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:12px 20px; cursor:pointer; font-weight:bold; font-size:14px; text-decoration:none; display:inline-flex; align-items:center; gap:8px;">📁 Open Project</a>
-                  <a href="https://vercel.com/wosproxyid/wos-vercel-proxy/logs" target="_blank" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:12px 20px; cursor:pointer; font-weight:bold; font-size:14px; text-decoration:none; display:inline-flex; align-items:center; gap:8px;">📋 Live Logs</a>
+              <!-- Live Database Sync Status -->
+              <div style="background:var(--bg-main); padding:16px; border-radius:12px; border:1px solid var(--accent);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
+                  <div>
+                    <h3 style="margin:0; color:var(--text-main); font-size:15px;">🔄 Live Database Sync Status</h3>
+                    <p style="margin:2px 0 0 0; font-size:11.5px; color:var(--text-muted);">Track Google Sheets pushes to Firebase.</p>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <button type="button" id="adminRefreshSyncBtn" onclick="window.refreshAdminSyncStatus()" style="background:rgba(255,255,255,0.08); border:1px solid var(--border); color:var(--text-main); border-radius:8px; padding:6px 12px; font-size:12px; font-weight:bold; cursor:pointer;">↻ Refresh</button>
+                    <button type="button" id="adminForceSyncSheetsBtn" onclick="window.triggerAdminSheetsSync()" style="background:linear-gradient(135deg, #0ea5e9, #0284c7); color:#fff; border:none; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:bold; cursor:pointer;">⚡ Sync Sheets Now</button>
+                  </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" onclick="window.filterAdminSyncStatus('all')" id="syncFilterTab_all" class="sync-filter-pill active-pill" style="background:var(--accent); color:#fff; border:none; border-radius:20px; padding:4px 10px; font-size:11px; font-weight:bold; cursor:pointer;">All (<span id="syncCountAll">0</span>)</button>
+                    <button type="button" onclick="window.filterAdminSyncStatus('today')" id="syncFilterTab_today" class="sync-filter-pill" style="background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border); border-radius:20px; padding:4px 10px; font-size:11px; font-weight:bold; cursor:pointer;">🟢 Today (<span id="syncCountToday">0</span>)</button>
+                    <button type="button" onclick="window.filterAdminSyncStatus('recent')" id="syncFilterTab_recent" class="sync-filter-pill" style="background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border); border-radius:20px; padding:4px 10px; font-size:11px; font-weight:bold; cursor:pointer;">🟡 Recent (<span id="syncCountRecent">0</span>)</button>
+                    <button type="button" onclick="window.filterAdminSyncStatus('older')" id="syncFilterTab_older" class="sync-filter-pill" style="background:rgba(255,255,255,0.06); color:var(--text-muted); border:1px solid var(--border); border-radius:20px; padding:4px 10px; font-size:11px; font-weight:bold; cursor:pointer;">⚪ Older (<span id="syncCountOlder">0</span>)</button>
+                  </div>
+                  <input type="text" id="adminSyncSearchInput" oninput="window.renderAdminSyncStatusList()" placeholder="🔍 Search sheets..." style="min-width:160px; max-width:220px; flex:1; background:rgba(0,0,0,0.25); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:12px; color:var(--text-main);">
+                </div>
+                <div id="adminSyncStatusList" style="max-height:340px; overflow-y:auto; padding-right:4px;">
+                  <div style="color:var(--text-muted); font-size:12px; text-align:center; padding:15px;">Loading sync data from Firebase...</div>
                 </div>
               </div>
 
@@ -42813,7 +42484,8 @@ const views = {
               if (window.openAllianceGiftCodesManager) window.openAllianceGiftCodesManager();
               return;
           }
-          const targetTabBtn = document.querySelector(`.admin-tab-btn[data-tab="${targetTab}"]`);
+          const normalizedTarget = targetTab === 'tab-indev' ? 'tab-tools' : (targetTab === 'tab-settings' ? 'tab-system' : targetTab);
+          const targetTabBtn = document.querySelector(`.admin-tab-btn[data-tab="${normalizedTarget}"]`);
           if (targetTabBtn) {
               targetTabBtn.click();
           } else {
@@ -42824,353 +42496,6 @@ const views = {
             window.scrollTo({ top: 0, behavior: 'instant' });
           } catch(err) {}
       }, 50);
-      
-      window.frostDataLoaded = false;
-      window.frostDataLoaded = false;
-      window.frostState = { alts: [] };
-      window.frostFilter = window.frostFilter || 'all'; // 'all' | 'unshielded' | 'shielded' | 'needs_showdown' | 'showdown_done'
-      window.frostSearchQuery = window.frostSearchQuery || '';
-      window._frostTargetContainerId = 'frostClanContainer';
-
-      window.loadFrostClanData = async function(targetContainerId = 'frostClanContainer') {
-        if (!window.isFrostOwner()) return;
-        window._frostTargetContainerId = targetContainerId;
-        const container = document.getElementById(targetContainerId);
-        if (!container) return;
-
-        // Instant local cache hydration (<1ms zero-spinner display)
-        if (!window.frostDataLoaded) {
-          try {
-            const cached = localStorage.getItem('cached_frost_clan_alts');
-            if (cached) {
-              const parsed = JSON.parse(cached);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                window.frostState.alts = parsed;
-                window.frostDataLoaded = true;
-                window.renderFrostClan(targetContainerId);
-              }
-            }
-          } catch(e) {}
-        } else if (window.frostState.alts && window.frostState.alts.length > 0) {
-          window.renderFrostClan(targetContainerId);
-        }
-
-        // Set up real-time Firebase listener (Exclusively Firebase RTDB)
-        if (!window._frostFirebaseListening) {
-          window._frostFirebaseListening = true;
-          
-          onValue(ref(db, 'frost_clan/alts'), (snap) => {
-            if (snap.exists() && snap.val() && Array.isArray(snap.val()) && snap.val().length > 0) {
-              window.frostState.alts = snap.val();
-              window.frostDataLoaded = true;
-              try { localStorage.setItem('cached_frost_clan_alts', JSON.stringify(snap.val())); } catch(e) {}
-              window.renderFrostClan(window._frostTargetContainerId);
-            }
-          });
-        }
-      };
-
-      window.setFrostFilter = function(filter) {
-        window.frostFilter = filter;
-        window.renderFrostClan(window._frostTargetContainerId);
-      };
-
-      window.setFrostSearch = function(query) {
-        window.frostSearchQuery = (query || '').toLowerCase().trim();
-        window.renderFrostClan(window._frostTargetContainerId);
-      };
-
-      window.renderFrostClan = function(targetContainerId = null) {
-        const container = document.getElementById(targetContainerId || window._frostTargetContainerId || 'frostClanContainer');
-        if (!container) return;
-
-        if (window.frostState.alts.length === 0) {
-          container.innerHTML = `
-            <div style="margin:40px 0; color:var(--text-muted); text-align:center;">
-              <div style="border:4px solid rgba(255,255,255,0.1); border-top-color:var(--accent); border-radius:50%; width:36px; height:36px; animation:spin 1s linear infinite; margin:0 auto 12px;"></div>
-              Loading Frost Clan alts directly from Firebase...
-            </div>
-          `;
-          return;
-        }
-
-        const totalAlts = window.frostState.alts.length;
-        const shieldedCount = window.frostState.alts.filter(a => Boolean(a.shields)).length;
-        const unshieldedCount = totalAlts - shieldedCount;
-        const rebirthCount = window.frostState.alts.filter(a => Boolean(a.rebirth)).length;
-        const showdownCount = window.frostState.alts.filter(a => Boolean(a.showdown)).length;
-        const needsShowdownCount = totalAlts - showdownCount;
-        const shieldPct = totalAlts > 0 ? Math.round((shieldedCount / totalAlts) * 100) : 0;
-
-        const filteredAlts = window.frostState.alts.map((alt, idx) => ({ ...alt, originalIdx: idx })).filter(alt => {
-          // Search query filter
-          if (window.frostSearchQuery && !alt.name.toLowerCase().includes(window.frostSearchQuery)) {
-            return false;
-          }
-          // Status filters
-          if (window.frostFilter === 'unshielded') return !alt.shields;
-          if (window.frostFilter === 'shielded') return Boolean(alt.shields);
-          if (window.frostFilter === 'needs_showdown') return !alt.showdown;
-          if (window.frostFilter === 'showdown_done') return Boolean(alt.showdown);
-          return true;
-        });
-
-        let html = `
-          <!-- Top Action Controls Header -->
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px; border-bottom:1px solid var(--border); padding-bottom:15px;">
-            <div style="text-align:left;">
-              <h2 style="margin:0; font-size:22px; color:var(--text-main); display:flex; align-items:center; gap:8px;">
-                <span>❄️ Frost Clan Command Center</span>
-                <span style="background:rgba(16,185,129,0.15); border:1px solid #10b981; color:#10b981; font-size:10.5px; padding:2px 7px; border-radius:10px; font-weight:bold;">⚡ Live RTDB</span>
-              </h2>
-              <p style="margin:4px 0 0; color:var(--text-muted); font-size:12.5px;">Live Shield Defense, Showdown & Rebirth Readiness Tracker</p>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <button onclick="window.shieldAllFrostClan()" style="background:linear-gradient(135deg, #10b981, #059669); color:white; border:none; padding:8px 16px; border-radius:10px; font-weight:bold; cursor:pointer; font-size:13px; box-shadow:0 3px 10px rgba(16,185,129,0.3); display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
-                🛡️ Shield ALL (${totalAlts})
-              </button>
-              <button onclick="window.openBroadcastPushModalWithPreset('shields')" style="background:linear-gradient(135deg, #ec4899, #8b5cf6); color:white; border:none; padding:8px 16px; border-radius:10px; font-weight:bold; cursor:pointer; font-size:13px; box-shadow:0 3px 10px rgba(236,72,153,0.3); display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
-                📢 Send Shield Alert
-              </button>
-              <button onclick="window.resetFrostClan()" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#ef4444; padding:8px 14px; border-radius:10px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
-                🔄 Reset / Drop All
-              </button>
-            </div>
-          </div>
-
-          <!-- Live KPI Counter & Coverage Bar -->
-          <div style="background:var(--bg-main, #0f172a); border:1px solid var(--border); border-radius:16px; padding:16px 18px; margin-bottom:20px; box-shadow:0 6px 20px rgba(0,0,0,0.2);">
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px; margin-bottom:14px;">
-              
-              <!-- KPI 1: Shields ON -->
-              <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:12px; padding:12px 14px; text-align:center;">
-                <div style="font-size:11px; color:#10b981; text-transform:uppercase; font-weight:bold; letter-spacing:0.5px; margin-bottom:4px;">🛡️ Shields Active (ON)</div>
-                <div style="font-size:24px; font-weight:800; color:#10b981;">${shieldedCount} <span style="font-size:15px; font-weight:600; color:var(--text-muted);">/ ${totalAlts}</span></div>
-                <div style="font-size:11.5px; color:#10b981; font-weight:bold; margin-top:2px;">${shieldPct}% Protected</div>
-              </div>
-
-              <!-- KPI 2: Shields OFF / Vulnerable -->
-              <div style="background:${unshieldedCount > 0 ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.03)'}; border:1px solid ${unshieldedCount > 0 ? 'rgba(239,68,68,0.4)' : 'var(--border)'}; border-radius:12px; padding:12px 14px; text-align:center; ${unshieldedCount > 0 ? 'animation:pulse 2s infinite;' : ''}">
-                <div style="font-size:11px; color:${unshieldedCount > 0 ? '#ef4444' : 'var(--text-muted)'}; text-transform:uppercase; font-weight:bold; letter-spacing:0.5px; margin-bottom:4px;">⚠️ Unshielded / Vulnerable</div>
-                <div style="font-size:24px; font-weight:800; color:${unshieldedCount > 0 ? '#ef4444' : '#10b981'};">${unshieldedCount} <span style="font-size:15px; font-weight:600; color:var(--text-muted);">Alts</span></div>
-                <div style="font-size:11.5px; color:${unshieldedCount > 0 ? '#ef4444' : '#10b981'}; font-weight:bold; margin-top:2px;">${unshieldedCount === 0 ? '✅ All Alts Safe' : '⚠️ Action Required'}</div>
-              </div>
-
-              <!-- KPI 3: Daily Showdown -->
-              <div style="background:rgba(234,179,8,0.08); border:1px solid rgba(234,179,8,0.3); border-radius:12px; padding:12px 14px; text-align:center;">
-                <div style="font-size:11px; color:#facc15; text-transform:uppercase; font-weight:bold; letter-spacing:0.5px; margin-bottom:4px;">⚔️ Daily Showdown</div>
-                <div style="font-size:24px; font-weight:800; color:#facc15;">${showdownCount} <span style="font-size:15px; font-weight:600; color:var(--text-muted);">/ ${totalAlts}</span></div>
-                <div style="font-size:11.5px; color:var(--text-muted); font-weight:bold; margin-top:2px;">${totalAlts > 0 ? Math.round((showdownCount / totalAlts) * 100) : 0}% Completed</div>
-              </div>
-
-              <!-- KPI 4: Rebirth Tomes -->
-              <div style="background:rgba(6,182,212,0.08); border:1px solid rgba(6,182,212,0.3); border-radius:12px; padding:12px 14px; text-align:center;">
-                <div style="font-size:11px; color:#38bdf8; text-transform:uppercase; font-weight:bold; letter-spacing:0.5px; margin-bottom:4px;">📖 Rebirth Tomes</div>
-                <div style="font-size:24px; font-weight:800; color:#38bdf8;">${rebirthCount} <span style="font-size:15px; font-weight:600; color:var(--text-muted);">/ ${totalAlts}</span></div>
-                <div style="font-size:11.5px; color:var(--text-muted); font-weight:bold; margin-top:2px;">${totalAlts > 0 ? Math.round((rebirthCount / totalAlts) * 100) : 0}% Claimed</div>
-              </div>
-
-            </div>
-
-            <!-- Visual Progress Bar -->
-            <div>
-              <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--text-muted); margin-bottom:6px; font-weight:bold;">
-                <span>Clan Shield Defense Coverage</span>
-                <span style="color:${shieldPct === 100 ? '#10b981' : (shieldPct > 50 ? '#f59e0b' : '#ef4444')};">${shieldedCount} of ${totalAlts} Shielded (${shieldPct}%)</span>
-              </div>
-              <div style="width:100%; height:10px; background:rgba(255,255,255,0.08); border-radius:10px; overflow:hidden; position:relative;">
-                <div style="width:${shieldPct}%; height:100%; background:linear-gradient(90deg, #10b981, #06b6d4); border-radius:10px; transition:width 0.3s ease; box-shadow:0 0 10px rgba(16,185,129,0.5);"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Live Search & Filter View Toolbar -->
-          <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:14px; padding:12px 16px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-            
-            <!-- Filter Pills -->
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span style="font-size:11.5px; font-weight:bold; color:var(--text-muted); text-transform:uppercase; margin-right:4px;">Filter:</span>
-              <button onclick="window.setFrostFilter('all')" style="padding:5px 12px; border-radius:20px; border:1px solid ${window.frostFilter === 'all' ? 'var(--accent)' : 'var(--border)'}; background:${window.frostFilter === 'all' ? 'var(--accent)' : 'rgba(255,255,255,0.04)'}; color:${window.frostFilter === 'all' ? '#fff' : 'var(--text-main)'}; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                All (${totalAlts})
-              </button>
-              <button onclick="window.setFrostFilter('needs_showdown')" style="padding:5px 12px; border-radius:20px; border:1px solid ${window.frostFilter === 'needs_showdown' ? '#f59e0b' : (needsShowdownCount > 0 ? 'rgba(245,158,11,0.4)' : 'var(--border)')}; background:${window.frostFilter === 'needs_showdown' ? '#f59e0b' : (needsShowdownCount > 0 ? 'rgba(245,158,11,0.12)' : 'rgba(255,255,255,0.04)')}; color:${window.frostFilter === 'needs_showdown' ? '#000' : (needsShowdownCount > 0 ? '#f59e0b' : 'var(--text-main)')}; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                ⚔️ Needs Showdown (${needsShowdownCount})
-              </button>
-              <button onclick="window.setFrostFilter('unshielded')" style="padding:5px 12px; border-radius:20px; border:1px solid ${window.frostFilter === 'unshielded' ? '#ef4444' : (unshieldedCount > 0 ? 'rgba(239,68,68,0.4)' : 'var(--border)')}; background:${window.frostFilter === 'unshielded' ? '#ef4444' : (unshieldedCount > 0 ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.04)')}; color:${window.frostFilter === 'unshielded' ? '#fff' : (unshieldedCount > 0 ? '#ef4444' : 'var(--text-main)')}; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                ⚠️ Needs Shields (${unshieldedCount})
-              </button>
-              <button onclick="window.setFrostFilter('shielded')" style="padding:5px 12px; border-radius:20px; border:1px solid ${window.frostFilter === 'shielded' ? '#10b981' : 'var(--border)'}; background:${window.frostFilter === 'shielded' ? '#10b981' : 'rgba(255,255,255,0.04)'}; color:${window.frostFilter === 'shielded' ? '#fff' : 'var(--text-main)'}; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                🛡️ Shielded (${shieldedCount})
-              </button>
-              <button onclick="window.setFrostFilter('showdown_done')" style="padding:5px 12px; border-radius:20px; border:1px solid ${window.frostFilter === 'showdown_done' ? '#facc15' : 'var(--border)'}; background:${window.frostFilter === 'showdown_done' ? 'rgba(234,179,8,0.2)' : 'rgba(255,255,255,0.04)'}; color:${window.frostFilter === 'showdown_done' ? '#facc15' : 'var(--text-muted)'}; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
-                ✅ Showdown Done (${showdownCount})
-              </button>
-            </div>
-
-            <!-- Live Search Input -->
-            <div style="display:flex; align-items:center; gap:8px; min-width:220px; flex:1; max-width:320px;">
-              <input type="text" id="frostSearchInput" value="${escapeHTML(window.frostSearchQuery || '')}" oninput="window.setFrostSearch(this.value)" placeholder="🔍 Search alt name..." style="width:100%; padding:7px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-main, #0f172a); color:var(--text-main); font-size:13px; outline:none; transition:border-color 0.2s;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
-            </div>
-
-          </div>
-
-          <!-- Showing Results Count Summary -->
-          <div style="text-align:left; font-size:12px; color:var(--text-muted); margin-bottom:14px;">
-            Showing <strong>${filteredAlts.length}</strong> of <strong>${totalAlts}</strong> alts ${window.frostSearchQuery ? `(matching "<strong>${escapeHTML(window.frostSearchQuery)}</strong>")` : ''}
-          </div>
-
-          <!-- Alts Cards Grid -->
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px; text-align:left;">
-        `;
-
-        if (filteredAlts.length === 0) {
-          html += `
-            <div style="grid-column:1 / -1; text-align:center; padding:45px 20px; background:rgba(255,255,255,0.02); border:1px dashed var(--border); border-radius:16px;">
-              <div style="font-size:32px; margin-bottom:10px;">❄️</div>
-              <div style="font-size:16px; font-weight:bold; color:var(--text-main); margin-bottom:4px;">No matching Frost Clan alts found</div>
-              <div style="font-size:13px; color:var(--text-muted);">
-                ${window.frostFilter === 'needs_showdown' ? 'All alts have completed their Daily Showdown!' : (window.frostFilter === 'unshielded' ? 'All alts currently have shields active!' : 'Try adjusting your search query or filter.')}
-              </div>
-            </div>
-          `;
-        }
-
-        filteredAlts.forEach(alt => {
-          const idx = alt.originalIdx;
-          const isShielded = Boolean(alt.shields);
-          const isRebirth = Boolean(alt.rebirth);
-          const isShowdown = Boolean(alt.showdown);
-
-          html += `
-            <div style="background:var(--bg-card, #1a0b2e); border:1px solid ${isShielded ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.35)'}; border-radius:16px; padding:22px; box-shadow:0 8px 24px rgba(0,0,0,0.2); position:relative; overflow:hidden; transition:transform 0.15s ease, border-color 0.2s ease;">
-              
-              <!-- Top Header -->
-              <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:14px; margin-bottom:16px;">
-                <div style="display:flex; align-items:center; gap:12px;">
-                  <div style="width:46px; height:46px; border-radius:12px; background:linear-gradient(135deg, #0284c7, #6366f1); display:flex; align-items:center; justify-content:center; color:white; font-weight:800; font-size:18px; flex-shrink:0; box-shadow:0 4px 12px rgba(2,132,199,0.3); border:1px solid rgba(56,189,248,0.4);">
-                    ❄️
-                  </div>
-                  <div>
-                    <h3 style="margin:0; font-size:18px; font-weight:700; color:var(--text-main);">${escapeHTML(alt.name)}</h3>
-                    <div style="color:var(--text-muted); font-size:11.5px; margin-top:2px;">Frost Clan Member</div>
-                  </div>
-                </div>
-                <div>
-                  <span style="background:${isShielded ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)'}; color:${isShielded ? '#10b981' : '#ef4444'}; border:1px solid ${isShielded ? 'rgba(16,185,129,0.4)' : 'rgba(239,68,68,0.4)'}; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:bold;">
-                    ${isShielded ? '🛡️ SHIELDED' : '⚠️ UNSHIELDED'}
-                  </span>
-                </div>
-              </div>
-              
-              <!-- Main Alliance Tracked -->
-              <div style="font-size:11.5px; color:var(--text-muted); text-transform:uppercase; font-weight:bold; letter-spacing:0.5px; margin-bottom:8px;">Alliance Events Tracked</div>
-              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:16px;">
-                <div style="background:rgba(15,23,42,0.5); border:1px solid var(--border); border-radius:10px; padding:8px 4px; text-align:center;">
-                  <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; font-weight:600; margin-bottom:4px;">Championship</div>
-                  <div style="font-size:18px;">${alt.champ ? '✅' : '❌'}</div>
-                </div>
-                <div style="background:rgba(15,23,42,0.5); border:1px solid var(--border); border-radius:10px; padding:8px 4px; text-align:center;">
-                  <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; font-weight:600; margin-bottom:4px;">Mercenary</div>
-                  <div style="font-size:18px;">${alt.merc ? '✅' : '❌'}</div>
-                </div>
-                <div style="background:rgba(15,23,42,0.5); border:1px solid var(--border); border-radius:10px; padding:8px 4px; text-align:center;">
-                  <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; font-weight:600; margin-bottom:4px;">Polar Terrors</div>
-                  <div style="font-size:18px;">${alt.polar ? '✅' : '❌'}</div>
-                </div>
-              </div>
-              
-              <!-- Quick 1-Tap Toggle Buttons -->
-              <div style="font-size:11.5px; color:var(--accent); text-transform:uppercase; font-weight:bold; letter-spacing:0.5px; margin-bottom:8px;">1-Tap Status Updates</div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(95px, 1fr)); gap:10px;">
-                
-                <!-- Shield Toggle Card -->
-                <div onclick="window.toggleFrostCheckbox(${idx}, 'shields')" style="background:${isShielded ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.08)'}; border:1px solid ${isShielded ? 'rgba(16,185,129,0.4)' : 'rgba(239,68,68,0.35)'}; border-radius:12px; padding:10px 8px; text-align:center; cursor:pointer; transition:transform 0.1s ease;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
-                  <div style="font-size:11px; color:${isShielded ? '#10b981' : '#ef4444'}; font-weight:bold; margin-bottom:4px;">🛡️ Shields</div>
-                  <div id="val_${idx}_shields" style="font-size:18px; font-weight:bold; color:${isShielded ? '#10b981' : '#ef4444'}; user-select:none;">${isShielded ? '✅ ON' : '❌ OFF'}</div>
-                </div>
-
-                <!-- Showdown: Daily Toggle Card -->
-                <div onclick="window.toggleFrostCheckbox(${idx}, 'showdown')" style="background:${isShowdown ? 'rgba(234,179,8,0.12)' : 'rgba(255,255,255,0.03)'}; border:1px solid ${isShowdown ? 'rgba(234,179,8,0.4)' : 'var(--border)'}; border-radius:12px; padding:10px 8px; text-align:center; cursor:pointer; transition:transform 0.1s ease;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
-                  <div style="font-size:11px; color:${isShowdown ? '#facc15' : 'var(--text-muted)'}; font-weight:bold; margin-bottom:4px;">⚔️ Showdown: Daily</div>
-                  <div id="val_${idx}_showdown" style="font-size:18px; font-weight:bold; color:${isShowdown ? '#facc15' : 'var(--text-muted)'}; user-select:none;">${isShowdown ? '✅ ON' : '❌ OFF'}</div>
-                </div>
-
-                <!-- Rebirth Tomes Toggle Card -->
-                <div onclick="window.toggleFrostCheckbox(${idx}, 'rebirth')" style="background:${isRebirth ? 'rgba(6,182,212,0.12)' : 'rgba(255,255,255,0.03)'}; border:1px solid ${isRebirth ? 'rgba(6,182,212,0.4)' : 'var(--border)'}; border-radius:12px; padding:10px 8px; text-align:center; cursor:pointer; transition:transform 0.1s ease;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
-                  <div style="font-size:11px; color:${isRebirth ? '#38bdf8' : 'var(--text-muted)'}; font-weight:bold; margin-bottom:4px;">📖 Rebirth Tomes</div>
-                  <div id="val_${idx}_rebirth" style="font-size:18px; font-weight:bold; color:${isRebirth ? '#38bdf8' : 'var(--text-muted)'}; user-select:none;">${isRebirth ? '✅ ON' : '❌ OFF'}</div>
-                </div>
-
-              </div>
-            </div>
-          `;
-        });
-        
-        html += `</div>`;
-        container.innerHTML = html;
-      };
-      
-      window.toggleFrostCheckbox = async function(idx, field) {
-        const alt = window.frostState.alts[idx];
-        if (!alt) return;
-        const newVal = !alt[field];
-        alt[field] = newVal; // Optimistic update
-        
-        window.renderFrostClan();
-        
-        try {
-          // Instant Firebase RTDB write (<50ms)
-          await update(ref(db, `frost_clan/alts/${idx}`), { [field]: newVal, lastUpdated: Date.now() });
-          try { localStorage.setItem('cached_frost_clan_alts', JSON.stringify(window.frostState.alts)); } catch(e) {}
-        } catch (e) {
-          console.error("Error saving frost checkbox:", e);
-          window.showToast("Failed to save to database!", "error");
-          alt[field] = !newVal; // Revert
-          window.renderFrostClan();
-        }
-      };
-      
-      window.shieldAllFrostClan = async function() {
-        const confirmed = await window.customConfirm("🛡️ Shield ALL Frost Clan Alts?\n\nThis will mark all alts as SHIELDED in Firebase.");
-        if (!confirmed) return;
-
-        const updatedAlts = window.frostState.alts.map(alt => ({ ...alt, shields: true }));
-        window.frostState.alts = updatedAlts;
-        window.renderFrostClan();
-
-        window.showToast("🛡️ Shielding all Frost Clan alts in Firebase...", "success");
-        try {
-          await set(ref(db, 'frost_clan/alts'), updatedAlts);
-          try { localStorage.setItem('cached_frost_clan_alts', JSON.stringify(updatedAlts)); } catch(e) {}
-          if (window.showToast) window.showToast("✅ All Frost Clan alts marked as SHIELDED!", "success");
-        } catch(e) {
-          console.error("Bulk shield error:", e);
-        }
-      };
-      
-      window.resetFrostClan = async function() {
-        const confirmed = await window.customConfirm("Are you sure you want to uncheck all Shields, Rebirth Tomes, and Daily Showdown for Frost Clan?");
-        if (!confirmed) return;
-        
-        const resetAlts = window.frostState.alts.map(alt => ({
-          ...alt,
-          shields: false,
-          rebirth: false,
-          showdown: false
-        }));
-        window.frostState.alts = resetAlts;
-        window.renderFrostClan();
-        
-        window.showToast("Resetting Frost Clan status in Firebase...", "info");
-        try {
-          await set(ref(db, 'frost_clan/alts'), resetAlts);
-          try { localStorage.setItem('cached_frost_clan_alts', JSON.stringify(resetAlts)); } catch(e) {}
-          if (window.showToast) window.showToast("✅ Frost Clan Reset successful!", "success");
-        } catch (e) {
-          console.error("Reset error:", e);
-          window.showToast("Failed to reset in Firebase!", "error");
-        }
-      };
       
       // Listen to Live Sync Status
       window._adminSyncFilter = 'all';
@@ -43599,6 +42924,7 @@ const views = {
             : '🤖 BotHub Ready';
         
         let html = `<div style="display:flex; flex-direction:column; gap:20px; max-width:800px; margin:0 auto; padding-bottom:40px; animation: fadeIn 0.3s ease;">
+          ${window.renderEventAdminSwitcherBar('showdown')}
           
           <!-- Top Navigation Header -->
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid var(--accent); padding-bottom:12px;">
@@ -44769,6 +44095,7 @@ const views = {
 
         let html = `
           <div style="display:flex; flex-direction:column; gap:20px; max-width:900px; margin:0 auto; padding-bottom:40px; animation: fadeIn 0.3s ease;">
+            ${window.renderEventAdminSwitcherBar('championship')}
             
             <div style="border-bottom: 2px solid var(--accent); padding-bottom: 12px; margin-bottom: 5px; display:flex; flex-direction:column; gap:10px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
@@ -45586,6 +44913,7 @@ const views = {
 
         let html = `
         <div class="pt-admin-page">
+          ${window.renderEventAdminSwitcherBar('polar')}
           <div class="pt-compact-header">
             <div class="pt-header-left">
               <button type="button" class="pt-back-btn" aria-label="Back to Admin" onclick="if(document.querySelector('.navbar')) document.querySelector('.navbar').style.display='flex'; views.admin()">⬅️</button>
@@ -46211,26 +45539,6 @@ const views = {
              } catch(e) { console.error(e); }
         }, 500);
         
-        window.filterBearTrapTable = () => {
-            const q = document.getElementById('btSearch').value.toLowerCase().trim();
-            const visibleGids = new Set();
-            document.querySelectorAll('.bt-row').forEach(row => {
-                const name = row.getAttribute('data-name');
-                const gid = row.getAttribute('data-gid');
-                if (gid) visibleGids.add(gid);
-                row.style.display = (!q || name.includes(q)) ? '' : 'none';
-            });
-            if (typeof window.renderHiddenEventMemberPrompt === 'function') {
-                window.renderHiddenEventMemberPrompt('btHiddenMemberPrompt', q, {
-                    eventKey: 'beartrap',
-                    rosterData: window._btLastRosterData,
-                    altSets: window._btLastAltSets,
-                    visibleGidsSet: visibleGids
-                });
-            }
-        };
-
-        
         window.onBtToggleSingle = async (gameId, btnElement) => {
             const currentStatus = btnElement.getAttribute('data-signed') === 'true';
             const newStatus = !currentStatus;
@@ -46521,6 +45829,7 @@ const views = {
 
         let html = `
           <div style="display:flex; flex-direction:column; gap:16px; max-width:960px; margin:0 auto; padding-bottom:40px; animation: fadeIn 0.3s ease;">
+            ${window.renderEventAdminSwitcherBar('mercenary')}
             
             <!-- Compact Top Strip (Title + Slim Inline Stat Pills + Unified Tools Dropdown) -->
             <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:14px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; position:relative; z-index:30;">
@@ -47184,6 +46493,7 @@ const views = {
     
     app.innerHTML = datalistHtml + `
       <div class="card" style="max-width:1200px; margin:0 auto; animation: fadeIn 0.3s ease; position:relative;">
+        ${window.renderEventAdminSwitcherBar('beartrap')}
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border-bottom:1px solid var(--border); padding-bottom:10px;">
           <h2 style="color:var(--accent); margin:0; display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
             🐻 Multi-BT Donations
@@ -48327,8 +47637,8 @@ window.resetBearTrapEvent = async () => {
           <div style="width:68px; flex-shrink:0;" aria-hidden="true"></div>
         </div>
         
-        <!-- Compact Mobile-First Tab Navigation Bar (Fits 375px with zero horizontal scroll) -->
-        <div class="account-hub-tabs" style="display:grid; grid-template-columns:repeat(${isFrostAdmin ? 5 : 4}, minmax(0, 1fr)); gap:6px; margin-bottom:18px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px; width:100%; box-sizing:border-box;">
+        <!-- Compact Mobile-First Tab Navigation Bar (4 balanced tabs, zero Frost tab) -->
+        <div class="account-hub-tabs" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; margin-bottom:18px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:12px; width:100%; box-sizing:border-box;">
           <button id="accTabBtnProfile" style="padding:8px 6px; border-radius:10px; font-weight:bold; font-size:12px; cursor:pointer; background:var(--accent); color:#fff; border:none; transition:0.2s; box-shadow:0 4px 12px rgba(14,165,233,0.3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
             🆔 Profile
           </button>
@@ -48341,11 +47651,6 @@ window.resetBearTrapEvent = async () => {
           <button id="accTabBtnPerks" style="padding:8px 6px; border-radius:10px; font-weight:bold; font-size:12px; cursor:pointer; background:var(--bg-main); color:var(--text-muted); border:1px solid var(--border); transition:0.2s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
             🎁 Perks
           </button>
-          ${ isFrostAdmin ? `
-            <button id="accTabBtnFrost" style="padding:8px 6px; border-radius:10px; font-weight:bold; font-size:14px; cursor:pointer; background:rgba(56,189,248,0.12); color:#38bdf8; border:1px solid rgba(56,189,248,0.4); transition:0.2s; white-space:nowrap;" title="🥶">
-              🥶
-            </button>
-          ` : ''}
         </div>
 
         <!-- Section 1: Account Profile Tab -->
@@ -49184,16 +48489,13 @@ window.resetBearTrapEvent = async () => {
       }
     }
 
-    // 4 Core Pillars + Frost Tab Switcher Listeners
+    // 4 Core Pillars Tab Switcher Listeners (Frost tab removed)
     const accTabs = [
       { id: 'Profile', btn: document.getElementById('accTabBtnProfile'), sec: document.getElementById('accTabSectionProfile') },
       { id: 'Characters', btn: document.getElementById('accTabBtnCharacters'), sec: document.getElementById('accTabSectionCharacters') },
       { id: 'Rankings', btn: document.getElementById('accTabBtnRankings'), sec: document.getElementById('accTabSectionRankings') },
       { id: 'Perks', btn: document.getElementById('accTabBtnPerks'), sec: document.getElementById('accTabSectionPerks') }
-    ];
-    if (isFrostAdmin) {
-      accTabs.push({ id: 'Frost', btn: document.getElementById('accTabBtnFrost'), sec: document.getElementById('accTabSectionFrost') });
-    }
+    ].filter(t => t && t.btn && t.sec);
 
     window.loadAccountPerksGiftCodes = async () => {
       const container = document.getElementById('accGiftCodesList');
@@ -52204,7 +51506,7 @@ window.resetBearTrapEvent = async () => {
                 dropdown.innerHTML = `<div style="padding:12px; color:var(--text-muted); text-align:center; font-size:14px;">No matches found.</div>`;
             } else {
                 dropdown.innerHTML = matches.map(item => `
-                    <div class="custom-dropdown-item ${item.nt}" data-value="${item.name}" style="padding:12px 15px; cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.05); color:var(--text-main); font-weight:bold; font-size:15px; display:flex; align-items:center; gap:8px; transition:0.2s;">
+                    <div class="custom-dropdown-item ${item.nt}" data-value="${window.escapeHTML(item.name)}" style="padding:12px 15px; cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.05); color:var(--text-main); font-weight:bold; font-size:15px; display:flex; align-items:center; gap:8px; transition:0.2s;">
                         ${item.isReg ? '<span style="color:var(--success); font-size:12px;">✅</span> ' : ''}${window.escapeHTML(item.name)}
                     </div>
                 `).join('');
@@ -57213,9 +56515,17 @@ window.parseBulkHolidayLines = (rawText, defaultStartIso, defaultEndIso, default
     return Math.max(1, diff + 1);
   };
 
+  const isValidMonthDay = (y, mo, d) => {
+    if (!Number.isInteger(y) || !Number.isInteger(mo) || !Number.isInteger(d)) return false;
+    if (mo < 1 || mo > 12 || d < 1) return false;
+    const maxDay = typeof window.getDaysInBirthdayMonth === 'function'
+      ? window.getDaysInBirthdayMonth(mo, y)
+      : new Date(Date.UTC(y, mo, 0)).getUTCDate();
+    return d <= maxDay;
+  };
   const results = [];
   const seenTitles = new Set();
-  String(rawText || '').split(/\r?\n/).forEach((rawLine) => {
+  String(rawText || '').split(/\r?\n/).forEach((rawLine, lineIndex) => {
     const line = rawLine.trim();
     if (!line) return;
     const pipeIdx = line.indexOf('|');
@@ -57247,19 +56557,20 @@ window.parseBulkHolidayLines = (rawText, defaultStartIso, defaultEndIso, default
             p2 = p1;
           }
         }
-        if (p1 && p1.mo >= 1 && p1.mo <= 12 && p1.d >= 1 && p1.d <= 31) {
-          if (p2 && p2.mo >= 1 && p2.mo <= 12 && p2.d >= 1 && p2.d <= 31) {
-            if (!p1.hasYear && !p2.hasYear && p2.mo < p1.mo) {
-              p2.y = p1.y + 1;
-            }
+        if (p1 && isValidMonthDay(p1.y, p1.mo, p1.d)) {
+          if (p2 && !p1.hasYear && !p2.hasYear && p2.mo < p1.mo) {
+            p2.y = p1.y + 1;
+          }
+          if (p2 && isValidMonthDay(p2.y, p2.mo, p2.d)) {
             startDate = fmtIso(p1.y, p1.mo, p1.d);
             endDate = fmtIso(p2.y, p2.mo, p2.d);
-          } else {
+            if (endDate < startDate) endDate = startDate;
+            isCustomDates = true;
+          } else if (!p2) {
             startDate = fmtIso(p1.y, p1.mo, p1.d);
             endDate = startDate;
+            isCustomDates = true;
           }
-          if (endDate < startDate) endDate = startDate;
-          isCustomDates = true;
         }
       }
     }
@@ -57269,7 +56580,8 @@ window.parseBulkHolidayLines = (rawText, defaultStartIso, defaultEndIso, default
       startDate,
       endDate,
       dayCount: daysBetweenInclusive(startDate, endDate),
-      isCustomDates
+      isCustomDates,
+      lineIndex
     });
   });
   return results;
@@ -58097,10 +57409,7 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
           const rmIdx = parseInt(rmBtn.getAttribute('data-bulk-idx'), 10);
           const target = parsed[rmIdx];
           if (!target) return;
-          bulkLinesText = bulkLinesText.split(/\r?\n/).filter(ln => {
-            const left = ln.split('|')[0].trim().toLowerCase();
-            return left !== target.title.toLowerCase();
-          }).join('\n');
+          bulkLinesText = bulkLinesText.split(/\r?\n/).filter((_, idx) => idx !== target.lineIndex).join('\n');
           const ta = modal.querySelector('#schBulkLinesInput');
           if (ta) ta.value = bulkLinesText;
           refreshBulkPreviewDom();
@@ -58142,6 +57451,10 @@ window.openScheduleEditorModal = async (initialTab = 'search') => {
     });
     modal.querySelector('#schBulkEndDate')?.addEventListener('change', (e) => {
       bulkEndDate = e.target.value || bulkStartDate;
+      if (bulkEndDate < bulkStartDate) {
+        bulkEndDate = bulkStartDate;
+        e.target.value = bulkEndDate;
+      }
       refreshBulkPreviewDom();
     });
     modal.querySelector('#schBulkSectionSelect')?.addEventListener('change', (e) => {
@@ -60921,9 +60234,10 @@ window.showIosInstallGuide = function() {
 
     const banner = document.createElement('div');
     banner.id = 'auto-pwa-install-banner';
+    banner.className = 'pwa-install-banner';
     banner.style.cssText = `
       position: fixed;
-      bottom: 20px;
+      bottom: calc(84px + env(safe-area-inset-bottom, 0px));
       left: 50%;
       transform: translateX(-50%) translateY(150%);
       width: calc(100% - 32px);
@@ -60933,7 +60247,7 @@ window.showIosInstallGuide = function() {
       box-shadow: 0 15px 40px rgba(0,0,0,0.8), 0 0 25px ${isApple ? 'rgba(255, 215, 0, 0.25)' : 'rgba(34, 197, 94, 0.25)'};
       border-radius: 20px;
       padding: 14px 18px;
-      z-index: 950;
+      z-index: 8600;
       color: #f1f5f9;
       display: flex;
       align-items: center;

@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## [3.4.87] - 2026-12-25
+- Streamlined Admin Menu from eight tabs to five hubs.
+- Merged Settings directly into the responsive System tab.
+- Added two-tab Settings drawer for App and Clocks.
+- Added sticky five-event switcher bar across Event Admin.
+- Compacted daemon and sync panels into one-line rows.
+- Unclipped mobile install banner above bottom navigation bar.
+- Balanced Guest Hero Sign In and Create buttons.
+- Removed Frost tab from Account Hub navigation bar.
+- Compressed app icons by ninety-three percent for faster loads.
+- Hardened URL escaping and split Vite vendor bundles.
+
 ## [3.4.86] - 2026-12-24
 - Consolidated Event Scheduler into two clean tabs.
 - Added Bulk Add Holidays modal with custom date lines.

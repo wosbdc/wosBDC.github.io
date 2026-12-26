@@ -38,8 +38,9 @@ function runStaticAndUnitTests() {
   const mainJs = fs.readFileSync(path.resolve(__dirname, '..', 'main.js'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
   const ver = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'version.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '3.4.86');
-  assert.strictEqual(ver.version, '3.4.86');
+  assert.strictEqual(pkg.version, ver.version, 'package.json and version.json must match');
+  const [maj, min, pat] = String(pkg.version).split('.').map(Number);
+  assert(maj > 3 || (maj === 3 && (min > 4 || (min === 4 && pat >= 86))), `Expected version >= 3.4.86, got ${pkg.version}`);
   assert(mainJs.includes('window.parseBulkHolidayLines ='), 'Missing parseBulkHolidayLines');
   assert(mainJs.includes('window.identifyOutdatedCatalogItems ='), 'Missing identifyOutdatedCatalogItems');
   assert(!mainJs.includes('id="schTabBtnTimed"'), 'Legacy duplicate timed tab must be retired');

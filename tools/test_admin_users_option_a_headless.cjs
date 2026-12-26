@@ -1552,18 +1552,24 @@ async function runHeadlessVerification() {
       window._userRealtimeUnsub = () => { unsubCalled = true; };
       const hasTeardown = typeof window.teardownUserRealtimeSync === 'function';
       if (hasTeardown) window.teardownUserRealtimeSync();
+      const hasNavOnline = Boolean(document.getElementById('online-counter'));
+      const hasNavViews = Boolean(document.getElementById('views-counter'));
       return {
         hasStrip: Boolean(strip),
         hasOnline,
         hasViews,
+        hasNavOnline,
+        hasNavViews,
         hasTeardown,
         unsubCalled,
         unsubCleared: window._userRealtimeUnsub === null
       };
     });
-    assert.strictEqual(v3435Check.hasStrip && v3435Check.hasOnline && v3435Check.hasViews, true, `Settings live stats strip missing: ${JSON.stringify(v3435Check)}`);
+    // v3.4.87 Redesign #3: duplicate drawer counters removed; navbar counters remain intact
+    assert.strictEqual(v3435Check.hasStrip, false, `Duplicate #sidebarLiveStatsStrip should be removed in v3.4.87: ${JSON.stringify(v3435Check)}`);
+    assert.strictEqual(v3435Check.hasNavOnline && v3435Check.hasNavViews, true, `Navbar live counters missing: ${JSON.stringify(v3435Check)}`);
     assert.strictEqual(v3435Check.hasTeardown && v3435Check.unsubCalled && v3435Check.unsubCleared, true, `teardownUserRealtimeSync failed: ${JSON.stringify(v3435Check)}`);
-    console.log('  ✅ Settings live Online/Views pills & sign-out listener teardown verified');
+    console.log('  ✅ Redesign #3 duplicate drawer counters removed (navbar counters intact) & sign-out listener teardown verified');
 
     // ── 13. Verify Home Hybrid V1 (My Checklist + 4-Event Live Pulse + News) ──
     // Real live RTDB regression check (v3.4.63): even if Google display name ("Brian Cox") is passed,

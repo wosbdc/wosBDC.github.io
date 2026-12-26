@@ -1,16 +1,17 @@
 {
-  "version": "3.4.86",
-  "releaseDate": "2026-12-24",
+  "version": "3.4.87",
+  "releaseDate": "2026-12-25",
   "forceReload": false,
-  "title": "What's New in v3.4.86",
+  "title": "What's New in v3.4.87",
   "notes": [
-    "Consolidated Event Scheduler into two clean tabs",
-    "Added Bulk Add Holidays modal with custom date lines",
-    "Added Clean Outdated checklist and purple Sign-Ups"
+    "Streamlined Admin Menu from 8 tabs into 5 hubs",
+    "Added 2-tab Settings drawer and sticky Event Switcher",
+    "Fixed mobile install banner clipping and removed Frost tab"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.86",
+    "version": "3.4.87",
     "latestChanges": [
+      "v3.4.87: Streamlined Admin Menu (8->5 tabs), added 2-tab Settings drawer, sticky 5-event switcher bar, compact 1-line daemon status rows, unclipped mobile PWA banner, balanced Guest Hero buttons, removed Frost tab from Account Hub, gated GitHub API 403 checks, compressed app icons 93%, hardened URL escaping, and split Vite vendor chunks",
       "v3.4.86: Unified Event & Maintenance Scheduler into 2 tabs (Events & Holidays + Server Updates), added Bulk Add Holidays modal with inline custom dates, added Clean Outdated confirmation checklist, changed Sign-Ups to purple (#a855f7), showed all 5 calendar dots and holiday end badges",
       "v3.4.85: Added collapsible Alliance Championship post schedule countdown bar in Admin Panel tracking Mon-Tue Sign-Ups and Wed-Fri Battle Round reports with live opponent badges",
       "v3.4.84: Added optional Birthday field (Month/Day/optional Year) to Account Hub Profile, Edit Member Profile modal, and R4/R5 Edit Player drawer with unified Firebase sync",
