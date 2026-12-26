@@ -13757,7 +13757,7 @@ window.syncAllSheetsToFirebase = async () => {
     const btn = document.getElementById('syncAllSheetsBtn');
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '⚡ Syncing ALL Sheets ➔ Firebase...';
+        btn.innerHTML = '<span class="admin-frost-ico">⚡</span><span class="admin-frost-title">Syncing Sheets…</span><span class="admin-frost-sub">Sheets → Firebase</span>';
     }
     if (window.showToast) window.showToast("Starting Master Sync for ALL Sheets...", "accent");
 
@@ -13874,14 +13874,14 @@ window.syncAllSheetsToFirebase = async () => {
 
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '⚡ Master Sync Sheets ➔ Firebase';
+            btn.innerHTML = '<span class="admin-frost-ico">⚡</span><span class="admin-frost-title">Master Sync Sheets</span><span class="admin-frost-sub">Sheets → Firebase</span>';
         }
     } catch (e) {
         console.error("Master sync error:", e);
         if (window.showToast) window.showToast("Error during Master Sync: " + e.message, "error");
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '⚡ Master Sync Sheets ➔ Firebase';
+            btn.innerHTML = '<span class="admin-frost-ico">⚡</span><span class="admin-frost-title">Master Sync Sheets</span><span class="admin-frost-sub">Sheets → Firebase</span>';
         }
     }
 };
@@ -40929,17 +40929,17 @@ const views = {
           <!-- Tab 1: Events & Tools -->
           <div id="tab-tools" class="admin-tab-content" style="display:${targetTab !== 'tab-bots' && targetTab !== 'tab-users' && targetTab !== 'tab-feedback' && targetTab !== 'tab-system' ? 'block' : 'none'};">
             <!-- Category 1: Active Alliance Events Tools -->
-            <div style="background:var(--bg-main); padding:18px; border-radius:12px; border:1px solid var(--accent); margin-bottom:16px;">
+            <div style="background:var(--bg-main); padding:18px; border-radius:12px; border:1px solid var(--border); margin-bottom:16px;">
               <h3 style="margin:0 0 4px 0; color:var(--accent); text-align:left; font-size:16px;">⚔️ Active Alliance Events Tools</h3>
               <p style="margin:0 0 12px 0; font-size:12px; color:var(--text-muted); text-align:left;">Live event management, score tracking, and schedule editing.</p>
               
-              <div class="admin-tools-compact-grid">
-                <button onclick="views.beartrap()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(16,185,129,0.25);">🐻 Bear Trap</button>
-                <button onclick="views.showdownAdmin()" style="background:var(--accent); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px;">⚔️ ShowDown</button>
-                <button onclick="views.championshipAdmin()" style="background:linear-gradient(135deg, #f59e0b, #d97706); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(217,119,6,0.25);">🏆 Championship</button>
-                <button onclick="views.mercenaryAdmin()" style="background:linear-gradient(135deg, #ef4444, #dc2626); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(239,68,68,0.25);">⚔️ Mercenary Prestige</button>
-                <button onclick="views.polarTerrorsAdmin()" style="background:linear-gradient(135deg, #0ea5e9, #0284c7); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(14,165,233,0.25);">🐻‍❄️ Polar Terrors</button>
-                <button onclick="window.openScheduleEditorModal()" style="background:linear-gradient(135deg, #8b5cf6, #6d28d9); color:#fff; border:none; padding:12px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(139,92,246,0.25);">📅 Live Schedule Manager</button>
+              <div class="admin-frost-grid">
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#10b981;" onclick="views.beartrap()"><span class="admin-frost-ico">🐻</span><span class="admin-frost-title">Bear Trap</span><span class="admin-frost-sub">Donations &amp; fights</span></button>
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#22d3ee;" onclick="views.showdownAdmin()"><span class="admin-frost-ico">⚔️</span><span class="admin-frost-title">ShowDown</span><span class="admin-frost-sub">Points &amp; report</span></button>
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#f59e0b;" onclick="views.championshipAdmin()"><span class="admin-frost-ico">🏆</span><span class="admin-frost-title">Championship</span><span class="admin-frost-sub">Matchups &amp; rounds</span></button>
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#fb7185;" onclick="views.mercenaryAdmin()"><span class="admin-frost-ico">🛡️</span><span class="admin-frost-title">Mercenary Prestige</span><span class="admin-frost-sub">Bosses &amp; rallies</span></button>
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#38bdf8;" onclick="views.polarTerrorsAdmin()"><span class="admin-frost-ico">🐻‍❄️</span><span class="admin-frost-title">Polar Terrors</span><span class="admin-frost-sub">Queue &amp; ranks</span></button>
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#a855f7;" onclick="window.openScheduleEditorModal()"><span class="admin-frost-ico">📅</span><span class="admin-frost-title">Live Schedule Manager</span><span class="admin-frost-sub">Events &amp; holidays</span></button>
               </div>
             </div>
 
@@ -40948,13 +40948,13 @@ const views = {
               <h3 style="margin:0 0 4px 0; color:var(--text-main); text-align:left; font-size:16px;">🧰 Operations &amp; Sync Tools</h3>
               <p style="margin:0 0 12px 0; font-size:12px; color:var(--text-muted); text-align:left;">Invites, alt linking, sheet sync, audit logs, and cleanup.</p>
               
-              <div class="admin-tools-compact-grid">
-                <button onclick="window.openMemberInviteModal()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; box-shadow:0 4px 12px rgba(16,185,129,0.25); display:flex; align-items:center; justify-content:center; gap:6px;">📢 Member Invite & Announcement Hub</button>
-                <button onclick="window.openAdminAssignAltModal()" style="background:linear-gradient(135deg, #0284c7, #0369a1); color:#fff; border:none; padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; box-shadow:0 4px 12px rgba(2,132,199,0.25); display:flex; align-items:center; justify-content:center; gap:6px;">🔗 Assign Alt to Main</button>
-                <button id="syncAllSheetsBtn" onclick="window.syncAllSheetsToFirebase()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; box-shadow:0 4px 12px rgba(16,185,129,0.25); display:flex; align-items:center; justify-content:center; gap:6px;">⚡ Master Sync Sheets ➔ Firebase</button>
-                <button onclick="window.syncScheduleDirectly()" style="background:linear-gradient(135deg, #3b82f6, #2563eb); color:#fff; border:none; padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; box-shadow:0 4px 12px rgba(59,130,246,0.25); display:flex; align-items:center; justify-content:center; gap:6px;">📅 Sync Schedule ➔ Site</button>
-                <button onclick="document.querySelectorAll('.admin-tab-content').forEach(c=>c.style.display='none'); const l=document.getElementById('tab-logs'); if(l) l.style.display='block'; window.scrollTo({top:0,behavior:'instant'});" style="background:var(--card-bg); color:var(--text-main); border:1px solid var(--border); padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; display:flex; align-items:center; justify-content:center; gap:6px;">📋 Admin Audit Logs</button>
-                <button onclick="window.auditAndCleanInactiveEventRecords()" style="background:linear-gradient(135deg, #ef4444, #b91c1c); color:#fff; border:none; padding:11px 14px; border-radius:10px; cursor:pointer; font-weight:bold; font-size:13.5px; box-shadow:0 4px 12px rgba(239,68,68,0.25); display:flex; align-items:center; justify-content:center; gap:6px;">🧹 Purge Orphaned Event Records</button>
+              <div class="admin-frost-grid">
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#10b981;" onclick="window.openMemberInviteModal()"><span class="admin-frost-ico">📢</span><span class="admin-frost-title">Member Invite & Announcement Hub</span><span class="admin-frost-sub">Invites &amp; announcements</span></button>
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#38bdf8;" onclick="window.openAdminAssignAltModal()"><span class="admin-frost-ico">🔗</span><span class="admin-frost-title">Assign Alt to Main</span><span class="admin-frost-sub">Link alt accounts</span></button>
+                <button id="syncAllSheetsBtn" type="button" class="admin-frost-tile" style="--tile-accent:#10b981;" onclick="window.syncAllSheetsToFirebase()"><span class="admin-frost-ico">⚡</span><span class="admin-frost-title">Master Sync Sheets</span><span class="admin-frost-sub">Sheets → Firebase</span></button>
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#60a5fa;" onclick="window.syncScheduleDirectly()"><span class="admin-frost-ico">📅</span><span class="admin-frost-title">Sync Schedule</span><span class="admin-frost-sub">Push to site</span></button>
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#94a3b8;" onclick="document.querySelectorAll('.admin-tab-content').forEach(c=>c.style.display='none'); const l=document.getElementById('tab-logs'); if(l) l.style.display='block'; window.scrollTo({top:0,behavior:'instant'});"><span class="admin-frost-ico">📋</span><span class="admin-frost-title">Admin Audit Logs</span><span class="admin-frost-sub">Officer history</span></button>
+                <button type="button" class="admin-frost-tile" style="--tile-accent:#f43f5e;" onclick="window.auditAndCleanInactiveEventRecords()"><span class="admin-frost-ico">🧹</span><span class="admin-frost-title">Purge Orphaned Records</span><span class="admin-frost-sub">Clean stale rows</span></button>
               </div>
             </div>
           </div>

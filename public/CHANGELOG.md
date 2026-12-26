@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.4.88] - 2026-12-26
+- Remodeled Admin Hub buttons into Cyber-Frosted Minimalist Tiles.
+- Added subtle glowing top accents matching dark theme.
+- Added crisp light-mode overrides for all admin tiles.
+- Preserved responsive 3-column desktop and 2-column mobile grid.
+
 ## [3.4.87] - 2026-12-25
 - Streamlined Admin Menu from eight tabs to five hubs.
 - Merged Settings directly into the responsive System tab.

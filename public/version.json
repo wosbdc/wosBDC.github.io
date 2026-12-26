@@ -1,16 +1,17 @@
 {
-  "version": "3.4.87",
-  "releaseDate": "2026-12-25",
+  "version": "3.4.88",
+  "releaseDate": "2026-12-26",
   "forceReload": false,
-  "title": "What's New in v3.4.87",
+  "title": "What's New in v3.4.88",
   "notes": [
-    "Streamlined Admin Menu from 8 tabs into 5 hubs",
-    "Added 2-tab Settings drawer and sticky Event Switcher",
-    "Fixed mobile install banner clipping and removed Frost tab"
+    "Remodeled Admin Hub buttons into Cyber-Frosted Minimalist Tiles",
+    "Added glowing top accents matching dark and light themes",
+    "Kept responsive 3-column desktop and 2-column mobile grid"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.87",
+    "version": "3.4.88",
     "latestChanges": [
+      "v3.4.88: Remodeled all 12 Admin Hub buttons into Cyber-Frosted Minimalist Tiles with glowing top accents, crisp light-mode overrides, and responsive 3-col desktop / 2-col mobile grid",
       "v3.4.87: Streamlined Admin Menu (8->5 tabs), added 2-tab Settings drawer, sticky 5-event switcher bar, compact 1-line daemon status rows, unclipped mobile PWA banner, balanced Guest Hero buttons, removed Frost tab from Account Hub, gated GitHub API 403 checks, compressed app icons 93%, hardened URL escaping, and split Vite vendor chunks",
       "v3.4.86: Unified Event & Maintenance Scheduler into 2 tabs (Events & Holidays + Server Updates), added Bulk Add Holidays modal with inline custom dates, added Clean Outdated confirmation checklist, changed Sign-Ups to purple (#a855f7), showed all 5 calendar dots and holiday end badges",
       "v3.4.85: Added collapsible Alliance Championship post schedule countdown bar in Admin Panel tracking Mon-Tue Sign-Ups and Wed-Fri Battle Round reports with live opponent badges",

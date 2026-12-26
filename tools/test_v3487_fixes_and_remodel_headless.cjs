@@ -67,8 +67,9 @@ function runStaticChecks() {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
   const ver = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'version.json'), 'utf8'));
 
-  assert.strictEqual(pkg.version, '3.4.87', `package.json should be 3.4.87, got ${pkg.version}`);
-  assert.strictEqual(ver.version, '3.4.87', `version.json should be 3.4.87, got ${ver.version}`);
+  assert.strictEqual(pkg.version, ver.version, 'package.json and version.json must match');
+  const [maj, min, pat] = String(pkg.version).split('.').map(Number);
+  assert(maj > 3 || (maj === 3 && (min > 4 || (min === 4 && pat >= 87))), `Expected version >= 3.4.87, got ${pkg.version}`);
 
   // Static check: no unauth GitHub actions/runs fetch on public load
   const ghFetchIdx = mainJs.indexOf('api.github.com/repos/wosbdc/wosBDC.github.io/actions/runs');
