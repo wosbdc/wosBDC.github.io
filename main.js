@@ -37104,6 +37104,7 @@ const views = {
     `;
   },
   admin: async (initialTab) => {
+    if (typeof window.cleanupGateKeeperLiveEvents === 'function') window.cleanupGateKeeperLiveEvents();
     if (typeof window.ensureBotStatusSubscription === 'function') window.ensureBotStatusSubscription();
     try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (_) {}
     const navbar = document.querySelector('.navbar');
@@ -45092,6 +45093,9 @@ const views = {
         `;
 
         app.innerHTML = html;
+        if (typeof window.ensureGateKeeperLiveEventsSubscription === 'function') {
+            window.ensureGateKeeperLiveEventsSubscription();
+        }
         if (isAlreadyMounted && savedScrollY > 0) {
             window.scrollTo({ top: savedScrollY, behavior: 'instant' });
         }
@@ -45526,6 +45530,7 @@ const views = {
           </div>
 
           <div class="wos-admin-body">
+            ${window.renderGateKeeperAutoPostStrip ? window.renderGateKeeperAutoPostStrip('beartrap') : ''}
             <div class="wos-control-bar">
               <input type="text" id="btSearch" class="wos-search-input" placeholder="🔍 Search chief..." onkeyup="window.filterBearTrapTable()">
               <button type="button" class="wos-btn wos-btn--primary wos-btn--sm" onclick="window.copyBtMissingList()">📋 Copy</button>
@@ -45572,6 +45577,10 @@ const views = {
         `;
 
         app.innerHTML = html;
+
+        if (typeof window.ensureGateKeeperLiveEventsSubscription === 'function') {
+            window.ensureGateKeeperLiveEventsSubscription();
+        }
 
         window.btRosterList = rosterList; 
 
@@ -46014,6 +46023,7 @@ const views = {
 
               <!-- Tab 1 Panel: Boss Command Deck -->
               <div id="mercTabPanelDeck" style="display:${activeMercTab === 'deck' ? 'flex' : 'none'}; flex-direction:column; gap:12px;">
+                ${window.renderGateKeeperAutoPostStrip ? window.renderGateKeeperAutoPostStrip('mercenary') : ''}
                 ${window.renderMercenaryBossCommandDeckHtml(bossProgressData, true, { hideAdminTools: true })}
                 <button type="button" class="wos-card" onclick="window.switchMercAdminTab('roster')" style="cursor:pointer; flex-direction:row; align-items:center; justify-content:space-between; text-align:left;">
                   <span style="font-size:13px; color:var(--wos-ink-muted, var(--text-muted));">📋 Switch to <strong style="color:var(--wos-accent, #60a5fa);">Chief Roster</strong> for tap-to-edit milestones</span>
@@ -46118,6 +46128,9 @@ const views = {
         `;
 
         app.innerHTML = html;
+        if (typeof window.ensureGateKeeperLiveEventsSubscription === 'function') {
+            window.ensureGateKeeperLiveEventsSubscription();
+        }
         if (isAlreadyMounted && savedScrollY > 0) {
             window.scrollTo({ top: savedScrollY, behavior: 'instant' });
         }
@@ -55505,6 +55518,717 @@ window.openSendToGateKeeperModal = ({ title = 'Send Event Summary to Chat', even
   });
 
   dialog.showModal();
+  return dialog;
+};
+
+// ============================================================================
+// 🤖 GATEKEEPER LIVE AUTO-POST STATUS, TIMERS & EDITABLE SETTINGS (v3.4.91)
+// ============================================================================
+window._gkLiveEventsState = window._gkLiveEventsState || null;
+window._gkLiveEventsUnsub = window._gkLiveEventsUnsub || null;
+window._gkLiveEventsTicker = window._gkLiveEventsTicker || null;
+window._gkLiveEventsVisBound = window._gkLiveEventsVisBound || false;
+window._gkLiveEventsCmdCooldowns = window._gkLiveEventsCmdCooldowns || {};
+window._gkLiveEventsCmdTimers = window._gkLiveEventsCmdTimers || {};
+
+const GK_OFFLINE_THRESHOLD_MS = 5 * 60 * 1000;
+const GK_CMD_COOLDOWN_MS = 10000;
+
+function isGateKeeperOfficerUser(user) {
+  const active = user !== undefined
+    ? user
+    : ((typeof currentUser !== 'undefined' && currentUser) || window.currentUser);
+  if (!active) return false;
+  const lvl = typeof window.getAdminLevel === 'function' ? window.getAdminLevel(active) : false;
+  if (lvl === 'R5' || lvl === 'R4') return true;
+  if (typeof window.isAdminUser === 'function' && window.isAdminUser(active)) return true;
+  return false;
+}
+
+function parseGkTimestampMs(val) {
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+    return val < 1e12 ? val * 1000 : val;
+  }
+  const str = String(val).trim();
+  if (!str) return null;
+  if (/^\d+(\.\d+)?$/.test(str)) {
+    const n = Number(str);
+    if (Number.isFinite(n) && n > 0) return n < 1e12 ? n * 1000 : n;
+  }
+  const parsed = Date.parse(str);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function sanitizeGkUtcTime(val, fallback = '15:55') {
+  const s = String(val ?? '').trim();
+  const match = s.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  return match ? `${match[1]}:${match[2]}` : fallback;
+}
+
+function getNextGkUtcOccurrenceMs(hhmm, nowMs = Date.now()) {
+  const clean = sanitizeGkUtcTime(hhmm, '15:55');
+  const [hh, mm] = clean.split(':').map(Number);
+  const now = new Date(nowMs);
+  let target = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hh, mm, 0, 0);
+  if (target <= nowMs) target += 86400000;
+  return target;
+}
+
+function formatGkHms(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return `${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+}
+
+function formatGkDhms(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(totalSec / 86400);
+  const hrs = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (days > 0) {
+    return `${days}d ${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+  }
+  return `${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+}
+
+window.getGateKeeperLiveEventViewState = (mode, nowMs = Date.now()) => {
+  const raw = (window._gkLiveEventsState && typeof window._gkLiveEventsState === 'object') ? window._gkLiveEventsState : {};
+  const isBt = mode === 'beartrap';
+
+  if (!isBt) {
+    const merc = (raw.mercenary && typeof raw.mercenary === 'object')
+      ? raw.mercenary
+      : ((raw.mercenaryPrestige && typeof raw.mercenaryPrestige === 'object') ? raw.mercenaryPrestige : {});
+    const updatedAtMs = parseGkTimestampMs(merc.updatedAt ?? raw.updatedAt ?? null);
+    const isOffline = !updatedAtMs || (nowMs - updatedAtMs) > GK_OFFLINE_THRESHOLD_MS;
+    const rawEnabled = merc.autoPostEnabled ?? merc.enabled ?? raw.mercenaryAutoPostEnabled;
+    const enabled = rawEnabled === undefined ? true : Boolean(rawEnabled);
+    const statusKey = isOffline ? 'offline' : (enabled ? 'on' : 'paused');
+    const statusLabel = isOffline ? '🤖 Auto-Post: OFFLINE' : (enabled ? '🤖 Auto-Post: ON' : '🤖 Auto-Post: PAUSED');
+
+    const rawInterval = Number(merc.intervalMinutes ?? raw.mercenaryIntervalMinutes ?? 240);
+    const intervalMinutes = Number.isFinite(rawInterval)
+      ? Math.min(1440, Math.max(30, Math.round(rawInterval)))
+      : 240;
+    const intervalShort = intervalMinutes % 60 === 0 ? `${intervalMinutes / 60}h` : `${intervalMinutes}m`;
+    const customMessage = String(merc.customMessage ?? raw.mercenaryCustomMessage ?? '');
+    const eventActive = (merc.eventActive ?? raw.mercenaryEventActive) !== false;
+    const unlockedCount = Number(merc.unlockedCount ?? merc.bossesUnlocked ?? raw.mercenaryUnlockedCount ?? 0);
+    const allUnlocked = merc.allUnlocked === true || unlockedCount >= 5;
+    const nextPostAtMs = parseGkTimestampMs(merc.nextPostAt ?? raw.mercenaryNextPostAt ?? null);
+    const lastReason = String(merc.lastReason ?? raw.mercenaryLastReason ?? '').trim();
+
+    let timerText = `Next ${intervalShort} Post: Standby`;
+    let timerClass = 'is-muted';
+    if (allUnlocked) {
+      timerText = 'All 5 Unlocked';
+      timerClass = 'is-done';
+    } else if (!eventActive) {
+      timerText = 'Event Inactive';
+      timerClass = 'is-muted';
+    } else if (isOffline) {
+      timerText = `Next ${intervalShort} Post: Offline`;
+      timerClass = 'is-muted';
+    } else if (!enabled) {
+      timerText = `Next ${intervalShort} Post: Paused`;
+      timerClass = 'is-muted';
+    } else if (nextPostAtMs) {
+      const diffMs = nextPostAtMs - nowMs;
+      timerText = diffMs <= 0 ? `Next ${intervalShort} Post: Due now` : `Next ${intervalShort} Post: ${formatGkHms(diffMs)}`;
+      timerClass = '';
+    }
+
+    return {
+      mode: 'mercenary',
+      updatedAtMs,
+      isOffline,
+      enabled,
+      statusKey,
+      statusLabel,
+      intervalMinutes,
+      intervalShort,
+      customMessage,
+      eventActive,
+      allUnlocked,
+      lastReason,
+      timerText,
+      timerClass
+    };
+  }
+
+  const bt = (raw.preBt && typeof raw.preBt === 'object')
+    ? raw.preBt
+    : ((raw.bearTrap && typeof raw.bearTrap === 'object')
+      ? raw.bearTrap
+      : ((raw.beartrap && typeof raw.beartrap === 'object') ? raw.beartrap : {}));
+  const updatedAtMs = parseGkTimestampMs(bt.updatedAt ?? raw.updatedAt ?? null);
+  const isOffline = !updatedAtMs || (nowMs - updatedAtMs) > GK_OFFLINE_THRESHOLD_MS;
+  const rawEnabled = bt.autoPostEnabled ?? bt.enabled ?? raw.preBtAutoPostEnabled;
+  const enabled = rawEnabled === undefined ? true : Boolean(rawEnabled);
+  const statusKey = isOffline ? 'offline' : (enabled ? 'on' : 'paused');
+  const statusLabel = isOffline ? '🤖 Pre-BT Auto-Post: OFFLINE' : (enabled ? '🤖 Pre-BT Auto-Post: ON' : '🤖 Pre-BT Auto-Post: PAUSED');
+
+  const postTimeUtc = sanitizeGkUtcTime(bt.postTimeUtc ?? raw.preBtPostTimeUtc ?? '15:55', '15:55');
+  const coronationTimeUtc = sanitizeGkUtcTime(bt.coronationTimeUtc ?? raw.coronationTimeUtc ?? '16:30', '16:30');
+  const rulesMessage = String(bt.preBtRulesMessage ?? bt.rulesMessage ?? raw.preBtRulesMessage ?? '');
+
+  const nextPreBtAtMs = parseGkTimestampMs(bt.nextPreBtAt ?? raw.nextPreBtAt ?? null) || getNextGkUtcOccurrenceMs(postTimeUtc, nowMs);
+  const nextCoronationAtMs = parseGkTimestampMs(bt.nextCoronationAt ?? raw.nextCoronationAt ?? null) || getNextGkUtcOccurrenceMs(coronationTimeUtc, nowMs);
+
+  const preBtDiff = Math.max(0, nextPreBtAtMs - nowMs);
+  const coroDiff = Math.max(0, nextCoronationAtMs - nowMs);
+
+  const spamActive = Boolean(bt.spamGuardActive ?? raw.spamGuardActive);
+  const spamEnabled = (bt.spamGuardEnabled ?? raw.spamGuardEnabled) !== false;
+  const spamGuardState = spamActive ? 'ACTIVE' : (spamEnabled ? 'ON' : 'OFF');
+  const spamGuardClass = spamActive ? 'is-guard-active' : (spamEnabled ? 'is-guard-on' : 'is-guard-off');
+
+  return {
+    mode: 'beartrap',
+    updatedAtMs,
+    isOffline,
+    enabled,
+    statusKey,
+    statusLabel,
+    postTimeUtc,
+    coronationTimeUtc,
+    rulesMessage,
+    preBtCountdownText: `Pre-BT Rules (${postTimeUtc} UTC): ${preBtDiff <= 0 ? 'Due now' : `in ${formatGkDhms(preBtDiff)}`}`,
+    coronationCountdownText: `Coronation (${coronationTimeUtc} UTC): ${coroDiff <= 0 ? 'Due now' : `in ${formatGkDhms(coroDiff)}`}`,
+    spamGuardState,
+    spamGuardClass
+  };
+};
+
+window.renderGateKeeperAutoPostStrip = (mode) => {
+  const safeMode = mode === 'beartrap' ? 'beartrap' : 'mercenary';
+  const st = window.getGateKeeperLiveEventViewState(safeMode, Date.now());
+  const cardId = safeMode === 'beartrap' ? 'gkAutoPostCard_beartrap' : 'gkAutoPostCard_mercenary';
+  const pauseBtnId = safeMode === 'beartrap' ? 'gkBtPauseBtn' : 'gkMercPauseBtn';
+  const postBtnId = safeMode === 'beartrap' ? 'gkBtPostNowBtn' : 'gkMercPostNowBtn';
+  const cfgBtnId = safeMode === 'beartrap' ? 'gkBtConfigBtn' : 'gkMercConfigBtn';
+  const postAction = safeMode === 'beartrap' ? 'POST_PRE_BT_NOW' : 'POST_MERCENARY_NOW';
+  const postLabel = safeMode === 'beartrap' ? '📢 Post Rules Now' : '📢 Post Now';
+  const pauseLabel = st.enabled ? '⏸ Pause' : '▶ Resume';
+  const pauseCls = st.enabled ? 'is-pause' : 'is-resume';
+
+  if (safeMode === 'mercenary') {
+    const reasonHtml = st.lastReason
+      ? `<span class="gk-ap-chip is-reason" data-gk-role="reason">Last: ${window.escapeHTML(st.lastReason)}</span>`
+      : `<span class="gk-ap-chip is-reason" data-gk-role="reason" style="display:none;"></span>`;
+    return `
+      <div id="${cardId}" class="gk-autopost-card is-${st.statusKey}" data-gk-mode="mercenary">
+        <div class="gk-ap-top">
+          <div class="gk-ap-status-group">
+            <span class="gk-ap-status-pill is-${st.statusKey}" data-gk-role="status">${window.escapeHTML(st.statusLabel)}</span>
+            <span class="gk-ap-timer-pill ${st.timerClass}" data-gk-role="timer">${window.escapeHTML(st.timerText)}</span>
+          </div>
+        </div>
+        <div class="gk-ap-chips">
+          <span class="gk-ap-chip is-instant">⚡ Instant on boss unlock</span>
+          ${reasonHtml}
+        </div>
+        <div class="gk-ap-actions">
+          <button type="button" id="${pauseBtnId}" class="gk-ap-btn ${pauseCls}" data-gk-enabled="${st.enabled ? 'true' : 'false'}" onclick="window.handleGateKeeperPauseToggle('mercenary', this)">${pauseLabel}</button>
+          <button type="button" id="${postBtnId}" class="gk-ap-btn is-post" onclick="window.sendGateKeeperLiveEventCmd('${postAction}', {}, this)">${postLabel}</button>
+          <button type="button" id="${cfgBtnId}" class="gk-ap-btn is-config" onclick="window.openGateKeeperConfigModal('mercenary')">✏️ Message &amp; Timer</button>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div id="${cardId}" class="gk-autopost-card is-${st.statusKey}" data-gk-mode="beartrap">
+      <div class="gk-ap-top">
+        <div class="gk-ap-status-group">
+          <span class="gk-ap-status-pill is-${st.statusKey}" data-gk-role="status">${window.escapeHTML(st.statusLabel)}</span>
+        </div>
+      </div>
+      <div class="gk-ap-chips">
+        <span class="gk-ap-chip" data-gk-role="prebt-cd">${window.escapeHTML(st.preBtCountdownText)}</span>
+        <span class="gk-ap-chip" data-gk-role="coro-cd">${window.escapeHTML(st.coronationCountdownText)}</span>
+        <span class="gk-ap-chip ${st.spamGuardClass}" data-gk-role="spam-guard">🛡️ Spam Guard: ${window.escapeHTML(st.spamGuardState)}</span>
+      </div>
+      <div class="gk-ap-actions">
+        <button type="button" id="${pauseBtnId}" class="gk-ap-btn ${pauseCls}" data-gk-enabled="${st.enabled ? 'true' : 'false'}" onclick="window.handleGateKeeperPauseToggle('beartrap', this)">${pauseLabel}</button>
+        <button type="button" id="${postBtnId}" class="gk-ap-btn is-post" onclick="window.sendGateKeeperLiveEventCmd('${postAction}', {}, this)">${postLabel}</button>
+        <button type="button" id="${cfgBtnId}" class="gk-ap-btn is-config" onclick="window.openGateKeeperConfigModal('beartrap')">✏️ Message &amp; Timer</button>
+      </div>
+    </div>
+  `;
+};
+
+window.refreshGateKeeperAutoPostStripUi = (nowMs = Date.now()) => {
+  const cards = document.querySelectorAll('.gk-autopost-card[data-gk-mode]');
+  if (!cards.length) return false;
+
+  cards.forEach(card => {
+    const mode = card.getAttribute('data-gk-mode') === 'beartrap' ? 'beartrap' : 'mercenary';
+    const st = window.getGateKeeperLiveEventViewState(mode, nowMs);
+    card.classList.remove('is-on', 'is-paused', 'is-offline');
+    card.classList.add(`is-${st.statusKey}`);
+
+    const statusEl = card.querySelector('[data-gk-role="status"]');
+    if (statusEl) {
+      statusEl.classList.remove('is-on', 'is-paused', 'is-offline');
+      statusEl.classList.add(`is-${st.statusKey}`);
+      statusEl.textContent = st.statusLabel;
+    }
+
+    const pauseBtn = card.querySelector(mode === 'beartrap' ? '#gkBtPauseBtn' : '#gkMercPauseBtn');
+    if (pauseBtn && !pauseBtn.dataset.gkCooldownActive) {
+      pauseBtn.setAttribute('data-gk-enabled', st.enabled ? 'true' : 'false');
+      pauseBtn.classList.toggle('is-pause', st.enabled);
+      pauseBtn.classList.toggle('is-resume', !st.enabled);
+      pauseBtn.textContent = st.enabled ? '⏸ Pause' : '▶ Resume';
+    }
+
+    if (mode === 'mercenary') {
+      const timerEl = card.querySelector('[data-gk-role="timer"]');
+      if (timerEl) {
+        timerEl.classList.remove('is-done', 'is-muted');
+        if (st.timerClass) timerEl.classList.add(st.timerClass);
+        timerEl.textContent = st.timerText;
+      }
+      const reasonEl = card.querySelector('[data-gk-role="reason"]');
+      if (reasonEl) {
+        if (st.lastReason) {
+          reasonEl.textContent = `Last: ${st.lastReason}`;
+          reasonEl.style.display = '';
+        } else {
+          reasonEl.textContent = '';
+          reasonEl.style.display = 'none';
+        }
+      }
+    } else {
+      const preBtEl = card.querySelector('[data-gk-role="prebt-cd"]');
+      if (preBtEl) preBtEl.textContent = st.preBtCountdownText;
+      const coroEl = card.querySelector('[data-gk-role="coro-cd"]');
+      if (coroEl) coroEl.textContent = st.coronationCountdownText;
+      const guardEl = card.querySelector('[data-gk-role="spam-guard"]');
+      if (guardEl) {
+        guardEl.classList.remove('is-guard-on', 'is-guard-active', 'is-guard-off');
+        guardEl.classList.add(st.spamGuardClass);
+        guardEl.textContent = `🛡️ Spam Guard: ${st.spamGuardState}`;
+      }
+    }
+  });
+  return true;
+};
+
+window.cleanupGateKeeperLiveEvents = () => {
+  if (typeof window._gkLiveEventsUnsub === 'function') {
+    try { window._gkLiveEventsUnsub(); } catch (_) {}
+  }
+  window._gkLiveEventsUnsub = null;
+  if (window._gkLiveEventsTicker) {
+    clearInterval(window._gkLiveEventsTicker);
+    window._gkLiveEventsTicker = null;
+  }
+};
+
+window.ensureGateKeeperLiveEventsSubscription = () => {
+  if (!isGateKeeperOfficerUser()) {
+    window.cleanupGateKeeperLiveEvents();
+    return false;
+  }
+  if (!document.querySelector('.gk-autopost-card[data-gk-mode]')) {
+    return false;
+  }
+
+  window.refreshGateKeeperAutoPostStripUi(Date.now());
+
+  if (!window._gkLiveEventsUnsub && db) {
+    try {
+      window._gkLiveEventsUnsub = onValue(
+        ref(db, 'gatekeeper_live_events'),
+        (snap) => {
+          window._gkLiveEventsState = (snap && snap.exists()) ? snap.val() : null;
+          window.refreshGateKeeperAutoPostStripUi(Date.now());
+        },
+        (err) => {
+          console.warn('GateKeeper live events listener error:', err);
+        }
+      );
+    } catch (e) {
+      console.warn('Failed to subscribe to gatekeeper_live_events:', e);
+    }
+  }
+
+  if (!window._gkLiveEventsTicker) {
+    window._gkLiveEventsTicker = setInterval(() => {
+      if (!document.querySelector('.gk-autopost-card[data-gk-mode]')) {
+        window.cleanupGateKeeperLiveEvents();
+        return;
+      }
+      if (document.visibilityState === 'hidden' || window.__WOS_AUTO_SLEEP__) return;
+      window.refreshGateKeeperAutoPostStripUi(Date.now());
+    }, 1000);
+  }
+
+  if (!window._gkLiveEventsVisBound) {
+    window._gkLiveEventsVisBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && document.querySelector('.gk-autopost-card[data-gk-mode]')) {
+        window.refreshGateKeeperAutoPostStripUi(Date.now());
+      }
+    });
+  }
+
+  return true;
+};
+
+window.buildGateKeeperLiveEventCmdPayload = (action, payload = {}, activeUser = null) => {
+  const user = activeUser || (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+  const safePayload = (payload && typeof payload === 'object' && !Array.isArray(payload)) ? { ...payload } : {};
+  return {
+    ...safePayload,
+    action: String(action || '').trim(),
+    requestedAt: Date.now(),
+    requestedBy: String(
+      (user && (user.chiefName || user.name || user.displayName || user.gameId)) || 'Officer'
+    ).slice(0, 80),
+    requestedByUid: user && user.uid ? String(user.uid) : ''
+  };
+};
+
+window.handleGateKeeperPauseToggle = (mode, btnEl = null) => {
+  const safeMode = mode === 'beartrap' ? 'beartrap' : 'mercenary';
+  const st = window.getGateKeeperLiveEventViewState(safeMode, Date.now());
+  const nextEnabled = !st.enabled;
+  const action = safeMode === 'beartrap' ? 'TOGGLE_PRE_BT_AUTO_POST' : 'TOGGLE_MERCENARY_AUTO_POST';
+  return window.sendGateKeeperLiveEventCmd(action, { enabled: nextEnabled }, btnEl);
+};
+
+window.sendGateKeeperLiveEventCmd = async (action, payload = {}, btnEl = null) => {
+  const activeUser = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+  if (!isGateKeeperOfficerUser(activeUser)) {
+    if (window.showToast) window.showToast('Only R4/R5 officers can control GateKeeper auto-posts.', 'error');
+    return false;
+  }
+  const cleanAction = String(action || '').trim();
+  if (!cleanAction) return false;
+
+  const cooldownKey = (btnEl && btnEl.id) ? btnEl.id : cleanAction;
+  const now = Date.now();
+  const existingUntil = window._gkLiveEventsCmdCooldowns[cooldownKey] || 0;
+  if (now < existingUntil) {
+    const waitSec = Math.max(1, Math.ceil((existingUntil - now) / 1000));
+    if (window.showToast) window.showToast(`⏳ Please wait ${waitSec}s before clicking again.`, 'warning');
+    return false;
+  }
+
+  const cmdPayload = window.buildGateKeeperLiveEventCmdPayload(cleanAction, payload, activeUser);
+  window._gkLiveEventsCmdCooldowns[cooldownKey] = now + GK_CMD_COOLDOWN_MS;
+
+  const applyCooldownBtnState = (el) => {
+    if (!el) return;
+    const origText = el.dataset.gkOrigText || el.textContent;
+    el.dataset.gkOrigText = origText;
+    el.dataset.gkCooldownActive = '1';
+    el.disabled = true;
+    if (window._gkLiveEventsCmdTimers[cooldownKey]) {
+      clearInterval(window._gkLiveEventsCmdTimers[cooldownKey]);
+    }
+    const tickLabel = () => {
+      const rem = Math.ceil(((window._gkLiveEventsCmdCooldowns[cooldownKey] || 0) - Date.now()) / 1000);
+      if (rem <= 0 || !document.body.contains(el)) {
+        clearInterval(window._gkLiveEventsCmdTimers[cooldownKey]);
+        delete window._gkLiveEventsCmdTimers[cooldownKey];
+        if (document.body.contains(el)) {
+          el.disabled = false;
+          delete el.dataset.gkCooldownActive;
+          el.textContent = origText;
+          if (typeof window.refreshGateKeeperAutoPostStripUi === 'function') {
+            window.refreshGateKeeperAutoPostStripUi(Date.now());
+          }
+        }
+        return;
+      }
+      el.textContent = `Sent (${rem}s)`;
+    };
+    tickLabel();
+    window._gkLiveEventsCmdTimers[cooldownKey] = setInterval(tickLabel, 1000);
+  };
+
+  if (btnEl) applyCooldownBtnState(btnEl);
+
+  const toastMessages = {
+    TOGGLE_MERCENARY_AUTO_POST: cmdPayload.enabled === false
+      ? '⏸ Sent Mercenary Auto-Post pause command to GateKeeper.'
+      : '▶ Sent Mercenary Auto-Post resume command to GateKeeper.',
+    POST_MERCENARY_NOW: '📢 Mercenary status post triggered on GateKeeper!',
+    SET_MERCENARY_CONFIG: '💾 Mercenary timer & custom message sent to GateKeeper!',
+    TOGGLE_PRE_BT_AUTO_POST: cmdPayload.enabled === false
+      ? '⏸ Sent Pre-BT Auto-Post pause command to GateKeeper.'
+      : '▶ Sent Pre-BT Auto-Post resume command to GateKeeper.',
+    POST_PRE_BT_NOW: '📢 Pre-BT Rules post triggered on GateKeeper!',
+    SET_PRE_BT_CONFIG: '💾 Pre-BT time & rules message sent to GateKeeper!'
+  };
+
+  try {
+    await set(ref(db, 'gatekeeper_live_events_cmd'), cmdPayload);
+    if (window.showToast) {
+      window.showToast(toastMessages[cleanAction] || 'Command sent to GateKeeper.', 'success');
+    }
+    return true;
+  } catch (err) {
+    delete window._gkLiveEventsCmdCooldowns[cooldownKey];
+    if (window._gkLiveEventsCmdTimers[cooldownKey]) {
+      clearInterval(window._gkLiveEventsCmdTimers[cooldownKey]);
+      delete window._gkLiveEventsCmdTimers[cooldownKey];
+    }
+    if (btnEl && document.body.contains(btnEl)) {
+      btnEl.disabled = false;
+      delete btnEl.dataset.gkCooldownActive;
+      if (btnEl.dataset.gkOrigText) btnEl.textContent = btnEl.dataset.gkOrigText;
+    }
+    const safeErr = window.escapeHTML ? window.escapeHTML(err?.message || String(err)) : String(err?.message || err);
+    if (window.showToast) window.showToast(`Failed to send GateKeeper command: ${safeErr}`, 'error');
+    return false;
+  }
+};
+
+window.openGateKeeperConfigModal = (mode) => {
+  if (!isGateKeeperOfficerUser()) {
+    if (window.showToast) window.showToast('Only R4/R5 officers can edit GateKeeper settings.', 'error');
+    return null;
+  }
+
+  const safeMode = mode === 'beartrap' ? 'beartrap' : 'mercenary';
+  const st = window.getGateKeeperLiveEventViewState(safeMode, Date.now());
+  const prevFocused = document.activeElement;
+
+  document.getElementById('gkConfigDialog')?.remove();
+
+  const dialog = document.createElement('dialog');
+  dialog.id = 'gkConfigDialog';
+  dialog.className = 'gk-send-dialog gk-config-dialog';
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-labelledby', 'gkConfigDialogTitle');
+  dialog.setAttribute('closedby', 'any');
+  dialog.dataset.mode = safeMode;
+
+  const isMerc = safeMode === 'mercenary';
+  const titleText = isMerc ? 'Mercenary Auto-Post Settings' : 'Pre-BT Rules & Schedule';
+  const subText = isMerc
+    ? 'Configure repeat interval & optional custom message for Mercenary Prestige.'
+    : 'Configure daily UTC post time & Pre-BT rules message for Bear Trap.';
+  const msgLabel = isMerc ? 'Custom Message' : 'Pre-BT Rules Message';
+  const msgMax = isMerc ? 500 : 800;
+  const helperText = isMerc
+    ? 'Leave blank for the default boss unlock card, or use {bosses} to insert live counts automatically.'
+    : 'Default 15:55 UTC — 5 min before 16:00 UTC Bear Trap (24-hour UTC format).';
+
+  dialog.innerHTML = `
+    <div class="gk-cfg-inner">
+      <div class="gk-cfg-header">
+        <div style="min-width:0;">
+          <h2 id="gkConfigDialogTitle" class="gk-cfg-title">
+            <span>✏️</span><span>${window.escapeHTML(titleText)}</span>
+          </h2>
+          <div class="gk-cfg-sub">${window.escapeHTML(subText)}</div>
+        </div>
+        <button id="gkCfgCloseX" type="button" class="gk-cfg-close" aria-label="Close settings">&times;</button>
+      </div>
+
+      <form id="gkCfgForm" class="gk-cfg-body" novalidate>
+        ${isMerc ? `
+          <div class="gk-cfg-field">
+            <div class="gk-cfg-label-row">
+              <label for="gkCfgInterval" class="gk-cfg-label">Interval (minutes)</label>
+              <span class="gk-cfg-meta">30 – 1440 min</span>
+            </div>
+            <input id="gkCfgInterval" type="number" class="gk-cfg-input" min="30" max="1440" step="1" inputmode="numeric" required />
+            <div class="gk-cfg-presets" role="group" aria-label="Quick interval presets">
+              <button type="button" class="gk-cfg-preset-btn" data-minutes="60">1h</button>
+              <button type="button" class="gk-cfg-preset-btn" data-minutes="120">2h</button>
+              <button type="button" class="gk-cfg-preset-btn" data-minutes="240">4h</button>
+              <button type="button" class="gk-cfg-preset-btn" data-minutes="360">6h</button>
+            </div>
+          </div>
+        ` : `
+          <div class="gk-cfg-field">
+            <div class="gk-cfg-label-row">
+              <label for="gkCfgPostTime" class="gk-cfg-label">Post Time (UTC HH:MM)</label>
+              <span class="gk-cfg-meta">24-hour UTC</span>
+            </div>
+            <input id="gkCfgPostTime" type="time" class="gk-cfg-input" step="60" required />
+          </div>
+        `}
+
+        <div class="gk-cfg-field">
+          <div class="gk-cfg-label-row">
+            <label for="gkCfgMessage" class="gk-cfg-label">${window.escapeHTML(msgLabel)}</label>
+            <span id="gkCfgCharCount" class="gk-cfg-meta">0 / ${msgMax}</span>
+          </div>
+          <textarea id="gkCfgMessage" class="gk-cfg-textarea" maxlength="${msgMax}" rows="${isMerc ? 5 : 6}" placeholder="${isMerc ? 'Optional custom message... Use {bosses} for live boss counts.' : 'Enter Pre-BT rules message...'}"></textarea>
+          <p class="gk-cfg-help">${window.escapeHTML(helperText)}</p>
+        </div>
+
+        <div id="gkCfgError" class="gk-cfg-error" role="alert" style="display:none;"></div>
+      </form>
+
+      <div class="gk-cfg-footer">
+        <button id="gkCfgCancelBtn" type="button" class="wos-btn wos-btn--ghost">Cancel</button>
+        <button id="gkCfgSaveBtn" type="submit" form="gkCfgForm" class="wos-btn wos-btn--primary">💾 Save Settings</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(dialog);
+
+  const form = dialog.querySelector('#gkCfgForm');
+  const closeX = dialog.querySelector('#gkCfgCloseX');
+  const cancelBtn = dialog.querySelector('#gkCfgCancelBtn');
+  const saveBtn = dialog.querySelector('#gkCfgSaveBtn');
+  const msgEl = dialog.querySelector('#gkCfgMessage');
+  const charCountEl = dialog.querySelector('#gkCfgCharCount');
+  const errEl = dialog.querySelector('#gkCfgError');
+  const intervalEl = dialog.querySelector('#gkCfgInterval');
+  const postTimeEl = dialog.querySelector('#gkCfgPostTime');
+  const presetBtns = Array.from(dialog.querySelectorAll('.gk-cfg-preset-btn'));
+
+  const showError = (msg) => {
+    if (!errEl) return;
+    if (!msg) {
+      errEl.textContent = '';
+      errEl.style.display = 'none';
+      return;
+    }
+    errEl.textContent = msg;
+    errEl.style.display = 'block';
+  };
+
+  const syncPresetActive = () => {
+    if (!intervalEl) return;
+    const val = parseInt(intervalEl.value, 10);
+    presetBtns.forEach(btn => {
+      const m = parseInt(btn.dataset.minutes, 10);
+      btn.classList.toggle('is-active', Number.isFinite(val) && val === m);
+    });
+  };
+
+  const syncCharCount = () => {
+    if (!msgEl || !charCountEl) return;
+    charCountEl.textContent = `${msgEl.value.length} / ${msgMax}`;
+  };
+
+  if (isMerc && intervalEl) {
+    intervalEl.value = String(st.intervalMinutes || 240);
+    if (msgEl) msgEl.value = st.customMessage || '';
+    syncPresetActive();
+    intervalEl.addEventListener('input', () => {
+      showError('');
+      syncPresetActive();
+    });
+    presetBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        intervalEl.value = String(btn.dataset.minutes);
+        showError('');
+        syncPresetActive();
+        intervalEl.focus();
+      });
+    });
+  } else if (postTimeEl) {
+    postTimeEl.value = sanitizeGkUtcTime(st.postTimeUtc, '15:55');
+    if (msgEl) msgEl.value = st.rulesMessage || '';
+    postTimeEl.addEventListener('input', () => showError(''));
+  }
+
+  if (msgEl) {
+    syncCharCount();
+    msgEl.addEventListener('input', () => {
+      showError('');
+      syncCharCount();
+    });
+  }
+
+  const closeDialog = () => {
+    if (dialog.open && typeof dialog.close === 'function') {
+      dialog.close();
+    } else {
+      dialog.remove();
+    }
+  };
+
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (prevFocused && typeof prevFocused.focus === 'function' && document.body.contains(prevFocused)) {
+      try { prevFocused.focus(); } catch (_) {}
+    }
+  });
+
+  dialog.addEventListener('cancel', (ev) => {
+    ev.preventDefault();
+    closeDialog();
+  });
+
+  dialog.addEventListener('click', (ev) => {
+    if (ev.target === dialog) {
+      closeDialog();
+    }
+  });
+
+  closeX?.addEventListener('click', closeDialog);
+  cancelBtn?.addEventListener('click', closeDialog);
+
+  form?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    showError('');
+
+    if (isMerc) {
+      const rawVal = intervalEl ? intervalEl.value.trim() : '';
+      const minutes = Number(rawVal);
+      if (!rawVal || !Number.isInteger(minutes) || minutes < 30 || minutes > 1440) {
+        showError('Interval must be a whole number between 30 and 1440 minutes.');
+        intervalEl?.focus();
+        return;
+      }
+      const customMessage = (msgEl ? msgEl.value : '').trim();
+      if (customMessage.length > 500) {
+        showError('Custom message must be 500 characters or fewer.');
+        msgEl?.focus();
+        return;
+      }
+      const ok = await window.sendGateKeeperLiveEventCmd(
+        'SET_MERCENARY_CONFIG',
+        { intervalMinutes: minutes, customMessage },
+        saveBtn
+      );
+      if (ok) closeDialog();
+    } else {
+      const timeRaw = postTimeEl ? postTimeEl.value.trim() : '';
+      if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(timeRaw)) {
+        showError('Enter a valid UTC time in 24-hour HH:MM format (for example 15:55).');
+        postTimeEl?.focus();
+        return;
+      }
+      const rulesMessage = (msgEl ? msgEl.value : '').trim();
+      if (rulesMessage.length > 800) {
+        showError('Pre-BT rules message must be 800 characters or fewer.');
+        msgEl?.focus();
+        return;
+      }
+      const ok = await window.sendGateKeeperLiveEventCmd(
+        'SET_PRE_BT_CONFIG',
+        { postTimeUtc: timeRaw, rulesMessage },
+        saveBtn
+      );
+      if (ok) closeDialog();
+    }
+  });
+
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute('open', '');
+  }
   return dialog;
 };
 

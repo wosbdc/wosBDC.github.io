@@ -9762,6 +9762,558 @@ tr.merc-row > td {
   color: #f9a8d4;
 }
 
+/* =========================================================================
+   v3.4.91: GateKeeper Live Auto-Post Strip & Config Modal (Polar/AC Parity)
+   ========================================================================= */
+.gk-autopost-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--wos-radius-card);
+  background: var(--wos-surface);
+  border: 1px solid var(--wos-border);
+  color: var(--wos-ink);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.merc-admin-page #mercTabPanelDeck > .gk-autopost-card {
+  margin-bottom: 0;
+}
+
+.gk-autopost-card.is-on {
+  border-color: rgba(16, 185, 129, 0.36);
+}
+
+.gk-autopost-card.is-paused {
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+.gk-autopost-card.is-offline {
+  border-color: var(--wos-border);
+}
+
+.gk-ap-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.gk-ap-status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.gk-ap-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--wos-radius-pill);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  white-space: nowrap;
+  border: 1px solid var(--wos-border);
+  background: var(--wos-surface-elevated);
+  color: var(--wos-ink-muted);
+}
+
+.gk-ap-status-pill.is-on {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.48);
+  color: #34d399;
+}
+
+.gk-ap-status-pill.is-paused {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fbbf24;
+}
+
+.gk-ap-status-pill.is-offline {
+  background: rgba(100, 116, 139, 0.16);
+  border-color: rgba(148, 163, 184, 0.34);
+  color: var(--wos-ink-muted);
+}
+
+.gk-ap-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--wos-radius-pill);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #38bdf8;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gk-ap-timer-pill.is-done {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.44);
+  color: #34d399;
+}
+
+.gk-ap-timer-pill.is-muted {
+  background: var(--wos-surface-elevated);
+  border-color: var(--wos-border);
+  color: var(--wos-ink-muted);
+}
+
+.gk-ap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gk-ap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--wos-radius-pill);
+  background: var(--wos-surface-elevated);
+  border: 1px solid var(--wos-border);
+  color: var(--wos-ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.gk-ap-chip.is-instant {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.34);
+  color: #7dd3fc;
+}
+
+.gk-ap-chip.is-reason {
+  background: color-mix(in srgb, var(--wos-accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--wos-accent) 42%, transparent);
+  color: #e9d5ff;
+}
+
+.gk-ap-chip.is-guard-on {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.38);
+  color: #6ee7b7;
+}
+
+.gk-ap-chip.is-guard-active {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.48);
+  color: #fcd34d;
+}
+
+.gk-ap-chip.is-guard-off {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.38);
+  color: #fca5a5;
+}
+
+.gk-ap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gk-ap-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--wos-border);
+  background: var(--wos-surface-elevated);
+  color: var(--wos-ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  transition: background 0.15s ease, border-color 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+
+.gk-ap-btn:hover:not(:disabled) {
+  background: var(--wos-surface-hover);
+  border-color: var(--wos-border-strong);
+}
+
+.gk-ap-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.gk-ap-btn.is-pause {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fbbf24;
+}
+
+.gk-ap-btn.is-resume {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.46);
+  color: #34d399;
+}
+
+.gk-ap-btn.is-post {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.46);
+  color: #38bdf8;
+}
+
+.gk-ap-btn.is-config {
+  background: color-mix(in srgb, var(--wos-accent) 16%, var(--wos-surface-elevated));
+  border-color: color-mix(in srgb, var(--wos-accent) 44%, transparent);
+  color: var(--wos-ink);
+}
+
+@media (min-width: 640px) {
+  .gk-ap-btn {
+    flex: 0 0 auto;
+  }
+}
+
+/* Native <dialog> for GateKeeper Auto-Post Settings Modal */
+dialog.gk-config-dialog {
+  border-color: var(--wos-border-strong);
+  background: var(--wos-surface-elevated);
+  color: var(--wos-ink);
+  width: min(94vw, 500px);
+}
+
+.gk-cfg-inner {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-height: 90vh;
+}
+
+.gk-cfg-header {
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--wos-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--wos-accent) 14%, transparent), transparent);
+}
+
+.gk-cfg-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--wos-ink);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.25;
+}
+
+.gk-cfg-sub {
+  font-size: 11.5px;
+  color: var(--wos-ink-muted);
+  margin-top: 2px;
+}
+
+.gk-cfg-close {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  border: 1px solid var(--wos-border);
+  background: var(--wos-surface);
+  color: var(--wos-ink-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gk-cfg-close:hover {
+  color: var(--wos-ink);
+  border-color: var(--wos-border-strong);
+}
+
+.gk-cfg-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.gk-cfg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gk-cfg-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gk-cfg-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--wos-ink-muted);
+}
+
+.gk-cfg-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--wos-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gk-cfg-input,
+.gk-cfg-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--wos-border);
+  background: var(--bg-main);
+  color: var(--wos-ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  outline: none;
+}
+
+.gk-cfg-input {
+  min-height: 40px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gk-cfg-textarea {
+  resize: vertical;
+  min-height: 110px;
+}
+
+.gk-cfg-input:focus,
+.gk-cfg-textarea:focus {
+  border-color: var(--wos-border-strong);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--wos-accent) 22%, transparent);
+}
+
+.gk-cfg-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gk-cfg-preset-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--wos-radius-pill);
+  border: 1px solid var(--wos-border);
+  background: var(--wos-surface);
+  color: var(--wos-ink-muted);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  flex: 1 1 0;
+  min-width: 56px;
+  transition: all 0.15s ease;
+}
+
+.gk-cfg-preset-btn:hover {
+  border-color: var(--wos-border-strong);
+  color: var(--wos-ink);
+}
+
+.gk-cfg-preset-btn.is-active {
+  background: linear-gradient(135deg, var(--wos-accent), #0ea5e9);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.28);
+}
+
+.gk-cfg-help {
+  font-size: 11.5px;
+  color: var(--wos-ink-muted);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.gk-cfg-error {
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gk-cfg-footer {
+  padding: 12px 18px;
+  border-top: 1px solid var(--wos-border);
+  background: rgba(0, 0, 0, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gk-cfg-footer .wos-btn {
+  min-height: 40px;
+}
+
+/* Light Mode overrides for GateKeeper Auto-Post Card & Modal */
+[data-theme="light"] .gk-autopost-card {
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .gk-ap-status-pill.is-on {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(5, 150, 105, 0.38);
+  color: #065f46;
+}
+
+[data-theme="light"] .gk-ap-status-pill.is-paused {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(217, 119, 6, 0.42);
+  color: #92400e;
+}
+
+[data-theme="light"] .gk-ap-status-pill.is-offline {
+  background: rgba(100, 116, 139, 0.12);
+  border-color: rgba(100, 116, 139, 0.28);
+  color: #475569;
+}
+
+[data-theme="light"] .gk-ap-timer-pill {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(2, 132, 199, 0.36);
+  color: #0369a1;
+}
+
+[data-theme="light"] .gk-ap-timer-pill.is-done {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(5, 150, 105, 0.36);
+  color: #065f46;
+}
+
+[data-theme="light"] .gk-ap-chip.is-instant {
+  background: rgba(2, 132, 199, 0.1);
+  border-color: rgba(2, 132, 199, 0.28);
+  color: #0369a1;
+}
+
+[data-theme="light"] .gk-ap-chip.is-reason {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.34);
+  color: #1d4ed8;
+}
+
+[data-theme="light"] .gk-ap-chip.is-guard-on {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(5, 150, 105, 0.34);
+  color: #065f46;
+}
+
+[data-theme="light"] .gk-ap-chip.is-guard-active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(217, 119, 6, 0.38);
+  color: #92400e;
+}
+
+[data-theme="light"] .gk-ap-chip.is-guard-off {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(220, 38, 38, 0.34);
+  color: #991b1b;
+}
+
+[data-theme="light"] .gk-ap-btn.is-pause {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(217, 119, 6, 0.42);
+  color: #92400e;
+}
+
+[data-theme="light"] .gk-ap-btn.is-resume {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(5, 150, 105, 0.4);
+  color: #065f46;
+}
+
+[data-theme="light"] .gk-ap-btn.is-post {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(2, 132, 199, 0.4);
+  color: #0369a1;
+}
+
+[data-theme="light"] .gk-ap-btn.is-config {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.34);
+  color: #1e3a8a;
+}
+
+[data-theme="light"] .gk-cfg-error {
+  background: rgba(254, 226, 226, 0.9);
+  border-color: rgba(220, 38, 38, 0.42);
+  color: #991b1b;
+}
+
+[data-theme="light"] .gk-cfg-footer {
+  background: rgba(241, 245, 249, 0.8);
+}
+
+[data-theme="ombre"] .gk-ap-chip.is-reason {
+  background: rgba(236, 72, 153, 0.16);
+  border-color: rgba(236, 72, 153, 0.44);
+  color: #f9a8d4;
+}
+
+[data-theme="ombre"] .gk-cfg-preset-btn.is-active {
+  background: linear-gradient(135deg, #ec4899, #a855f7);
+}
+
 
 
 

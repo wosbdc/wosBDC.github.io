@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [3.4.91] - 2026-12-26
+- Added live GateKeeper auto-post status cards to Mercenary admin.
+- Added live Pre-BT rules countdown card to Bear Trap.
+- Added officer Pause, Resume, and Post Now remote controls.
+- Added editable timer and custom message settings modal.
+- Locked GateKeeper status and command database nodes to admins.
+- Matched Polar Terror styling across dark and light themes.
+
 ## [3.4.90] - 2026-12-26
 - Removed all legacy database secrets from client code.
 - Locked Discord alerts and user records to verified admins.
