@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.95] - 2026-12-28
+- Forced stale tabs onto fixed Mercenary boss counter.
+
 ## [3.4.94] - 2026-12-28
 - Fixed Mercenary boss counter for higher event phases.
 - Synced Boss Push targets with phase difficulty tiers.

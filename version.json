@@ -1,15 +1,15 @@
 {
-  "version": "3.4.94",
+  "version": "3.4.95",
   "releaseDate": "2026-12-28",
-  "forceReload": false,
-  "title": "What's New in v3.4.94",
+  "forceReload": true,
+  "title": "What's New in v3.4.95",
   "notes": [
-    "Fixed Mercenary boss counter for higher event phases",
-    "Synced Boss Push targets with phase difficulty tiers"
+    "Forced stale tabs onto fixed Mercenary boss counter"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.94",
+    "version": "3.4.95",
     "latestChanges": [
+      "v3.4.95: Enabled forceReload and bumped PWA cache to move stale v3.4.93 tabs onto the phase-aware Mercenary boss counter (preventing cached tab overwrites of boss_progress)",
       "v3.4.94: Added phase-aware tier ranking (Champion's < Epic < Legend's < Fearless) across Mercenary boss counts, Auto-Fill, Public Boss Progress, and Boss Push targets, and synced live Firebase boss_progress to Lv3 17/15, Lv4 15/15, Lv5 13/20",
       "v3.4.93: Added Alliance Championship Reg. Mail Scan timer (Wed 00:05 UTC) to the Championship Admin post schedule bar alongside Kickoff and Last-Call, wired live Firebase /championship_meta/attendance_scans/<seasonKey> scanned badge, responsive 2-col mobile / 3-col desktop grid, and Round 1 missed-tally tooltip",
       "v3.4.92: Unified all Mercenary Prestige boss targets to canonical window.MERCENARY_BOSS_DEFS (10/10/15/15/20), fixed stale lv1/lv2=15 mismatches in Home & Push Callout, added pure live calculateMercenaryBossCounts() syncing Command Deck badges and Firebase automatically, and hardened window.isPlayerActiveMember() plus Polar Terrors, Bear Trap, Showdown, and Home event views to universally exclude banned, left, and sleeping members",
