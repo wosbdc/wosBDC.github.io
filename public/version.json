@@ -1,16 +1,17 @@
 {
-  "version": "3.4.92",
+  "version": "3.4.93",
   "releaseDate": "2026-12-27",
   "forceReload": true,
-  "title": "What's New in v3.4.92",
+  "title": "What's New in v3.4.93",
   "notes": [
-    "Unified Mercenary boss targets to 10/10/15/15/20 everywhere",
-    "Auto-sync live Mercenary boss counts from active roster",
-    "Hide banned, left, and sleeping members from all events"
+    "Added Reg. Mail Scan timer to Championship post schedule",
+    "Shows live scanned signup counts from Firebase audits",
+    "Noted Round 1 automatic missed attendance tally in tooltip"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.92",
+    "version": "3.4.93",
     "latestChanges": [
+      "v3.4.93: Added Alliance Championship Reg. Mail Scan timer (Wed 00:05 UTC) to the Championship Admin post schedule bar alongside Kickoff and Last-Call, wired live Firebase /championship_meta/attendance_scans/<seasonKey> scanned badge, responsive 2-col mobile / 3-col desktop grid, and Round 1 missed-tally tooltip",
       "v3.4.92: Unified all Mercenary Prestige boss targets to canonical window.MERCENARY_BOSS_DEFS (10/10/15/15/20), fixed stale lv1/lv2=15 mismatches in Home & Push Callout, added pure live calculateMercenaryBossCounts() syncing Command Deck badges and Firebase automatically, and hardened window.isPlayerActiveMember() plus Polar Terrors, Bear Trap, Showdown, and Home event views to universally exclude banned, left, and sleeping members",
       "v3.4.91: Added live GateKeeper auto-post status, countdown timers, Pause/Resume, Post Now, and editable Message & Timer modal on Mercenary Prestige Admin and Bear Trap Admin with Polar/AC styling, verified-admin RTDB rules, and full Midnight/Light/Ombre theme support",
       "v3.4.90: Hardened security end-to-end: scrubbed legacy RTDB secrets from client and Apps Script, locked config/discordAlerts and /users rules to verified admins, anchored root admin to verified email claim, fixed community_feedback stored XSS via delegated listeners, escaped error innerHTML sinks, hardened safeUrl(), enforced fail-closed Identity Toolkit auth in GAS (@207), and locked wos-vercel-proxy CORS & CSPRNG",

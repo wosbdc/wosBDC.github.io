@@ -171,12 +171,14 @@ async function runHeadlessVerification() {
       const schedMon = { targetStartMs: Date.UTC(2026, 11, 21, 0, 0, 0) };
       const monKickoffDue = window.getChampPostScheduleState(sampleMatchups, schedMon, Date.UTC(2026, 11, 21, 0, 5, 0));
       const tueLastCall = window.getChampPostScheduleState(sampleMatchups, schedMon, Date.UTC(2026, 11, 22, 8, 0, 0));
+      const tueRegScanSoon = window.getChampPostScheduleState(sampleMatchups, schedMon, Date.UTC(2026, 11, 22, 23, 55, 0));
       const midWeekR3 = window.getChampPostScheduleState(sampleMatchups, schedMon, Date.UTC(2026, 11, 23, 23, 55, 0));
       const friR5Soon = window.getChampPostScheduleState(sampleMatchups, schedMon, Date.UTC(2026, 11, 25, 11, 10, 0));
       const satRollover = window.getChampPostScheduleState(sampleMatchups, schedMon, Date.UTC(2026, 11, 26, 12, 0, 0));
       return {
         mon: { id: monKickoffDue.nextSlot.id, isDue: monKickoffDue.isDueSoon, cd: monKickoffDue.countdownText },
         tue: { id: tueLastCall.nextSlot.id, isDue: tueLastCall.isDueSoon, cd: tueLastCall.countdownText },
+        regScan: { id: tueRegScanSoon.nextSlot.id, isDue: tueRegScanSoon.isDueSoon, cd: tueRegScanSoon.countdownText },
         mid: {
           id: midWeekR3.nextSlot.id,
           opp: midWeekR3.nextSlot.oppLabel,
@@ -194,6 +196,7 @@ async function runHeadlessVerification() {
 
     assert.deepStrictEqual(stateChecks.mon, { id: 'ac_kickoff', isDue: true, cd: '🔔 POST NOW' });
     assert.deepStrictEqual(stateChecks.tue, { id: 'ac_lastcall', isDue: false, cd: 'in 4h 0m' });
+    assert.deepStrictEqual(stateChecks.regScan, { id: 'ac_reg_scan', isDue: true, cd: 'in 10m' });
     assert.strictEqual(stateChecks.mid.id, 'ac_r3');
     assert.strictEqual(stateChecks.mid.opp, '[TWN]');
     assert.strictEqual(stateChecks.mid.cd, 'in 11h 25m');
@@ -280,9 +283,9 @@ async function runHeadlessVerification() {
     assert.strictEqual(domCheck.openExpanded, 'true', 'Click must set aria-expanded=true');
     assert.strictEqual(domCheck.openVisible, true, 'Click must show drawer');
     assert.strictEqual(domCheck.hasOpenClass, true, 'Click must toggle .is-open');
-    assert.strictEqual(domCheck.signupCount, 2, 'Must render 2 Sign-Up post cards');
+    assert.strictEqual(domCheck.signupCount, 3, 'Must render 3 Sign-Up / Mail Scan cards');
     assert.strictEqual(domCheck.roundCount, 5, 'Must render 5 Battle Round report cards');
-    for (const token of ['Kickoff', 'Last-Call', 'R1', 'R2', 'R3', 'R4', 'R5 + Final', '[GEM]', 'Won 3-0', '[GOW]', 'Lost 0-3', '[TWN]', '[PH4]', '[nhz]']) {
+    for (const token of ['Kickoff', 'Last-Call', 'Reg. Mail Scan', 'R1', 'R2', 'R3', 'R4', 'R5 + Final', '[GEM]', 'Won 3-0', '[GOW]', 'Lost 0-3', '[TWN]', '[PH4]', '[nhz]']) {
       assert(domCheck.drawerText.includes(token), `Drawer missing expected token: ${token}`);
     }
     assert.strictEqual(domCheck.closedExpanded, 'false', 'Second click must collapse');
@@ -302,11 +305,18 @@ async function runHeadlessVerification() {
       const metrics = await page.evaluate(() => ({
         scrollW: document.documentElement.scrollWidth,
         innerW: window.innerWidth,
+        signupsCols: getComputedStyle(document.getElementById('champSchedSignupsGrid')).gridTemplateColumns.split(' ').length,
         roundsCols: getComputedStyle(document.getElementById('champSchedRoundsGrid')).gridTemplateColumns.split(' ').length
       }));
       assert(metrics.scrollW <= metrics.innerW, `Horizontal overflow at ${vp.width}px: scrollWidth=${metrics.scrollW} > innerWidth=${metrics.innerW}`);
-      if (vp.width === 375) assert.strictEqual(metrics.roundsCols, 2, 'Mobile 375px should use 2 columns for rounds');
-      if (vp.width === 1280) assert.strictEqual(metrics.roundsCols, 5, 'Desktop 1280px should use 5 columns for rounds');
+      if (vp.width === 375) {
+        assert.strictEqual(metrics.signupsCols, 2, 'Mobile 375px should use 2 columns for signups');
+        assert.strictEqual(metrics.roundsCols, 2, 'Mobile 375px should use 2 columns for rounds');
+      }
+      if (vp.width === 1280) {
+        assert.strictEqual(metrics.signupsCols, 3, 'Desktop 1280px should use 3 columns for signups');
+        assert.strictEqual(metrics.roundsCols, 5, 'Desktop 1280px should use 5 columns for rounds');
+      }
     }
     console.log('  ✅ Test 3 PASSED: Zero horizontal overflow at 375px (2-col), 768px, and 1280px (5-col)');
 

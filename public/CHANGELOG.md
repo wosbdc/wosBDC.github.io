@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.4.93] - 2026-12-27
+- Added Reg. Mail Scan timer to Championship post schedule.
+- Shows live scanned signup count badge from Firebase.
+- Added responsive 2-column mobile and 3-column desktop grid.
+- Noted Round 1 automatic missed attendance tally on hover.
+
 ## [3.4.92] - 2026-12-27
 - Fixed Lv.1 and Lv.2 boss unlock targets to 10.
 - Unified all five boss definitions in one shared source.

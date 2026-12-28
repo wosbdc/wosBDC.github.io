@@ -20704,7 +20704,7 @@ window._champScheduleExpanded = Boolean(window._champScheduleExpanded);
 window._champPostScheduleTicker = window._champPostScheduleTicker || null;
 window._champScheduleLatestData = window._champScheduleLatestData || null;
 
-window.getChampPostScheduleState = (champMatchupData, schedStatus, nowMs = Date.now()) => {
+window.getChampPostScheduleState = (champMatchupData, schedStatus, nowMs = Date.now(), scanAudit = null) => {
     const DAY_MS = 86400000;
     const HOUR_MS = 3600000;
     const MIN_MS = 60000;
@@ -20814,6 +20814,26 @@ window.getChampPostScheduleState = (champMatchupData, schedStatus, nowMs = Date.
             outcome: 'pending',
             resultBadge: '',
             isFinal: false
+        },
+        {
+            id: 'ac_reg_scan',
+            kind: 'signup',
+            isRegScan: true,
+            title: 'Reg. Mail Scan',
+            headerTitle: 'Reg. Mail Scan',
+            ts: cycleMondayUtcMs + 48 * HOUR_MS + 5 * MIN_MS,
+            utcLabel: 'Wed 00:05 UTC',
+            localLabel: formatLocalShort(cycleMondayUtcMs + 48 * HOUR_MS + 5 * MIN_MS),
+            subNote: 'Auto-Syncs Signups',
+            oppLabel: '',
+            hasFlags: false,
+            hasScanned: Boolean(scanAudit && Number(scanAudit.matchedCount) > 0),
+            scanBadge: (scanAudit && Number(scanAudit.matchedCount) > 0)
+                ? `✓ Scanned ${Number(scanAudit.matchedCount)}/${Number(scanAudit.expectedCount) || 60}`
+                : '',
+            outcome: 'pending',
+            resultBadge: '',
+            isFinal: false
         }
     ];
 
@@ -20875,8 +20895,9 @@ window.getChampPostScheduleState = (champMatchupData, schedStatus, nowMs = Date.
 
     const allSlots = [...signupSlots, ...roundSlots].map(s => {
         const sinceMs = nowMs - s.ts;
-        const isPostNow = (sinceMs >= 0 && sinceMs <= 10 * MIN_MS) && !(s.kind === 'round' && s.hasFlags);
-        const isPassed = (s.ts < nowMs && !isPostNow) || (s.kind === 'round' && s.hasFlags);
+        const alreadyDone = (s.kind === 'round' && s.hasFlags) || Boolean(s.hasScanned);
+        const isPostNow = (sinceMs >= 0 && sinceMs <= 10 * MIN_MS) && !alreadyDone;
+        const isPassed = (s.ts < nowMs && !isPostNow) || alreadyDone;
         return { ...s, isPostNow, isPassed };
     });
 
@@ -20954,7 +20975,7 @@ window.refreshChampPostScheduleUi = (nowMs = Date.now()) => {
 
     const safeEsc = (val) => (typeof escapeHTML === 'function' ? escapeHTML(val) : String(val || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
     const data = window._champScheduleLatestData || {};
-    const state = window.getChampPostScheduleState(data.champMatchupData || null, data.schedStatus || null, nowMs);
+    const state = window.getChampPostScheduleState(data.champMatchupData || null, data.schedStatus || null, nowMs, data.scanAudit || null);
 
     const labelEl = document.getElementById('champSchedNextLabel');
     const cdEl = document.getElementById('champSchedCountdown');
@@ -20978,10 +20999,13 @@ window.refreshChampPostScheduleUi = (nowMs = Date.now()) => {
     if (signupsEl) {
         signupsEl.innerHTML = state.signupSlots.map(s => {
             const isNext = !state.rolledToNextWeek && s.id === state.nextSlot.id;
-            const cls = isNext ? (state.isDueSoon ? 'is-due' : 'is-next') : (s.isPassed ? 'is-passed' : '');
-            const icon = isNext ? (state.isDueSoon ? '🔔' : '⏰') : (s.isPassed ? '✓' : '📣');
-            const badgeText = isNext ? (state.isDueSoon ? 'Due Now' : 'Next Post') : (s.isPassed ? 'Sent / Past' : s.subNote);
-            const badgeCls = isNext ? (state.isDueSoon ? 'is-due' : 'is-next') : '';
+            const scanCls = s.isRegScan ? ' is-reg-scan' : '';
+            const cls = `${isNext ? (state.isDueSoon ? 'is-due' : 'is-next') : (s.hasScanned ? 'is-won' : (s.isPassed ? 'is-passed' : ''))}${scanCls}`.trim();
+            const icon = isNext ? (state.isDueSoon ? '🔔' : '⏰') : (s.hasScanned ? '✓' : (s.isRegScan ? '📧' : (s.isPassed ? '✓' : '📣')));
+            const badgeText = s.hasScanned
+                ? s.scanBadge
+                : (isNext ? (state.isDueSoon ? 'Due Now' : (s.isRegScan ? 'Next Scan' : 'Next Post')) : (s.isPassed ? (s.isRegScan ? 'Scanned / Past' : 'Sent / Past') : s.subNote));
+            const badgeCls = s.hasScanned ? 'is-won' : (isNext ? (state.isDueSoon ? 'is-due' : 'is-next') : '');
             return `<div class="ac-sched-slot ${cls}" data-slot-id="${safeEsc(s.id)}">
                 <div class="ac-sched-slot-top">${icon} ${safeEsc(s.title)}</div>
                 <div class="ac-sched-slot-time">${safeEsc(s.localLabel)}</div>
@@ -21011,7 +21035,7 @@ window.refreshChampPostScheduleUi = (nowMs = Date.now()) => {
             } else {
                 badgeText = s.isPassed ? 'Past Window' : 'Scheduled';
             }
-            return `<div class="ac-sched-slot ${cls}" data-slot-id="${safeEsc(s.id)}" title="${safeEsc(s.headerTitle)} • ${safeEsc(s.oppLabel)} • ${safeEsc(s.utcLabel)}">
+            return `<div class="ac-sched-slot ${cls}" data-slot-id="${safeEsc(s.id)}" title="${safeEsc(s.headerTitle)} • ${safeEsc(s.oppLabel)} • ${safeEsc(s.utcLabel)}${s.roundNum === 1 ? ' • +Missed Tally' : ''}">
                 <div class="ac-sched-slot-top">${icon} ${safeEsc(s.title)}</div>
                 <div class="ac-sched-slot-time">${safeEsc(s.localLabel)}</div>
                 <div class="ac-sched-slot-meta">${safeEsc(s.oppLabel)} • ${safeEsc(s.utcLabel.replace(' UTC', ''))}</div>
@@ -43551,6 +43575,14 @@ const views = {
         const isScheduleDone = window.isChampScheduleDoneCorrectly(champMatchupData);
         const schedStatus = await window.getChampionshipScheduleStatus(champMatchupData);
         window._lastChampScheduleStatus = schedStatus;
+        let scanAudit = null;
+        try {
+            const seasonKey = String((champMatchupData && champMatchupData.seasonName) || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+            if (seasonKey && typeof get === 'function' && typeof ref === 'function' && typeof db !== 'undefined') {
+                const scanSnap = await get(ref(db, `championship_meta/attendance_scans/${seasonKey}`)).catch(() => null);
+                if (scanSnap && scanSnap.exists()) scanAudit = scanSnap.val();
+            }
+        } catch (_e) {}
         window._champBypassCooldown = false;
         const isCooldownGated = false;
 
@@ -44217,7 +44249,7 @@ const views = {
                 </button>
                 <div id="champPostScheduleDrawer" class="pt-sched-drawer ac-sched-drawer wos-sched-bar__drawer">
                   <div class="ac-sched-section-head">
-                    <span>📣 Sign-Up Posts (Mon–Tue • Auto)</span>
+                    <span>📣 Sign-Up Posts & Mail Scan (Mon–Wed • Auto)</span>
                     <span id="champSchedSeasonBadge"></span>
                   </div>
                   <div id="champSchedSignupsGrid" class="ac-sched-grid-signups"></div>
@@ -44242,7 +44274,7 @@ const views = {
         `;
 
         app.innerHTML = html;
-        window._champScheduleLatestData = { champMatchupData, schedStatus };
+        window._champScheduleLatestData = { champMatchupData, schedStatus, scanAudit };
         if (typeof window.refreshChampPostScheduleUi === 'function') {
             window.refreshChampPostScheduleUi();
         }
