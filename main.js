@@ -1357,29 +1357,49 @@ window.fetchRoster = async (forceFresh = false) => {
 
 window.isPlayerActiveMember = (p) => {
     if (!p) return false;
-    if (typeof p === 'string') {
-        const cleanN = window.cleanChiefName(p).toLowerCase();
-        const rawLower = p.toLowerCase().trim();
-        if (window.rosterCache) {
-            const direct = window.rosterCache[cleanN] || window.rosterCache[rawLower] || window.rosterCache[p] || window.rosterCache[window.cleanChiefName(p)];
-            if (direct) {
-                return window.normalizeMembershipStatus(direct.membershipStatus || direct.status) === 'active';
-            }
-            for (const r of Object.values(window.rosterCache)) {
-                if (r && (r.name?.toLowerCase() === cleanN || r.name?.toLowerCase() === rawLower || String(r.gameId).trim() === p)) {
-                    return window.normalizeMembershipStatus(r.membershipStatus || r.status) === 'active';
-                }
-            }
+    const isRowActive = (rec) => {
+        if (!rec || typeof rec !== 'object') return true;
+        if (rec.banned === true || rec.isBanned === true || rec.deleted === true || rec.isDeleted === true) return false;
+        if (rec.membershipStatus || rec.status) {
+            return window.normalizeMembershipStatus(rec.membershipStatus || rec.status) === 'active';
         }
         return true;
+    };
+    const matchRoster = (gidStr, rawNameStr) => {
+        if (!window.rosterCache || typeof window.rosterCache !== 'object') return null;
+        const gid = gidStr ? String(gidStr).trim() : '';
+        if (gid) {
+            if (window.rosterCache[gid] && typeof window.rosterCache[gid] === 'object') return window.rosterCache[gid];
+            for (const r of Object.values(window.rosterCache)) {
+                if (r && r.gameId !== undefined && r.gameId !== null && String(r.gameId).trim() === gid) return r;
+            }
+        }
+        if (rawNameStr) {
+            const rawLower = String(rawNameStr).toLowerCase().trim();
+            const cleanN = (typeof window.cleanChiefName === 'function' ? window.cleanChiefName(rawNameStr) : String(rawNameStr)).toLowerCase().trim();
+            const direct = window.rosterCache[cleanN] || window.rosterCache[rawLower] || window.rosterCache[rawNameStr] || (typeof window.cleanChiefName === 'function' ? window.rosterCache[window.cleanChiefName(rawNameStr)] : null);
+            if (direct && typeof direct === 'object') return direct;
+            for (const r of Object.values(window.rosterCache)) {
+                if (!r || typeof r !== 'object') continue;
+                const rRaw = (r.name || r.chiefName || '').toLowerCase().trim();
+                const rClean = (typeof window.cleanChiefName === 'function' ? window.cleanChiefName(r.name || r.chiefName || '') : rRaw).toLowerCase().trim();
+                if ((cleanN && rClean === cleanN) || (rawLower && rRaw === rawLower)) return r;
+            }
+        }
+        return null;
+    };
+    if (typeof p === 'string') {
+        const q = p.trim();
+        const isGid = /^\d{6,}$/.test(q);
+        const found = matchRoster(isGid ? q : '', isGid ? '' : q);
+        return found ? isRowActive(found) : true;
     }
+    if (!isRowActive(p)) return false;
     if (p.membershipStatus || p.status) {
         return window.normalizeMembershipStatus(p.membershipStatus || p.status) === 'active';
     }
-    if (p.name || p.gameId) {
-        return window.isPlayerActiveMember(p.name || String(p.gameId));
-    }
-    return true;
+    const found = matchRoster(p.gameId || p.id || '', p.name || p.chiefName || '');
+    return found ? isRowActive(found) : true;
 };
 
 window.fetchActiveRoster = async () => {
@@ -5744,6 +5764,59 @@ window.toggleMercenaryStatus = async (gameId, forceStatus = null) => {
     return await window.updateMercenaryScoutLevel(gIdStr, nextLevel);
 };
 
+// Canonical Single Source of Truth for Whiteout Survival Mercenary Prestige Phaethon Bosses
+window.MERCENARY_BOSS_DEFS = [
+    { key: 'lv1', level: 'Lv. 1', label: 'Lv. 1: Dr. Toxin Theodore', pushLabel: 'Lv.1 Theodore', shortLabel: '1 Theodore', shortName: 'Theodore', name: 'Dr. Toxin Theodore', image: './images/merc_boss_lv1.png', target: 10, reqLvl: 5, reqDiff: 'Easy+', reqShort: 'Easy+', diffRule: ['easy', 'normal', 'hard', 'nightmare', 'insane'], color: '#22c55e', bgGradient: 'linear-gradient(135deg, rgba(34,197,94,0.14) 0%, rgba(34,197,94,0.02) 100%)', borderColor: 'rgba(34,197,94,0.35)', badgeBg: 'rgba(34,197,94,0.2)', badgeColor: '#4ade80', reqDesc: '👥 10 Members — Reach Lv 5 Scout (Easy+)' },
+    { key: 'lv2', level: 'Lv. 2', label: 'Lv. 2: Zenobia Queen of Violence', pushLabel: 'Lv.2 Zenobia', shortLabel: '2 Zenobia', shortName: 'Zenobia', name: 'Zenobia Queen of Violence', image: './images/merc_boss_lv2.png', target: 10, reqLvl: 5, reqDiff: 'Normal+', reqShort: 'Norm+', diffRule: ['normal', 'hard', 'nightmare', 'insane'], color: '#eab308', bgGradient: 'linear-gradient(135deg, rgba(234,179,8,0.14) 0%, rgba(234,179,8,0.02) 100%)', borderColor: 'rgba(234,179,8,0.35)', badgeBg: 'rgba(234,179,8,0.2)', badgeColor: '#facc15', reqDesc: '👥 10 Members — Reach Lv 5 Scout (Normal+)' },
+    { key: 'lv3', level: 'Lv. 3', label: 'Lv. 3: Helios Cannon', pushLabel: 'Lv.3 Helios', shortLabel: '3 Helios', shortName: 'Helios', name: 'Helios Cannon', image: './images/merc_boss_lv3.png', target: 15, reqLvl: 10, reqDiff: 'Normal+', reqShort: 'Norm+', diffRule: ['normal', 'hard', 'nightmare', 'insane'], color: '#f97316', bgGradient: 'linear-gradient(135deg, rgba(249,115,22,0.14) 0%, rgba(249,115,22,0.02) 100%)', borderColor: 'rgba(249,115,22,0.35)', badgeBg: 'rgba(249,115,22,0.2)', badgeColor: '#fb923c', reqDesc: '👥 15 Members — Reach Lv 10 Scout (Normal+)' },
+    { key: 'lv4', level: 'Lv. 4', label: 'Lv. 4: Callisto Mark II', pushLabel: 'Lv.4 Callisto', shortLabel: '4 Callisto', shortName: 'Callisto', name: 'Callisto Mark II', image: './images/merc_boss_lv4.png', target: 15, reqLvl: 15, reqDiff: 'Hard+', reqShort: 'Hard+', diffRule: ['hard', 'nightmare', 'insane'], color: '#ef4444', bgGradient: 'linear-gradient(135deg, rgba(239,68,68,0.14) 0%, rgba(239,68,68,0.02) 100%)', borderColor: 'rgba(239,68,68,0.35)', badgeBg: 'rgba(239,68,68,0.2)', badgeColor: '#f87171', reqDesc: '👥 15 Members — Reach Lv 15 Scout (Hard+)' },
+    { key: 'lv5', level: 'Lv. 5', label: 'Lv. 5: Behemoth', pushLabel: 'Lv.5 Behemoth', shortLabel: '5 Behemoth', shortName: 'Behemoth', name: 'Behemoth', image: './images/merc_boss_lv5.png', target: 20, reqLvl: 20, reqDiff: 'Nightmare+', reqShort: 'NM+', diffRule: ['nightmare', 'insane'], color: '#a855f7', bgGradient: 'linear-gradient(135deg, rgba(168,85,247,0.14) 0%, rgba(168,85,247,0.02) 100%)', borderColor: 'rgba(168,85,247,0.35)', badgeBg: 'rgba(168,85,247,0.2)', badgeColor: '#c084fc', reqDesc: '👥 20 Members — Reach Lv 20 Scout (Nightmare+)' }
+];
+
+// Authoritative pure calculation of all 5 Phaethon Boss unlock counts from active roster + mercenary records
+window.calculateMercenaryBossCounts = (rosterList = [], mercData = {}) => {
+    let lv1 = 0, lv2 = 0, lv3 = 0, lv4 = 0, lv5 = 0;
+    let completedCount = 0;
+    const seen = new Set();
+    const list = Array.isArray(rosterList) ? rosterList : Object.values(rosterList || {});
+
+    list.forEach(p => {
+        if (!p || typeof p !== 'object') return;
+        const gid = p.gameId ? String(p.gameId).trim() : '';
+        const name = p.name || p.chiefName || '';
+        const dedupeKey = gid || name.toLowerCase().trim();
+        if (!dedupeKey || seen.has(dedupeKey)) return;
+        if (typeof window.isBotAccount === 'function' && window.isBotAccount(name, gid)) return;
+        if (typeof window.isPlayerActiveMember === 'function' && !window.isPlayerActiveMember(p)) return;
+        seen.add(dedupeKey);
+
+        const rec = (typeof window.getEventRecord === 'function' ? window.getEventRecord(mercData, p) : null) || (gid ? mercData[gid] : null) || (name ? mercData[name] : null) || {};
+        const isDone = Boolean(rec && rec.signedUp);
+        const scoutLvl = (rec && rec.scoutLevel !== undefined && rec.scoutLevel !== null && rec.scoutLevel !== '')
+            ? (parseInt(rec.scoutLevel, 10) || 0)
+            : (isDone ? 25 : 0);
+        const diff = String((rec && rec.difficulty) || '').toLowerCase().trim();
+
+        if (scoutLvl >= 25 || isDone) completedCount++;
+
+        const isNormPlus = diff.includes('normal') || diff.includes('hard') || diff.includes('nightmare') || diff.includes('insane');
+        const isHardPlus = diff.includes('hard') || diff.includes('nightmare') || diff.includes('insane');
+        const isNightmarePlus = diff.includes('nightmare') || diff.includes('insane');
+
+        if (scoutLvl >= 5) {
+            lv1++;
+            if (isNormPlus) lv2++;
+        }
+        if (scoutLvl >= 10 && isNormPlus) lv3++;
+        if (scoutLvl >= 15 && isHardPlus) lv4++;
+        if (scoutLvl >= 20 && isNightmarePlus) lv5++;
+    });
+
+    const counts = { lv1, lv2, lv3, lv4, lv5 };
+    const unlockedCount = window.MERCENARY_BOSS_DEFS.reduce((acc, b) => acc + ((counts[b.key] || 0) >= b.target ? 1 : 0), 0);
+    return { lv1, lv2, lv3, lv4, lv5, completedCount, unlockedCount };
+};
+
 // Fetch Mercenary Boss Progress from Firebase node mercenary/boss_progress
 window.mercenaryBossProgressCache = null;
 
@@ -5951,7 +6024,7 @@ window.computeAndSyncMercenaryBossProgress = async () => {
     window.mercenaryBossProgressCache = payload;
 
     // Update Command Deck DOM indicators live if present
-    const bossDefs = [
+    const bossDefs = window.MERCENARY_BOSS_DEFS || [
         { key: 'lv1', target: 10 },
         { key: 'lv2', target: 10 },
         { key: 'lv3', target: 15 },
@@ -5959,8 +6032,12 @@ window.computeAndSyncMercenaryBossProgress = async () => {
         { key: 'lv5', target: 20 }
     ];
 
+    let unlockedCount = 0;
     bossDefs.forEach(b => {
         const val = payload[b.key] || 0;
+        const isUnlocked = val >= b.target;
+        if (isUnlocked) unlockedCount++;
+
         const input = document.getElementById(`boss_input_${b.key}`);
         if (input) input.value = val;
 
@@ -5975,7 +6052,6 @@ window.computeAndSyncMercenaryBossProgress = async () => {
 
         const badgeEl = document.getElementById(`boss_badge_${b.key}`);
         if (badgeEl) {
-            const isUnlocked = val >= b.target;
             if (isUnlocked) {
                 badgeEl.style.background = 'rgba(16,185,129,0.2)';
                 badgeEl.style.color = '#10b981';
@@ -5990,6 +6066,11 @@ window.computeAndSyncMercenaryBossProgress = async () => {
             }
         }
     });
+
+    const unlockedPillEl = document.getElementById('mercBossUnlockedPill');
+    if (unlockedPillEl) unlockedPillEl.textContent = `${unlockedCount}/5 Unlocked`;
+    const deckTabEl = document.getElementById('mercAdminTabDeck');
+    if (deckTabEl) deckTabEl.innerHTML = `🎖️ Boss Deck (${unlockedCount}/5)`;
 
     // Save to Firebase in the background
     await window.saveMercenaryBossProgress(payload).catch(() => null);
@@ -6015,13 +6096,12 @@ window.autoFillBossProgressFromTracker = async () => {
 
 // Format 5-Boss Phaethon Unlocks Chat Report (compact single-bubble Emoji Option A format)
 window.formatMercenaryBossUnlocksReport = (bossData = {}) => {
-    const bosses = [
-        { key: 'lv1', shortLabel: '1 Theodore', target: 10, req: 'Lv5 Easy+' },
-        { key: 'lv2', shortLabel: '2 Zenobia', target: 10, req: 'Lv5 Norm+' },
-        { key: 'lv3', shortLabel: '3 Helios', target: 15, req: 'Lv10 Norm+' },
-        { key: 'lv4', shortLabel: '4 Callisto', target: 15, req: 'Lv15 Hard+' },
-        { key: 'lv5', shortLabel: '5 Behemoth', target: 20, req: 'Lv20 NM+' }
-    ];
+    const bosses = (window.MERCENARY_BOSS_DEFS || []).map(b => ({
+        key: b.key,
+        shortLabel: b.shortLabel,
+        target: b.target,
+        req: `Lv${b.reqLvl} ${b.reqShort}`
+    }));
     const lines = ['🎖️ [BDC] Phaethon Bosses:'];
     bosses.forEach((b) => {
         const cur = Math.max(0, parseInt(bossData && bossData[b.key], 10) || 0);
@@ -6046,13 +6126,7 @@ window.openMercenaryRallyReportModal = async () => {
         window.fetchRoster().catch(() => ({}))
     ]);
 
-    const bossDefs = [
-        { key: 'lv1', label: 'Lv. 1: Dr. Toxin Theodore', target: 10, reqLvl: 5, reqDiff: 'Easy+', diffRule: ['easy', 'normal', 'hard', 'nightmare', 'insane'] },
-        { key: 'lv2', label: 'Lv. 2: Zenobia Queen of Violence', target: 10, reqLvl: 5, reqDiff: 'Normal+', diffRule: ['normal', 'hard', 'nightmare', 'insane'] },
-        { key: 'lv3', label: 'Lv. 3: Helios Cannon', target: 15, reqLvl: 10, reqDiff: 'Normal+', diffRule: ['normal', 'hard', 'nightmare', 'insane'] },
-        { key: 'lv4', label: 'Lv. 4: Callisto Mark II', target: 15, reqLvl: 15, reqDiff: 'Hard+', diffRule: ['hard', 'nightmare', 'insane'] },
-        { key: 'lv5', label: 'Lv. 5: Behemoth', target: 20, reqLvl: 20, reqDiff: 'Nightmare+', diffRule: ['nightmare', 'insane'] }
-    ];
+    const bossDefs = window.MERCENARY_BOSS_DEFS;
 
     // Find first locked boss gap
     let targetBoss = null;
@@ -6339,13 +6413,16 @@ window.sendMercenaryRallyToChat = () => {
     }
 };
 
-window.MERCENARY_BOSS_PUSH_DEFS = [
-    { key: 'lv1', label: 'Lv.1 Theodore', shortName: 'Theodore', target: 15, reqLvl: 5, reqDiff: 'Easy+', reqShort: 'Easy+', diffRule: ['easy', 'normal', 'hard', 'nightmare', 'insane'] },
-    { key: 'lv2', label: 'Lv.2 Zenobia', shortName: 'Zenobia', target: 15, reqLvl: 5, reqDiff: 'Normal+', reqShort: 'Norm+', diffRule: ['normal', 'hard', 'nightmare', 'insane'] },
-    { key: 'lv3', label: 'Lv.3 Helios', shortName: 'Helios', target: 15, reqLvl: 10, reqDiff: 'Normal+', reqShort: 'Norm+', diffRule: ['normal', 'hard', 'nightmare', 'insane'] },
-    { key: 'lv4', label: 'Lv.4 Callisto', shortName: 'Callisto', target: 15, reqLvl: 15, reqDiff: 'Hard+', reqShort: 'Hard+', diffRule: ['hard', 'nightmare', 'insane'] },
-    { key: 'lv5', label: 'Lv.5 Behemoth', shortName: 'Behemoth', target: 20, reqLvl: 20, reqDiff: 'Nightmare+', reqShort: 'NM+', diffRule: ['nightmare', 'insane'] }
-];
+window.MERCENARY_BOSS_PUSH_DEFS = window.MERCENARY_BOSS_DEFS.map(b => ({
+    key: b.key,
+    label: b.pushLabel,
+    shortName: b.shortName,
+    target: b.target,
+    reqLvl: b.reqLvl,
+    reqDiff: b.reqDiff,
+    reqShort: b.reqShort,
+    diffRule: b.diffRule
+}));
 
 window.formatBossPushCalloutChunks = (boss, currentVal, readyToPush = [], stepUp = [], maxBubble = 195) => {
     if (!boss) return [];
@@ -7014,6 +7091,9 @@ window.parsePolarTerrorsLeaderboardData = (rawObj, missedStatsOverride = undefin
             ? window.resolveChiefName(rawName, gid, key, entry.chiefName)
             : (String(rawName || '').trim() || (gid ? `Chief ${gid}` : 'Chief'));
 
+        if (typeof window.isBotAccount === 'function' && window.isBotAccount(displayName, gid)) return;
+        if (typeof window.isPlayerActiveMember === 'function' && !window.isPlayerActiveMember({ gameId: gid, name: displayName })) return;
+
         const isFirstToday = Boolean(
             firstFinisherToday && (
                 (firstGid && gid && firstGid === gid) ||
@@ -7048,6 +7128,8 @@ window.parsePolarTerrorsLeaderboardData = (rawObj, missedStatsOverride = undefin
             const mName = (typeof window.resolveChiefName === 'function')
                 ? window.resolveChiefName(rawMName, mGid, mKey, stat.chiefName)
                 : (String(rawMName || '').trim() || `Chief ${mGid}`);
+            if (typeof window.isBotAccount === 'function' && window.isBotAccount(mName, mGid)) return;
+            if (typeof window.isPlayerActiveMember === 'function' && !window.isPlayerActiveMember({ gameId: mGid, name: mName })) return;
             seenGids.add(mGid);
             entries.push({
                 gameId: mGid,
@@ -7267,6 +7349,13 @@ window.mountPolarTerrorsLeaderboardLive = () => {
     if (!cardEl) return;
 
     window._ptLeaderboardMissedStatsMap = {};
+    if (!window.rosterCache && typeof window.fetchRoster === 'function') {
+        window.fetchRoster().then(() => {
+            if (document.getElementById('ptLeaderboardCard') && window._ptLeaderboardLastRaw !== undefined) {
+                window.updatePolarTerrorsLeaderboardDom(window._ptLeaderboardLastRaw);
+            }
+        }).catch(() => {});
+    }
     get(ref(db, 'player_event_stats')).then((snap) => {
         if (!document.getElementById('ptLeaderboardCard')) return;
         window._ptLeaderboardMissedStatsMap = (snap && snap.exists && snap.exists()) ? (snap.val() || {}) : {};
@@ -24008,73 +24097,7 @@ window.renderMercenaryManualBossOverrideHtml = (bossProgress) => {
 window.renderMercenaryBossCommandDeckHtml = (bossProgress, isManager = true, options = {}) => {
     const hideAdminTools = Boolean(options && options.hideAdminTools);
     const bp = bossProgress || window.mercenaryBossProgressCache || { lv1: 0, lv2: 0, lv3: 0, lv4: 0, lv5: 0 };
-    const bossDefs = [
-        {
-          key: 'lv1',
-          level: 'Lv. 1',
-          name: 'Dr. Toxin Theodore',
-          image: './images/merc_boss_lv1.png',
-          target: 10,
-          color: '#22c55e',
-          bgGradient: 'linear-gradient(135deg, rgba(34,197,94,0.14) 0%, rgba(34,197,94,0.02) 100%)',
-          borderColor: 'rgba(34,197,94,0.35)',
-          badgeBg: 'rgba(34,197,94,0.2)',
-          badgeColor: '#4ade80',
-          reqDesc: '👥 10 Members — Reach Lv 5 Scout (Easy+)'
-        },
-        {
-          key: 'lv2',
-          level: 'Lv. 2',
-          name: 'Zenobia Queen of Violence',
-          image: './images/merc_boss_lv2.png',
-          target: 10,
-          color: '#eab308',
-          bgGradient: 'linear-gradient(135deg, rgba(234,179,8,0.14) 0%, rgba(234,179,8,0.02) 100%)',
-          borderColor: 'rgba(234,179,8,0.35)',
-          badgeBg: 'rgba(234,179,8,0.2)',
-          badgeColor: '#facc15',
-          reqDesc: '👥 10 Members — Reach Lv 5 Scout (Normal+)'
-        },
-        {
-          key: 'lv3',
-          level: 'Lv. 3',
-          name: 'Helios Cannon',
-          image: './images/merc_boss_lv3.png',
-          target: 15,
-          color: '#f97316',
-          bgGradient: 'linear-gradient(135deg, rgba(249,115,22,0.14) 0%, rgba(249,115,22,0.02) 100%)',
-          borderColor: 'rgba(249,115,22,0.35)',
-          badgeBg: 'rgba(249,115,22,0.2)',
-          badgeColor: '#fb923c',
-          reqDesc: '👥 15 Members — Reach Lv 10 Scout (Normal+)'
-        },
-        {
-          key: 'lv4',
-          level: 'Lv. 4',
-          name: 'Callisto Mark II',
-          image: './images/merc_boss_lv4.png',
-          target: 15,
-          color: '#ef4444',
-          bgGradient: 'linear-gradient(135deg, rgba(239,68,68,0.14) 0%, rgba(239,68,68,0.02) 100%)',
-          borderColor: 'rgba(239,68,68,0.35)',
-          badgeBg: 'rgba(239,68,68,0.2)',
-          badgeColor: '#f87171',
-          reqDesc: '👥 15 Members — Reach Lv 15 Scout (Hard+)'
-        },
-        {
-          key: 'lv5',
-          level: 'Lv. 5',
-          name: 'Behemoth',
-          image: './images/merc_boss_lv5.png',
-          target: 20,
-          color: '#a855f7',
-          bgGradient: 'linear-gradient(135deg, rgba(168,85,247,0.14) 0%, rgba(168,85,247,0.02) 100%)',
-          borderColor: 'rgba(168,85,247,0.35)',
-          badgeBg: 'rgba(168,85,247,0.2)',
-          badgeColor: '#c084fc',
-          reqDesc: '👥 20 Members — Reach Lv 20 Scout (Nightmare+)'
-        }
-    ];
+    const bossDefs = window.MERCENARY_BOSS_DEFS;
 
     let unlockedCount = 0;
     bossDefs.forEach(b => {
@@ -24089,7 +24112,7 @@ window.renderMercenaryBossCommandDeckHtml = (bossProgress, isManager = true, opt
           <div>
             <h3 style="margin:0; font-size:19px; color:#facc15; display:flex; align-items:center; gap:8px;">
               🎖️ Phaethon Boss Command Deck
-              <span style="font-size:12px; background:rgba(234,179,8,0.2); color:#facc15; padding:3px 10px; border-radius:12px; font-weight:bold; border:1px solid rgba(234,179,8,0.4); box-shadow:0 0 10px rgba(234,179,8,0.2);">${unlockedCount}/5 Unlocked</span>
+              <span id="mercBossUnlockedPill" style="font-size:12px; background:rgba(234,179,8,0.2); color:#facc15; padding:3px 10px; border-radius:12px; font-weight:bold; border:1px solid rgba(234,179,8,0.4); box-shadow:0 0 10px rgba(234,179,8,0.2);">${unlockedCount}/5 Unlocked</span>
             </h3>
             <p style="margin:4px 0 0 0; color:var(--text-muted); font-size:13px;">Official unlock requirements & live rally status — automatically synced from member scout milestones.</p>
           </div>
@@ -24306,7 +24329,7 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                 const s = typeof window.normalizeMembershipStatus === 'function'
                     ? window.normalizeMembershipStatus(playerOrName.membershipStatus || playerOrName.status)
                     : (playerOrName.membershipStatus || playerOrName.status);
-                if (s === 'left' || s === 'banned') return true;
+                if (s === 'left' || s === 'banned' || s === 'sleeping') return true;
                 if (playerOrName.banned === true || playerOrName.isBanned === true || playerOrName.deleted === true || playerOrName.isDeleted === true) return true;
             }
             if (typeof window.isPlayerActiveMember === 'function' && !window.isPlayerActiveMember(playerOrName)) {
@@ -24318,7 +24341,7 @@ window.showMissedDaysReportModal = async (btnEl = null) => {
                         const rStatus = typeof window.normalizeMembershipStatus === 'function'
                             ? window.normalizeMembershipStatus(r.membershipStatus || r.status)
                             : (r.membershipStatus || r.status);
-                        if (rStatus === 'left' || rStatus === 'banned' || r.banned === true || r.isBanned === true) {
+                        if (rStatus === 'left' || rStatus === 'banned' || rStatus === 'sleeping' || r.banned === true || r.isBanned === true) {
                             return true;
                         }
                     }
@@ -45938,9 +45961,26 @@ const views = {
         });
 
         let percentSignedUp = totalCount > 0 ? Math.round((yesCount / totalCount) * 100) : 0;
-        const bpSafe = bossProgressData || window.mercenaryBossProgressCache || { lv1: 0, lv2: 0, lv3: 0, lv4: 0, lv5: 0 };
-        const bossUnlockTargets = { lv1: 10, lv2: 10, lv3: 15, lv4: 15, lv5: 20 };
-        const unlockedBossCount = Object.entries(bossUnlockTargets).reduce((acc, [k, tgt]) => acc + ((parseInt(bpSafe[k]) || 0) >= tgt ? 1 : 0), 0);
+        const liveBossCalc = window.calculateMercenaryBossCounts(rosterList, mercenaryData);
+        const bpSafe = {
+            lv1: liveBossCalc.lv1,
+            lv2: liveBossCalc.lv2,
+            lv3: liveBossCalc.lv3,
+            lv4: liveBossCalc.lv4,
+            lv5: liveBossCalc.lv5,
+            updatedAt: Date.now()
+        };
+        const storedBp = bossProgressData || {};
+        const canSyncBpToDb = Boolean(
+            typeof auth !== 'undefined' && auth && auth.currentUser &&
+            (window.getAdminLevel(currentUser || window.currentUser) === 'R5' || window.getAdminLevel(currentUser || window.currentUser) === 'R4')
+        );
+        if (canSyncBpToDb && ['lv1', 'lv2', 'lv3', 'lv4', 'lv5'].some(k => (parseInt(storedBp[k], 10) || 0) !== bpSafe[k])) {
+            window.saveMercenaryBossProgress(bpSafe).catch(() => null);
+        } else {
+            window.mercenaryBossProgressCache = bpSafe;
+        }
+        const unlockedBossCount = liveBossCalc.unlockedCount;
         const activeMercTab = window._mercAdminActiveTab === 'roster' ? 'roster' : 'deck';
         window._mercAdminActiveTab = activeMercTab;
 
@@ -45992,7 +46032,7 @@ const views = {
                     </button>
 
                     <!-- 3. Manual Boss Override -->
-                    ${window.renderMercenaryManualBossOverrideHtml(bossProgressData)}
+                    ${window.renderMercenaryManualBossOverrideHtml(bpSafe)}
 
                     <!-- 4. Copy Incomplete List -->
                     <button id="mercCopyIncompleteBtn" type="button" class="wos-admin-tools-item" onclick="window.copyMissingMercenaryList()" style="justify-content:space-between;">
@@ -46024,7 +46064,7 @@ const views = {
               <!-- Tab 1 Panel: Boss Command Deck -->
               <div id="mercTabPanelDeck" style="display:${activeMercTab === 'deck' ? 'flex' : 'none'}; flex-direction:column; gap:12px;">
                 ${window.renderGateKeeperAutoPostStrip ? window.renderGateKeeperAutoPostStrip('mercenary') : ''}
-                ${window.renderMercenaryBossCommandDeckHtml(bossProgressData, true, { hideAdminTools: true })}
+                ${window.renderMercenaryBossCommandDeckHtml(bpSafe, true, { hideAdminTools: true })}
                 <button type="button" class="wos-card" onclick="window.switchMercAdminTab('roster')" style="cursor:pointer; flex-direction:row; align-items:center; justify-content:space-between; text-align:left;">
                   <span style="font-size:13px; color:var(--wos-ink-muted, var(--text-muted));">📋 Switch to <strong style="color:var(--wos-accent, #60a5fa);">Chief Roster</strong> for tap-to-edit milestones</span>
                   <span style="color:var(--wos-accent, #22d3ee); font-weight:800;">→</span>
@@ -46598,14 +46638,19 @@ const views = {
     
     await refreshIdToNameMap();
     let rosterOptionsHtml = '';
-    let sortedRosterNames = Object.values(idToNameMap).filter((v, i, a) => a.indexOf(v) === i).sort((a,b) => a.localeCompare(b));
+    const activeBtEntries = Object.entries(idToNameMap).filter(([id, name]) => {
+        if (!name) return false;
+        if (typeof window.isBotAccount === 'function' && window.isBotAccount(name, id)) return false;
+        return typeof window.isPlayerActiveMember !== 'function' || window.isPlayerActiveMember({ gameId: id, name });
+    });
+    let sortedRosterNames = activeBtEntries.map(([, name]) => name).filter((v, i, a) => a.indexOf(v) === i).sort((a,b) => a.localeCompare(b));
     sortedRosterNames.forEach(name => {
         rosterOptionsHtml += `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`;
     });
     
     let datalistHtml = '<datalist id="beartrapRosterDatalist" style="display:none;">';
     const seenDatalistNames = new Set();
-    for (const [id, name] of Object.entries(idToNameMap)) {
+    for (const [id, name] of activeBtEntries) {
         if (!name) continue;
         const cleanName = name.toString().trim();
         const lower = cleanName.toLowerCase();
@@ -49133,7 +49178,8 @@ window.resetBearTrapEvent = async () => {
         get(ref(db, 'beartrap_donations')).catch(() => null),
         (typeof window.fetchMercenaryBossProgress === 'function' ? window.fetchMercenaryBossProgress().catch(() => null) : Promise.resolve(null)),
         (typeof window.fetchChampionshipMatchups === 'function' ? window.fetchChampionshipMatchups().catch(() => null) : Promise.resolve(null)),
-        get(ref(db, 'schedule_live/serverUpdates')).catch(() => null)
+        get(ref(db, 'schedule_live/serverUpdates')).catch(() => null),
+        (typeof window.fetchRoster === 'function' ? window.fetchRoster().catch(() => ({})) : Promise.resolve({}))
       ]);
       const homeServerUpdatesRaw = (suSnap && suSnap.exists && suSnap.exists()) ? suSnap.val() : (window._cachedServerUpdates || []);
       const homeServerUpdates = (typeof window.parseServerUpdatesList === 'function') ? window.parseServerUpdatesList(homeServerUpdatesRaw) : [];
@@ -49246,6 +49292,7 @@ window.resetBearTrapEvent = async () => {
       const btDonVal = (btDonSnap && btDonSnap.exists()) ? (btDonSnap.val() || {}) : {};
       Object.values(btDonVal).forEach(d => {
         if (!d || !d.name) return;
+        if (typeof window.isPlayerActiveMember === 'function' && !window.isPlayerActiveMember(d)) return;
         const cur = Number(d.current !== undefined ? d.current : 0);
         if (cur > btTopAmt) { btTopAmt = cur; btTopName = String(d.name); }
       });
@@ -49255,13 +49302,7 @@ window.resetBearTrapEvent = async () => {
       // Phaethon Bosses closest unlock
       let bossLabel = 'Phaethon Bosses', bossPct = 0, bossText = '', bossTotalDone = 0;
       if (mercBossData && typeof mercBossData === 'object') {
-        const tiers = [
-          { k: 'lv1', name: 'Lv.1 Theodore', req: 15 },
-          { k: 'lv2', name: 'Lv.2 Zenobia', req: 15 },
-          { k: 'lv3', name: 'Lv.3 Helios', req: 15 },
-          { k: 'lv4', name: 'Lv.4 Callisto', req: 15 },
-          { k: 'lv5', name: 'Lv.5 Behemoth', req: 20 }
-        ];
+        const tiers = (window.MERCENARY_BOSS_DEFS || []).map(b => ({ k: b.key, name: b.pushLabel, req: b.target }));
         bossTotalDone = tiers.reduce((sum, t) => sum + Number(mercBossData[t.k] || 0), 0);
         const nextBoss = tiers.find(t => Number(mercBossData[t.k] || 0) < t.req) || tiers[tiers.length - 1];
         const doneVal = Number(mercBossData[nextBoss.k] || 0);
@@ -49695,7 +49736,8 @@ window.resetBearTrapEvent = async () => {
             get(ref(db, 'beartrap_wins')),
             get(ref(db, 'beartrap_donations')),
             activeEventKey === 'bear' ? get(ref(db, 'bear_hunt_results/_latest')).catch(() => null) : Promise.resolve(null),
-            activeEventKey === 'bear' ? get(ref(db, 'bear_hunt_attendance')).catch(() => null) : Promise.resolve(null)
+            activeEventKey === 'bear' ? get(ref(db, 'bear_hunt_attendance')).catch(() => null) : Promise.resolve(null),
+            (typeof window.fetchRoster === 'function' ? window.fetchRoster().catch(() => ({})) : Promise.resolve({}))
          ]);
          if (winnersSnap.exists()) btWinners = winnersSnap.val() || {};
          if (winsSnap.exists()) fbBtWins = winsSnap.val() || {};
@@ -50571,6 +50613,7 @@ window.resetBearTrapEvent = async () => {
                 if (Object.keys(fbBtDonations).length > 0) {
                     Object.values(fbBtDonations).forEach(d => {
                         if (d && d.name) {
+                            if (typeof window.isPlayerActiveMember === 'function' && !window.isPlayerActiveMember(d)) return;
                             let pName = d.name.trim();
                             let lName = pName.toLowerCase();
                             let fbAmt = d.allTime !== undefined ? d.allTime : (d.amount || 0);
@@ -50585,7 +50628,7 @@ window.resetBearTrapEvent = async () => {
                         }
                     });
                 }
-                const list = Object.values(mergedScores).filter(item => item.score > 0).sort((a,b) => b.score - a.score).slice(0, 4);
+                const list = Object.values(mergedScores).filter(item => item.score > 0 && (typeof window.isPlayerActiveMember !== 'function' || window.isPlayerActiveMember(item.name))).sort((a,b) => b.score - a.score).slice(0, 4);
                 if (list.length > 0) board.rows = list.map((item, idx) => [idx + 1, item.name, item.score]);
             } else {
                 board.title = "Current Bear Trap Donations Leaderboard";
@@ -50594,6 +50637,7 @@ window.resetBearTrapEvent = async () => {
                     // Firebase is authoritative for current event donations
                     Object.values(fbBtDonations).forEach(d => {
                         if (d && d.name) {
+                            if (typeof window.isPlayerActiveMember === 'function' && !window.isPlayerActiveMember(d)) return;
                             let pName = d.name.trim();
                             let lName = pName.toLowerCase();
                             let fbAmt = d.current !== undefined ? d.current : 0;
@@ -50612,6 +50656,7 @@ window.resetBearTrapEvent = async () => {
                     board.rows.forEach(r => {
                         if (r && r[1]) {
                             let rawName = r[1].toString().trim();
+                            if (typeof window.isPlayerActiveMember === 'function' && !window.isPlayerActiveMember(rawName)) return;
                             let lName = rawName.toLowerCase();
                             let amt = parseInt(String(r[2]).replace(/,/g, '')) || 0;
                             if (amt > 0) {
@@ -50995,7 +51040,8 @@ window.resetBearTrapEvent = async () => {
        const [liveSnap, metaSnap, historySnap] = await Promise.all([
           get(ref(db, 'showdown_live')),
           get(ref(db, 'showdown_meta')),
-          get(ref(db, 'showdown_meta/history')).catch(() => null)
+          get(ref(db, 'showdown_meta/history')).catch(() => null),
+          (typeof window.fetchRoster === 'function' ? window.fetchRoster().catch(() => ({})) : Promise.resolve({}))
        ]);
        
        const metaData = (metaSnap && metaSnap.exists() && metaSnap.val()) ? metaSnap.val() : {};
@@ -51019,6 +51065,7 @@ window.resetBearTrapEvent = async () => {
           if (!scores || typeof scores !== 'object' || pKey === 'error') continue;
           const cleanName = window.cleanChiefName(scores.name || pKey);
           if (!cleanName) continue;
+          if (typeof window.isPlayerActiveMember === 'function' && !window.isPlayerActiveMember({ gameId: scores.gameId, name: cleanName })) continue;
           const lowerName = cleanName.toLowerCase();
           if (!lowerLiveKeyMap[lowerName]) {
              lowerLiveKeyMap[lowerName] = cleanName;
@@ -52105,6 +52152,7 @@ window.resetBearTrapEvent = async () => {
         });
 
         let percentDone = totalCount > 0 ? Math.round((yesCount / totalCount) * 100) : 0;
+        const livePublicBossProgress = window.calculateMercenaryBossCounts(rosterList, mercenaryData);
         const isManager = window.getAdminLevel(activeUser) === 'R5' || window.getAdminLevel(activeUser) === 'R4';
 
         window.switchMercView = (tab) => {
@@ -52195,7 +52243,7 @@ window.resetBearTrapEvent = async () => {
             </div>
 
             <!-- Elevated Alliance Boss Command Deck -->
-            ${window.renderMercenaryBossCommandDeckHtml(bossProgressData, false)}
+            ${window.renderMercenaryBossCommandDeckHtml(livePublicBossProgress, false)}
 
             <!-- View Switcher & Search / Filters -->
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">

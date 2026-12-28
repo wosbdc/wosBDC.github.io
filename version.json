@@ -1,16 +1,17 @@
 {
-  "version": "3.4.91",
-  "releaseDate": "2026-12-26",
+  "version": "3.4.92",
+  "releaseDate": "2026-12-27",
   "forceReload": true,
-  "title": "What's New in v3.4.91",
+  "title": "What's New in v3.4.92",
   "notes": [
-    "Live GateKeeper auto-post cards on Mercenary and Bear Trap",
-    "Pause, Resume, and Post Now officer remote controls",
-    "Editable timer and custom message modal matching Polar styling"
+    "Unified Mercenary boss targets to 10/10/15/15/20 everywhere",
+    "Auto-sync live Mercenary boss counts from active roster",
+    "Hide banned, left, and sleeping members from all events"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.91",
+    "version": "3.4.92",
     "latestChanges": [
+      "v3.4.92: Unified all Mercenary Prestige boss targets to canonical window.MERCENARY_BOSS_DEFS (10/10/15/15/20), fixed stale lv1/lv2=15 mismatches in Home & Push Callout, added pure live calculateMercenaryBossCounts() syncing Command Deck badges and Firebase automatically, and hardened window.isPlayerActiveMember() plus Polar Terrors, Bear Trap, Showdown, and Home event views to universally exclude banned, left, and sleeping members",
       "v3.4.91: Added live GateKeeper auto-post status, countdown timers, Pause/Resume, Post Now, and editable Message & Timer modal on Mercenary Prestige Admin and Bear Trap Admin with Polar/AC styling, verified-admin RTDB rules, and full Midnight/Light/Ombre theme support",
       "v3.4.90: Hardened security end-to-end: scrubbed legacy RTDB secrets from client and Apps Script, locked config/discordAlerts and /users rules to verified admins, anchored root admin to verified email claim, fixed community_feedback stored XSS via delegated listeners, escaped error innerHTML sinks, hardened safeUrl(), enforced fail-closed Identity Toolkit auth in GAS (@207), and locked wos-vercel-proxy CORS & CSPRNG",
       "v3.4.89: Unified all 5 Event Admins (Bear Trap, Championship, Mercenary, Showdown, Polar Terrors) onto shared .wos-admin-shell and .wos-card design system, fixed inverted Bear Trap switcher link, added tap-to-expand Mercenary editor, moved FC badge inline in Admin Users (-40% card height), removed duplicate public Round label, and unified Midnight/Light/Ombre surface tokens",

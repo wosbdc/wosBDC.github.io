@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [3.4.92] - 2026-12-27
+- Fixed Lv.1 and Lv.2 boss unlock targets to 10.
+- Unified all five boss definitions in one shared source.
+- Added live boss count recalculation on Mercenary page loads.
+- Updated boss unlocked badges live during milestone edits.
+- Filtered banned, left, and sleeping members from all events.
+- Hardened active member lookup by game ID and name.
+
 ## [3.4.91] - 2026-12-26
 - Added live GateKeeper auto-post status cards to Mercenary admin.
 - Added live Pre-BT rules countdown card to Bear Trap.
