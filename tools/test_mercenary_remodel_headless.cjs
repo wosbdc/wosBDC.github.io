@@ -636,6 +636,73 @@ async function runHeadlessBrowserTests() {
     await page.evaluate(() => window.closeMercToolsMenu && window.closeMercToolsMenu());
     console.log('  ✅ Option A Responsive Audit passed across 375px / 768px / 1280px.');
 
+    // Phase-aware boss unlock regression check (Champion's < Epic < Legend's < Fearless)
+    const phaseCheck = await page.evaluate(async () => {
+      const rankOk =
+        window.getMercenaryTierRank("Champion's Initiation", 'Easy') === 0 &&
+        window.getMercenaryTierRank("Champion's Initiation", 'Normal') === 1 &&
+        window.getMercenaryTierRank("Champion's Initiation", 'Hard') === 2 &&
+        window.getMercenaryTierRank("Champion's Initiation", 'Nightmare') === 3 &&
+        window.getMercenaryTierRank("Champion's Initiation", 'Insane') === 4 &&
+        window.getMercenaryTierRank('Epic Initiation', 'Easy') === 5 &&
+        window.getMercenaryTierRank("Legend's Initiation", 'Normal') === 11 &&
+        window.getMercenaryTierRank('Fearless', 'Normal') === 16;
+
+      const sampleRoster = Array.from({ length: 18 }, (_, i) => ({ gameId: String(9000 + i), name: `Chief${i}`, membershipStatus: 'active' }));
+      const entries = [
+        ["Champion's Initiation", 'Nightmare', 25], // AngryGermandaddy
+        ["Champion's Initiation", 'Insane', 25],    // BDCFdaddy
+        ["Champion's Initiation", 'Insane', 25],    // Bisquick
+        ['Fearless', 'Insane', 25],                 // BrianDCox
+        ['Epic Initiation', 'Normal', 25],          // Dwarf 2
+        ['Epic Initiation', 'Easy', 25],            // Gingivitis
+        ["Champion's Initiation", 'Insane', 25],    // Miaow Queen
+        ["Champion's Initiation", 'Hard', 25],      // PAUL
+        ['Epic Initiation', 'Easy', 25],            // shrimpleprechaun
+        ['Epic Initiation', 'Hard', 25],            // sigmashu
+        ["Legend's Initiation", 'Insane', 25],      // Soulcrusher4217
+        ["Legend's Initiation", 'Nightmare', 25],   // thadwarf
+        ["Champion's Initiation", 'Normal', 25],    // Yz78
+        ['Fearless', 'Normal', 24],                 // Ghozt
+        ['Epic Initiation', 'Easy', 20],            // LilangryGerman
+        ["Champion's Initiation", 'Easy', 18],      // 和平與戰爭
+        ["Champion's Initiation", 'Insane', 16],    // Sugardaddy
+        ["Champion's Initiation", 'Insane', 12]     // Guardian
+      ];
+      const mercMap = {};
+      entries.forEach(([phase, difficulty, scoutLevel], i) => {
+        mercMap[String(9000 + i)] = { phase, difficulty, scoutLevel, signedUp: scoutLevel >= 25 };
+      });
+      const counts = window.calculateMercenaryBossCounts(sampleRoster, mercMap);
+
+      // Verify DOM path of computeAndSyncMercenaryBossProgress reads #merc_phase_${gid} + #merc_diff_${gid}
+      const origSave = window.saveMercenaryBossProgress;
+      window.saveMercenaryBossProgress = async () => true;
+      const sandbox = document.createElement('div');
+      sandbox.innerHTML = `
+        <div class="merc-row" data-gid="domtest1" data-scout-level="25">
+          <select id="merc_phase_domtest1"><option value="Epic Initiation" selected>Epic Initiation</option></select>
+          <select id="merc_diff_domtest1"><option value="Easy" selected>Easy</option></select>
+        </div>
+      `;
+      document.querySelectorAll('.merc-row').forEach(r => r.remove());
+      document.body.appendChild(sandbox);
+      const domCounts = await window.computeAndSyncMercenaryBossProgress();
+      sandbox.remove();
+      window.saveMercenaryBossProgress = origSave;
+
+      return { rankOk, counts, domCounts };
+    });
+    assert.strictEqual(phaseCheck.rankOk, true, 'getMercenaryTierRank must order Champion < Epic < Legend < Fearless');
+    assert.strictEqual(phaseCheck.counts.lv1, 18, `Expected Lv1=18, got ${phaseCheck.counts.lv1}`);
+    assert.strictEqual(phaseCheck.counts.lv2, 17, `Expected Lv2=17, got ${phaseCheck.counts.lv2}`);
+    assert.strictEqual(phaseCheck.counts.lv3, 17, `Expected Lv3=17, got ${phaseCheck.counts.lv3}`);
+    assert.strictEqual(phaseCheck.counts.lv4, 15, `Expected Lv4=15, got ${phaseCheck.counts.lv4}`);
+    assert.strictEqual(phaseCheck.counts.lv5, 13, `Expected Lv5=13, got ${phaseCheck.counts.lv5}`);
+    assert.strictEqual(phaseCheck.counts.unlockedCount, 4, `Expected 4/5 bosses unlocked, got ${phaseCheck.counts.unlockedCount}`);
+    assert.strictEqual(phaseCheck.domCounts.lv5, 1, 'DOM computeAndSyncMercenaryBossProgress must count Epic Initiation (Easy) Lv.25 toward Lv.5');
+    console.log('  ✅ Phase-aware boss unlock counters verified (18/17/17/15/13, DOM #merc_phase_ read OK).');
+
     // 10. Assert 0 unhandled exceptions or console errors
     assert.strictEqual(consoleErrors.length, 0, `Expected 0 fatal console errors, got: ${JSON.stringify(consoleErrors)}`);
     assert.strictEqual(pageErrors.length, 0, `Expected 0 page errors, got: ${JSON.stringify(pageErrors)}`);

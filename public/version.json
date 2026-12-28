@@ -1,16 +1,16 @@
 {
-  "version": "3.4.93",
-  "releaseDate": "2026-12-27",
-  "forceReload": true,
-  "title": "What's New in v3.4.93",
+  "version": "3.4.94",
+  "releaseDate": "2026-12-28",
+  "forceReload": false,
+  "title": "What's New in v3.4.94",
   "notes": [
-    "Added Reg. Mail Scan timer to Championship post schedule",
-    "Shows live scanned signup counts from Firebase audits",
-    "Noted Round 1 automatic missed attendance tally in tooltip"
+    "Fixed Mercenary boss counter for higher event phases",
+    "Synced Boss Push targets with phase difficulty tiers"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.93",
+    "version": "3.4.94",
     "latestChanges": [
+      "v3.4.94: Added phase-aware tier ranking (Champion's < Epic < Legend's < Fearless) across Mercenary boss counts, Auto-Fill, Public Boss Progress, and Boss Push targets, and synced live Firebase boss_progress to Lv3 17/15, Lv4 15/15, Lv5 13/20",
       "v3.4.93: Added Alliance Championship Reg. Mail Scan timer (Wed 00:05 UTC) to the Championship Admin post schedule bar alongside Kickoff and Last-Call, wired live Firebase /championship_meta/attendance_scans/<seasonKey> scanned badge, responsive 2-col mobile / 3-col desktop grid, and Round 1 missed-tally tooltip",
       "v3.4.92: Unified all Mercenary Prestige boss targets to canonical window.MERCENARY_BOSS_DEFS (10/10/15/15/20), fixed stale lv1/lv2=15 mismatches in Home & Push Callout, added pure live calculateMercenaryBossCounts() syncing Command Deck badges and Firebase automatically, and hardened window.isPlayerActiveMember() plus Polar Terrors, Bear Trap, Showdown, and Home event views to universally exclude banned, left, and sleeping members",
       "v3.4.91: Added live GateKeeper auto-post status, countdown timers, Pause/Resume, Post Now, and editable Message & Timer modal on Mercenary Prestige Admin and Bear Trap Admin with Polar/AC styling, verified-admin RTDB rules, and full Midnight/Light/Ombre theme support",

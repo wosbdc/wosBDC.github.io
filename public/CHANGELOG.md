@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [3.4.94] - 2026-12-28
+- Fixed Mercenary boss counter for higher event phases.
+- Synced Boss Push targets with phase difficulty tiers.
+
 ## [3.4.93] - 2026-12-27
 - Added Reg. Mail Scan timer to Championship post schedule.
 - Shows live scanned signup count badge from Firebase.

@@ -5766,12 +5766,46 @@ window.toggleMercenaryStatus = async (gameId, forceStatus = null) => {
 
 // Canonical Single Source of Truth for Whiteout Survival Mercenary Prestige Phaethon Bosses
 window.MERCENARY_BOSS_DEFS = [
-    { key: 'lv1', level: 'Lv. 1', label: 'Lv. 1: Dr. Toxin Theodore', pushLabel: 'Lv.1 Theodore', shortLabel: '1 Theodore', shortName: 'Theodore', name: 'Dr. Toxin Theodore', image: './images/merc_boss_lv1.png', target: 10, reqLvl: 5, reqDiff: 'Easy+', reqShort: 'Easy+', diffRule: ['easy', 'normal', 'hard', 'nightmare', 'insane'], color: '#22c55e', bgGradient: 'linear-gradient(135deg, rgba(34,197,94,0.14) 0%, rgba(34,197,94,0.02) 100%)', borderColor: 'rgba(34,197,94,0.35)', badgeBg: 'rgba(34,197,94,0.2)', badgeColor: '#4ade80', reqDesc: '👥 10 Members — Reach Lv 5 Scout (Easy+)' },
-    { key: 'lv2', level: 'Lv. 2', label: 'Lv. 2: Zenobia Queen of Violence', pushLabel: 'Lv.2 Zenobia', shortLabel: '2 Zenobia', shortName: 'Zenobia', name: 'Zenobia Queen of Violence', image: './images/merc_boss_lv2.png', target: 10, reqLvl: 5, reqDiff: 'Normal+', reqShort: 'Norm+', diffRule: ['normal', 'hard', 'nightmare', 'insane'], color: '#eab308', bgGradient: 'linear-gradient(135deg, rgba(234,179,8,0.14) 0%, rgba(234,179,8,0.02) 100%)', borderColor: 'rgba(234,179,8,0.35)', badgeBg: 'rgba(234,179,8,0.2)', badgeColor: '#facc15', reqDesc: '👥 10 Members — Reach Lv 5 Scout (Normal+)' },
-    { key: 'lv3', level: 'Lv. 3', label: 'Lv. 3: Helios Cannon', pushLabel: 'Lv.3 Helios', shortLabel: '3 Helios', shortName: 'Helios', name: 'Helios Cannon', image: './images/merc_boss_lv3.png', target: 15, reqLvl: 10, reqDiff: 'Normal+', reqShort: 'Norm+', diffRule: ['normal', 'hard', 'nightmare', 'insane'], color: '#f97316', bgGradient: 'linear-gradient(135deg, rgba(249,115,22,0.14) 0%, rgba(249,115,22,0.02) 100%)', borderColor: 'rgba(249,115,22,0.35)', badgeBg: 'rgba(249,115,22,0.2)', badgeColor: '#fb923c', reqDesc: '👥 15 Members — Reach Lv 10 Scout (Normal+)' },
-    { key: 'lv4', level: 'Lv. 4', label: 'Lv. 4: Callisto Mark II', pushLabel: 'Lv.4 Callisto', shortLabel: '4 Callisto', shortName: 'Callisto', name: 'Callisto Mark II', image: './images/merc_boss_lv4.png', target: 15, reqLvl: 15, reqDiff: 'Hard+', reqShort: 'Hard+', diffRule: ['hard', 'nightmare', 'insane'], color: '#ef4444', bgGradient: 'linear-gradient(135deg, rgba(239,68,68,0.14) 0%, rgba(239,68,68,0.02) 100%)', borderColor: 'rgba(239,68,68,0.35)', badgeBg: 'rgba(239,68,68,0.2)', badgeColor: '#f87171', reqDesc: '👥 15 Members — Reach Lv 15 Scout (Hard+)' },
-    { key: 'lv5', level: 'Lv. 5', label: 'Lv. 5: Behemoth', pushLabel: 'Lv.5 Behemoth', shortLabel: '5 Behemoth', shortName: 'Behemoth', name: 'Behemoth', image: './images/merc_boss_lv5.png', target: 20, reqLvl: 20, reqDiff: 'Nightmare+', reqShort: 'NM+', diffRule: ['nightmare', 'insane'], color: '#a855f7', bgGradient: 'linear-gradient(135deg, rgba(168,85,247,0.14) 0%, rgba(168,85,247,0.02) 100%)', borderColor: 'rgba(168,85,247,0.35)', badgeBg: 'rgba(168,85,247,0.2)', badgeColor: '#c084fc', reqDesc: '👥 20 Members — Reach Lv 20 Scout (Nightmare+)' }
+    { key: 'lv1', level: 'Lv. 1', label: 'Lv. 1: Dr. Toxin Theodore', pushLabel: 'Lv.1 Theodore', shortLabel: '1 Theodore', shortName: 'Theodore', name: 'Dr. Toxin Theodore', image: './images/merc_boss_lv1.png', target: 10, reqLvl: 5, reqDiff: 'Easy+', reqShort: 'Easy+', diffRule: ['easy', 'normal', 'hard', 'nightmare', 'insane'], color: '#22c55e', bgGradient: 'linear-gradient(135deg, rgba(34,197,94,0.14) 0%, rgba(34,197,94,0.02) 100%)', borderColor: 'rgba(34,197,94,0.35)', badgeBg: 'rgba(34,197,94,0.2)', badgeColor: '#4ade80', reqDesc: '👥 10 Members — Reach Lv 5 Scout (Champ Easy+)' },
+    { key: 'lv2', level: 'Lv. 2', label: 'Lv. 2: Zenobia Queen of Violence', pushLabel: 'Lv.2 Zenobia', shortLabel: '2 Zenobia', shortName: 'Zenobia', name: 'Zenobia Queen of Violence', image: './images/merc_boss_lv2.png', target: 10, reqLvl: 5, reqDiff: 'Normal+', reqShort: 'Norm+', diffRule: ['normal', 'hard', 'nightmare', 'insane'], color: '#eab308', bgGradient: 'linear-gradient(135deg, rgba(234,179,8,0.14) 0%, rgba(234,179,8,0.02) 100%)', borderColor: 'rgba(234,179,8,0.35)', badgeBg: 'rgba(234,179,8,0.2)', badgeColor: '#facc15', reqDesc: '👥 10 Members — Reach Lv 5 Scout (Champ Normal+ / Epic+)' },
+    { key: 'lv3', level: 'Lv. 3', label: 'Lv. 3: Helios Cannon', pushLabel: 'Lv.3 Helios', shortLabel: '3 Helios', shortName: 'Helios', name: 'Helios Cannon', image: './images/merc_boss_lv3.png', target: 15, reqLvl: 10, reqDiff: 'Normal+', reqShort: 'Norm+', diffRule: ['normal', 'hard', 'nightmare', 'insane'], color: '#f97316', bgGradient: 'linear-gradient(135deg, rgba(249,115,22,0.14) 0%, rgba(249,115,22,0.02) 100%)', borderColor: 'rgba(249,115,22,0.35)', badgeBg: 'rgba(249,115,22,0.2)', badgeColor: '#fb923c', reqDesc: '👥 15 Members — Reach Lv 10 Scout (Champ Normal+ / Epic+)' },
+    { key: 'lv4', level: 'Lv. 4', label: 'Lv. 4: Callisto Mark II', pushLabel: 'Lv.4 Callisto', shortLabel: '4 Callisto', shortName: 'Callisto', name: 'Callisto Mark II', image: './images/merc_boss_lv4.png', target: 15, reqLvl: 15, reqDiff: 'Hard+', reqShort: 'Hard+', diffRule: ['hard', 'nightmare', 'insane'], color: '#ef4444', bgGradient: 'linear-gradient(135deg, rgba(239,68,68,0.14) 0%, rgba(239,68,68,0.02) 100%)', borderColor: 'rgba(239,68,68,0.35)', badgeBg: 'rgba(239,68,68,0.2)', badgeColor: '#f87171', reqDesc: '👥 15 Members — Reach Lv 15 Scout (Champ Hard+ / Epic+)' },
+    { key: 'lv5', level: 'Lv. 5', label: 'Lv. 5: Behemoth', pushLabel: 'Lv.5 Behemoth', shortLabel: '5 Behemoth', shortName: 'Behemoth', name: 'Behemoth', image: './images/merc_boss_lv5.png', target: 20, reqLvl: 20, reqDiff: 'Nightmare+', reqShort: 'NM+', diffRule: ['nightmare', 'insane'], color: '#a855f7', bgGradient: 'linear-gradient(135deg, rgba(168,85,247,0.14) 0%, rgba(168,85,247,0.02) 100%)', borderColor: 'rgba(168,85,247,0.35)', badgeBg: 'rgba(168,85,247,0.2)', badgeColor: '#c084fc', reqDesc: '👥 20 Members — Reach Lv 20 Scout (Champ Nightmare+ / Epic+)' }
 ];
+
+// Authoritative Whiteout Survival Phase + Difficulty rank
+// Phase order: Champion's Initiation (0..4) < Epic Initiation (5..9) < Legend's Initiation (10..14) < Fearless (15..19)
+window.getMercenaryTierRank = (phase = '', difficulty = '') => {
+    const p = String(phase || '').toLowerCase().trim();
+    const d = String(difficulty || '').toLowerCase().trim();
+
+    let phaseIdx = -1;
+    if (p.includes('fearless')) phaseIdx = 3;
+    else if (p.includes('legend')) phaseIdx = 2;
+    else if (p.includes('epic')) phaseIdx = 1;
+    else if (p.includes('champion')) phaseIdx = 0;
+
+    let diffIdx = -1;
+    if (d.includes('insane')) diffIdx = 4;
+    else if (d.includes('nightmare')) diffIdx = 3;
+    else if (d.includes('hard')) diffIdx = 2;
+    else if (d.includes('normal')) diffIdx = 1;
+    else if (d.includes('easy')) diffIdx = 0;
+
+    if (phaseIdx >= 1) return phaseIdx * 5 + Math.max(0, diffIdx);
+    if (diffIdx >= 0) return diffIdx;
+    return -1;
+};
+
+window.doesMercenaryTierQualify = (bossKeyOrDef, phase = '', difficulty = '') => {
+    const key = typeof bossKeyOrDef === 'string' ? bossKeyOrDef : (bossKeyOrDef && bossKeyOrDef.key);
+    const rank = window.getMercenaryTierRank(phase, difficulty);
+    if (key === 'lv1') return true;
+    if (key === 'lv2' || key === 'lv3') return rank >= 1; // Champion's Normal+ (or any Epic / Legend's / Fearless)
+    if (key === 'lv4') return rank >= 2; // Champion's Hard+ (or any Epic / Legend's / Fearless)
+    if (key === 'lv5') return rank >= 3; // Champion's Nightmare+ (or any Epic / Legend's / Fearless)
+    return false;
+};
 
 // Authoritative pure calculation of all 5 Phaethon Boss unlock counts from active roster + mercenary records
 window.calculateMercenaryBossCounts = (rosterList = [], mercData = {}) => {
@@ -5795,13 +5829,14 @@ window.calculateMercenaryBossCounts = (rosterList = [], mercData = {}) => {
         const scoutLvl = (rec && rec.scoutLevel !== undefined && rec.scoutLevel !== null && rec.scoutLevel !== '')
             ? (parseInt(rec.scoutLevel, 10) || 0)
             : (isDone ? 25 : 0);
+        const phase = String((rec && rec.phase) || '').trim();
         const diff = String((rec && rec.difficulty) || '').toLowerCase().trim();
 
         if (scoutLvl >= 25 || isDone) completedCount++;
 
-        const isNormPlus = diff.includes('normal') || diff.includes('hard') || diff.includes('nightmare') || diff.includes('insane');
-        const isHardPlus = diff.includes('hard') || diff.includes('nightmare') || diff.includes('insane');
-        const isNightmarePlus = diff.includes('nightmare') || diff.includes('insane');
+        const isNormPlus = window.doesMercenaryTierQualify('lv2', phase, diff);
+        const isHardPlus = window.doesMercenaryTierQualify('lv4', phase, diff);
+        const isNightmarePlus = window.doesMercenaryTierQualify('lv5', phase, diff);
 
         if (scoutLvl >= 5) {
             lv1++;
@@ -5908,49 +5943,31 @@ window.computeAndSyncMercenaryBossProgress = async () => {
         rows.forEach(row => {
             const gid = row.getAttribute('data-gid');
             const scoutLvl = parseInt(row.getAttribute('data-scout-level')) || 0;
+            const phaseSelect = document.getElementById(`merc_phase_${gid}`);
+            const phase = (phaseSelect ? phaseSelect.value : '') || '';
             const diffSelect = document.getElementById(`merc_diff_${gid}`);
             const diff = (diffSelect ? diffSelect.value : '') || '';
-            const diffNormalized = diff.toLowerCase().trim();
 
             if (scoutLvl >= 25) completedCount++;
 
-            // Game Unlock Thresholds:
-            // Lv. 1 Dr. Toxin: Lv 5+ (Easy+)
+            // Game Unlock Thresholds (Phase-aware: Champion's < Epic < Legend's < Fearless):
             if (scoutLvl >= 5) {
                 lv1++;
-                if (diffNormalized === 'normal' || diffNormalized.includes('normal') ||
-                    diffNormalized === 'hard' || diffNormalized.includes('hard') ||
-                    diffNormalized === 'nightmare' || diffNormalized.includes('nightmare') ||
-                    diffNormalized === 'insane' || diffNormalized.includes('insane')) {
-                    lv2++; // Lv. 2 Zenobia: Lv 5+ (Normal+)
+                if (window.doesMercenaryTierQualify('lv2', phase, diff)) {
+                    lv2++; // Lv. 2 Zenobia: Lv 5+ (Champ Normal+ / Epic+)
                 }
             }
 
-            // Lv. 3 Helios Cannon: Lv 10+ (Normal+)
-            if (scoutLvl >= 10) {
-                if (diffNormalized === 'normal' || diffNormalized.includes('normal') ||
-                    diffNormalized === 'hard' || diffNormalized.includes('hard') ||
-                    diffNormalized === 'nightmare' || diffNormalized.includes('nightmare') ||
-                    diffNormalized === 'insane' || diffNormalized.includes('insane')) {
-                    lv3++;
-                }
+            if (scoutLvl >= 10 && window.doesMercenaryTierQualify('lv3', phase, diff)) {
+                lv3++; // Lv. 3 Helios Cannon: Lv 10+ (Champ Normal+ / Epic+)
             }
 
-            // Lv. 4 Callisto Mark II: Lv 15+ (Hard+)
-            if (scoutLvl >= 15) {
-                if (diffNormalized === 'hard' || diffNormalized.includes('hard') ||
-                    diffNormalized === 'nightmare' || diffNormalized.includes('nightmare') ||
-                    diffNormalized === 'insane' || diffNormalized.includes('insane')) {
-                    lv4++;
-                }
+            if (scoutLvl >= 15 && window.doesMercenaryTierQualify('lv4', phase, diff)) {
+                lv4++; // Lv. 4 Callisto Mark II: Lv 15+ (Champ Hard+ / Epic+)
             }
 
-            // Lv. 5 Behemoth: Lv 20+ (Nightmare+)
-            if (scoutLvl >= 20) {
-                if (diffNormalized === 'nightmare' || diffNormalized.includes('nightmare') ||
-                    diffNormalized === 'insane' || diffNormalized.includes('insane')) {
-                    lv5++;
-                }
+            if (scoutLvl >= 20 && window.doesMercenaryTierQualify('lv5', phase, diff)) {
+                lv5++; // Lv. 5 Behemoth: Lv 20+ (Champ Nightmare+ / Epic+)
             }
         });
     } else {
@@ -5983,39 +6000,25 @@ window.computeAndSyncMercenaryBossProgress = async () => {
         rosterList.forEach(p => {
             const rec = window.getEventRecord ? window.getEventRecord(mercData, p) : mercData[p.gameId];
             const scoutLvl = (rec && rec.scoutLevel !== undefined) ? parseInt(rec.scoutLevel) || 0 : ((rec && rec.signedUp) ? 25 : 0);
+            const phase = ((rec && rec.phase) || '').trim();
             const diff = ((rec && rec.difficulty) || '').toLowerCase().trim();
 
             if (scoutLvl >= 25) completedCount++;
 
             if (scoutLvl >= 5) {
                 lv1++;
-                if (diff === 'normal' || diff.includes('normal') ||
-                    diff === 'hard' || diff.includes('hard') ||
-                    diff === 'nightmare' || diff.includes('nightmare') ||
-                    diff === 'insane' || diff.includes('insane')) {
+                if (window.doesMercenaryTierQualify('lv2', phase, diff)) {
                     lv2++;
                 }
             }
-            if (scoutLvl >= 10) {
-                if (diff === 'normal' || diff.includes('normal') ||
-                    diff === 'hard' || diff.includes('hard') ||
-                    diff === 'nightmare' || diff.includes('nightmare') ||
-                    diff === 'insane' || diff.includes('insane')) {
-                    lv3++;
-                }
+            if (scoutLvl >= 10 && window.doesMercenaryTierQualify('lv3', phase, diff)) {
+                lv3++;
             }
-            if (scoutLvl >= 15) {
-                if (diff === 'hard' || diff.includes('hard') ||
-                    diff === 'nightmare' || diff.includes('nightmare') ||
-                    diff === 'insane' || diff.includes('insane')) {
-                    lv4++;
-                }
+            if (scoutLvl >= 15 && window.doesMercenaryTierQualify('lv4', phase, diff)) {
+                lv4++;
             }
-            if (scoutLvl >= 20) {
-                if (diff === 'nightmare' || diff.includes('nightmare') ||
-                    diff === 'insane' || diff.includes('insane')) {
-                    lv5++;
-                }
+            if (scoutLvl >= 20 && window.doesMercenaryTierQualify('lv5', phase, diff)) {
+                lv5++;
             }
         });
     }
@@ -6535,14 +6538,14 @@ window.openBossPushTargetModal = async (bossKey) => {
     rosterList.forEach(p => {
         const rec = window.getEventRecord ? window.getEventRecord(mercData, p) : (mercData && mercData[p.gameId]);
         const scoutLvl = (rec && rec.scoutLevel !== undefined) ? (parseInt(rec.scoutLevel) || 0) : ((rec && rec.signedUp) ? 25 : 0);
+        const rawPhase = (rec && rec.phase) ? String(rec.phase).trim() : '';
         const rawDiff = (rec && rec.difficulty) ? String(rec.difficulty).trim() : '';
-        const diffLower = rawDiff.toLowerCase();
-        const isQualifiedTier = boss.diffRule.some(d => diffLower.includes(d));
+        const isQualifiedTier = window.doesMercenaryTierQualify(boss, rawPhase, rawDiff);
         const entry = {
             name: p.name,
             gameId: String(p.gameId).trim(),
             scoutLevel: scoutLvl,
-            difficulty: rawDiff || 'Unassigned',
+            difficulty: rawPhase && rawDiff ? `${rawPhase} (${rawDiff})` : (rawDiff || rawPhase || 'Unassigned'),
             gap: Math.max(0, boss.reqLvl - scoutLvl)
         };
         if (isQualifiedTier) {
