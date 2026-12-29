@@ -311,36 +311,93 @@ async function runHeadlessBrowserTests() {
       document.getElementById('mercRallyReportModal').remove();
     });
 
-    // 7. Test Quick Filter Pills: All | Needs Push | Completed 25
-    console.log('  Testing Quick Filter Pills...');
-    await page.evaluate(() => {
-      window.setMercFilter('push');
-    });
+    // 7. Test Option 3 Quick Filter Pills: All | Unstarted | Needs Push | Done
+    console.log('  Testing Option 3 Quick Filter Pills (All | Unstarted | Needs Push | Done)...');
+    const chipCounts = await page.evaluate(() => ({
+      all: parseInt(document.getElementById('mercChipAllCount')?.textContent, 10),
+      unstarted: parseInt(document.getElementById('mercChipUnstartedCount')?.textContent, 10),
+      push: parseInt(document.getElementById('mercChipPushCount')?.textContent, 10),
+      yes: parseInt(document.getElementById('mercChipYesCount')?.textContent, 10),
+      hasUnstartedBtn: Boolean(document.getElementById('mercFilterBtnUnstarted')),
+      pushLabel: document.getElementById('mercFilterBtnPush')?.textContent?.trim() || '',
+    }));
+    assert.strictEqual(chipCounts.hasUnstartedBtn, true, 'Missing mercFilterBtnUnstarted button');
+    assert.ok(chipCounts.pushLabel.includes('Needs Push'), `Expected Needs Push label, got "${chipCounts.pushLabel}"`);
+    assert.strictEqual(chipCounts.unstarted + chipCounts.push + chipCounts.yes, chipCounts.all, `Chip counts must sum to All: ${JSON.stringify(chipCounts)}`);
 
-    const visiblePushRows = await page.evaluate(() => {
-      const rows = Array.from(document.querySelectorAll('.merc-row'));
-      return rows.filter(r => r.style.display !== 'none').length;
+    await page.evaluate(() => window.setMercFilter('unstarted'));
+    const unstartedState = await page.evaluate(() => {
+      const vis = Array.from(document.querySelectorAll('.merc-row')).filter(r => r.style.display !== 'none');
+      return {
+        count: vis.length,
+        levels: vis.map(r => parseInt(r.getAttribute('data-scout-level'), 10) || 0),
+        pills: vis.map(r => r.querySelector('.merc-status-pill')?.textContent?.trim() || '')
+      };
     });
-    assert(visiblePushRows > 0 && visiblePushRows < 6, `Expected filtered subset for Needs Push, got ${visiblePushRows}`);
+    assert.strictEqual(unstartedState.count, chipCounts.unstarted, 'Unstarted visible rows must match chip count');
+    assert.ok(unstartedState.levels.every(l => l === 0), `Unstarted must show strictly Lv 0, got ${unstartedState.levels}`);
+    assert.ok(unstartedState.pills.every(p => p.includes('Unstarted')), `Unstarted card pills must say Unstarted, got ${unstartedState.pills}`);
 
-    await page.evaluate(() => {
-      window.setMercFilter('yes');
+    await page.evaluate(() => window.setMercFilter('push'));
+    const pushState = await page.evaluate(() => {
+      const vis = Array.from(document.querySelectorAll('.merc-row')).filter(r => r.style.display !== 'none');
+      return {
+        count: vis.length,
+        levels: vis.map(r => parseInt(r.getAttribute('data-scout-level'), 10) || 0),
+        pills: vis.map(r => r.querySelector('.merc-status-pill')?.textContent?.trim() || '')
+      };
     });
+    assert.strictEqual(pushState.count, chipCounts.push, 'Needs Push visible rows must match chip count');
+    assert.ok(pushState.levels.every(l => l > 0 && l < 25), `Needs Push must show strictly Lv 1-24, got ${pushState.levels}`);
+    assert.ok(pushState.pills.every(p => p.includes('Needs Push')), `Needs Push card pills must say Needs Push, got ${pushState.pills}`);
+
+    await page.evaluate(() => window.setMercFilter('yes'));
     const visibleYesRows = await page.evaluate(() => {
-      const rows = Array.from(document.querySelectorAll('.merc-row'));
-      return rows.filter(r => r.style.display !== 'none').length;
+      const vis = Array.from(document.querySelectorAll('.merc-row')).filter(r => r.style.display !== 'none');
+      return {
+        count: vis.length,
+        levels: vis.map(r => parseInt(r.getAttribute('data-scout-level'), 10) || 0)
+      };
     });
-    assert(visibleYesRows > 0, `Expected at least 1 completed member, got ${visibleYesRows}`);
+    assert.strictEqual(visibleYesRows.count, chipCounts.yes, 'Done visible rows must match chip count');
+    assert.ok(visibleYesRows.levels.every(l => l >= 25), `Done must show strictly Lv 25, got ${visibleYesRows.levels}`);
 
-    await page.evaluate(() => {
-      window.setMercFilter('all');
+    // Verify live transition Lv 0 -> Lv 10 updates status pill, card class, and chip counts!
+    const liveFlip = await page.evaluate(() => {
+      const zeroRow = Array.from(document.querySelectorAll('.merc-row')).find(r => (parseInt(r.getAttribute('data-scout-level'), 10) || 0) === 0);
+      if (!zeroRow) return { skipped: true };
+      const origLvl = parseInt(zeroRow.getAttribute('data-scout-level'), 10) || 0;
+      zeroRow.setAttribute('data-scout-level', '10');
+      zeroRow.setAttribute('data-signed', 'no');
+      window.syncMercCardSummaryUI(zeroRow, { scoutLevel: 10 });
+      window.updateMercStatsUI();
+      const afterMid = {
+        pill: zeroRow.querySelector('.merc-status-pill')?.textContent?.trim() || '',
+        hasWarn: zeroRow.classList.contains('is-warn'),
+        unstarted: parseInt(document.getElementById('mercChipUnstartedCount')?.textContent, 10),
+        push: parseInt(document.getElementById('mercChipPushCount')?.textContent, 10)
+      };
+      // Revert cleanly so subsequent tests keep original fixture state
+      zeroRow.setAttribute('data-scout-level', String(origLvl));
+      zeroRow.setAttribute('data-signed', 'no');
+      window.syncMercCardSummaryUI(zeroRow, { scoutLevel: origLvl });
+      window.updateMercStatsUI();
+      return { skipped: false, afterMid };
     });
+    if (!liveFlip.skipped) {
+      assert.ok(liveFlip.afterMid.pill.includes('Needs Push'), `Expected live pill Needs Push, got "${liveFlip.afterMid.pill}"`);
+      assert.strictEqual(liveFlip.afterMid.hasWarn, true, 'Card must gain .is-warn class at Lv 10');
+      assert.strictEqual(liveFlip.afterMid.unstarted, chipCounts.unstarted - 1, 'Unstarted count must decrement by 1');
+      assert.strictEqual(liveFlip.afterMid.push, chipCounts.push + 1, 'Needs Push count must increment by 1');
+    }
+
+    await page.evaluate(() => window.setMercFilter('all'));
     const visibleAllRows = await page.evaluate(() => {
       const rows = Array.from(document.querySelectorAll('.merc-row'));
       return rows.filter(r => r.style.display !== 'none').length;
     });
     assert.strictEqual(visibleAllRows, 6, 'All filter must show all 6 members');
-    console.log('  ✅ Quick Filter Pills (All | Needs Push | Completed 25) verified.');
+    console.log('  ✅ Option 3 Quick Filter Pills (All | Unstarted | Needs Push | Done) + live transition verified.');
 
     // 7b. Test Exact Scout Level Input (e.g., 9 between 5 and 10)
     const exactLvlState = await page.evaluate(async () => {

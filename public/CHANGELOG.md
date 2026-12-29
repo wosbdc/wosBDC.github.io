@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [3.4.96] - 2026-12-28
+- Split Missing chip into Unstarted and Needs Push filters.
+- Matched chief card borders and pills to each state.
+- Added amber warning theme styles for dark and light.
+- Tightened mobile chip padding for clean single-row layout.
+- Updated Unstarted and Needs Push counts during live edits.
+
 ## [3.4.95] - 2026-12-28
 - Forced stale tabs onto fixed Mercenary boss counter.
 

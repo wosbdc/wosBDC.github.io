@@ -5552,20 +5552,24 @@ window.syncMercCardSummaryUI = (row, { phase, diff, scoutLevel } = {}) => {
     if (scoutLevel !== undefined) {
         const lvl = Math.max(0, Math.min(25, parseInt(scoutLevel, 10) || 0));
         const isDone = lvl >= 25;
+        const isInProgress = !isDone && lvl > 0;
+        const isUnstarted = !isDone && lvl === 0;
         row.classList.toggle('is-done', isDone);
-        row.classList.toggle('is-missed', !isDone);
+        row.classList.toggle('is-warn', isInProgress);
+        row.classList.toggle('is-missed', isUnstarted);
         const lvPill = row.querySelector('.merc-lv-pill');
         if (lvPill) {
             lvPill.textContent = `LV ${lvl}`;
             lvPill.classList.toggle('is-gold', isDone);
-            lvPill.classList.toggle('is-accent', !isDone && lvl > 0);
-            lvPill.classList.toggle('is-muted', lvl === 0);
+            lvPill.classList.toggle('is-accent', isInProgress);
+            lvPill.classList.toggle('is-muted', isUnstarted);
         }
         const statusPill = row.querySelector('.merc-status-pill');
         if (statusPill) {
-            statusPill.textContent = isDone ? '✓ Done' : '⚠ Missing';
+            statusPill.textContent = isDone ? '✓ Done' : (isInProgress ? '🔥 Needs Push' : '⚠ Unstarted');
             statusPill.classList.toggle('is-clean', isDone);
-            statusPill.classList.toggle('is-missed', !isDone);
+            statusPill.classList.toggle('is-warn', isInProgress);
+            statusPill.classList.toggle('is-missed', isUnstarted);
         }
         row.querySelectorAll('.merc-milestone-pill').forEach(p => {
             const pLvl = parseInt(p.getAttribute('data-level'), 10) || 0;
@@ -45979,7 +45983,8 @@ const views = {
         // Calculate statistics based on active roster mode
         let totalCount = initialRoster.length;
         let yesCount = 0;
-        let needsPushCount = 0;
+        let unstartedCount = 0;
+        let needsPushOnlyCount = 0;
         let missingNames = [];
 
         initialRoster.forEach(p => {
@@ -45989,11 +45994,15 @@ const views = {
             let scoutLvl = (record && record.scoutLevel !== undefined) ? parseInt(record.scoutLevel) || 0 : (isDone ? 25 : 0);
             if (scoutLvl >= 25 || isDone) {
                 yesCount++;
+            } else if (scoutLvl > 0) {
+                needsPushOnlyCount++;
+                missingNames.push(p.name);
             } else {
-                needsPushCount++;
+                unstartedCount++;
                 missingNames.push(p.name);
             }
         });
+        let needsPushCount = unstartedCount + needsPushOnlyCount;
 
         let percentSignedUp = totalCount > 0 ? Math.round((yesCount / totalCount) * 100) : 0;
         const liveBossCalc = window.calculateMercenaryBossCounts(rosterList, mercenaryData);
@@ -46120,10 +46129,11 @@ const views = {
                   </div>
                 </div>
 
-                <!-- Filter Chips -->
+                <!-- Filter Chips (Option 3: All | Unstarted | Needs Push | Done) -->
                 <div class="wos-chip-bar">
                   <button id="mercFilterBtnAll" type="button" class="wos-chip merc-filter-btn is-active is-active-all" data-filter="all" onclick="window.setMercFilter('all')">All <span class="wos-chip__count" id="mercChipAllCount">${totalCount}</span></button>
-                  <button id="mercFilterBtnPush" type="button" class="wos-chip merc-filter-btn is-missing" data-filter="push" onclick="window.setMercFilter('push')">Missing <span class="wos-chip__count" id="mercChipPushCount">${needsPushCount}</span></button>
+                  <button id="mercFilterBtnUnstarted" type="button" class="wos-chip merc-filter-btn is-missing" data-filter="unstarted" onclick="window.setMercFilter('unstarted')">Unstarted <span class="wos-chip__count" id="mercChipUnstartedCount">${unstartedCount}</span></button>
+                  <button id="mercFilterBtnPush" type="button" class="wos-chip merc-filter-btn is-warn" data-filter="push" onclick="window.setMercFilter('push')">Needs Push <span class="wos-chip__count" id="mercChipPushCount">${needsPushOnlyCount}</span></button>
                   <button id="mercFilterBtnYes" type="button" class="wos-chip merc-filter-btn is-done" data-filter="yes" onclick="window.setMercFilter('yes')">Done <span class="wos-chip__count" id="mercChipYesCount">${yesCount}</span></button>
                 </div>
                 <div id="mercHiddenMemberPrompt" style="display:none; width:100%;"></div>
@@ -46141,7 +46151,7 @@ const views = {
                       let shortPhase = currentPhase ? currentPhase.replace(/\s*Initiation$/i, '') : 'No Phase';
                       const isRowHidden = (window.mercRosterMode === 'mains' && p.isAlt && !p.showInEvents && !p.hasParticipation);
                       return `
-                        <div class="wos-card merc-row ${isComplete ? 'is-done' : 'is-missed'}" data-name="${escapeHTML((p.name || '').toLowerCase())}" data-gid="${escapeHTML(gIdStr)}" data-signed="${isComplete ? 'yes' : 'no'}" data-scout-level="${scoutLvl}" data-is-alt="${p.isAlt ? 'true' : 'false'}" data-show-in-events="${p.showInEvents ? 'true' : 'false'}" data-has-participation="${p.hasParticipation ? 'true' : 'false'}" onclick="window.toggleMercCardExpand('${gIdStr}', event)" style="${isRowHidden ? 'display:none;' : ''} cursor:pointer;">
+                        <div class="wos-card merc-row ${isComplete ? 'is-done' : (scoutLvl > 0 ? 'is-warn' : 'is-missed')}" data-name="${escapeHTML((p.name || '').toLowerCase())}" data-gid="${escapeHTML(gIdStr)}" data-signed="${isComplete ? 'yes' : 'no'}" data-scout-level="${scoutLvl}" data-is-alt="${p.isAlt ? 'true' : 'false'}" data-show-in-events="${p.showInEvents ? 'true' : 'false'}" data-has-participation="${p.hasParticipation ? 'true' : 'false'}" onclick="window.toggleMercCardExpand('${gIdStr}', event)" style="${isRowHidden ? 'display:none;' : ''} cursor:pointer;">
                           <div class="wos-card__top">
                             <div class="wos-card__lead">
                               <span class="wos-card__rank merc-rank-badge">${idx + 1}</span>
@@ -46155,7 +46165,7 @@ const views = {
                           <div class="wos-card__pills">
                             <span class="wos-pill ${currentPhase ? 'is-accent' : 'is-muted'} merc-phase-pill">${escapeHTML(shortPhase)}</span>
                             <span class="wos-pill ${getMercDiffPillClass(currentDiff)} merc-diff-pill">${escapeHTML(currentDiff || 'No Tier')}</span>
-                            <span class="wos-pill ${isComplete ? 'is-clean' : 'is-missed'} merc-status-pill">${isComplete ? '✓ Done' : '⚠ Missing'}</span>
+                            <span class="wos-pill ${isComplete ? 'is-clean' : (scoutLvl > 0 ? 'is-warn' : 'is-missed')} merc-status-pill">${isComplete ? '✓ Done' : (scoutLvl > 0 ? '🔥 Needs Push' : '⚠ Unstarted')}</span>
                           </div>
                           <div class="wos-card__expand" onclick="event.stopPropagation()">
                             <select id="merc_phase_${escapeHTML(gIdStr)}" class="merc-phase-select" onchange="window.onMercTierChange('${gIdStr}')">
@@ -46327,7 +46337,7 @@ const views = {
         };
 
         window.updateMercStatsUI = () => {
-            let total = 0, yes = 0, push = 0;
+            let total = 0, yes = 0, unstarted = 0, needsPush = 0;
             let missingList = [];
             const rosterMode = window.mercRosterMode || 'mains';
 
@@ -46344,12 +46354,16 @@ const views = {
                 const pName = row.querySelector('.merc-chief-name')?.textContent?.trim() || row.querySelector('.merc-name-cell')?.textContent?.replace(/\s*ALT\s*$/, '').trim() || '';
                 if (isSigned || sLvl >= 25) {
                     yes++;
+                } else if (sLvl > 0) {
+                    needsPush++;
+                    if (pName) missingList.push(pName);
                 } else {
-                    push++;
+                    unstarted++;
                     if (pName) missingList.push(pName);
                 }
             });
 
+            const totalIncomplete = unstarted + needsPush;
             const pct = total > 0 ? Math.round((yes / total) * 100) : 0;
 
             const elTotal = document.getElementById('mercStatTotal');
@@ -46357,17 +46371,19 @@ const views = {
             const elYes = document.getElementById('mercStatYes');
             const elPct = document.getElementById('mercStatPct');
             const elChipAll = document.getElementById('mercChipAllCount');
+            const elChipUnstarted = document.getElementById('mercChipUnstartedCount');
             const elChipPush = document.getElementById('mercChipPushCount');
             const elChipYes = document.getElementById('mercChipYesCount');
             const elMissingCount = document.getElementById('mercMissingCountTitle');
             const elTabRosterCount = document.getElementById('mercTabRosterCount');
 
             if (elTotal) elTotal.textContent = total;
-            if (elPush) elPush.textContent = push;
+            if (elPush) elPush.textContent = totalIncomplete;
             if (elYes) elYes.textContent = yes;
             if (elPct) elPct.textContent = `${pct}%`;
             if (elChipAll) elChipAll.textContent = total;
-            if (elChipPush) elChipPush.textContent = push;
+            if (elChipUnstarted) elChipUnstarted.textContent = unstarted;
+            if (elChipPush) elChipPush.textContent = needsPush;
             if (elChipYes) elChipYes.textContent = yes;
             if (elMissingCount) elMissingCount.textContent = `(${missingList.length})`;
             if (elTabRosterCount) elTabRosterCount.textContent = total;
@@ -46427,7 +46443,8 @@ const views = {
                 const active = f === filter;
                 b.classList.toggle('is-active', active);
                 b.classList.toggle('is-active-all', active && f === 'all');
-                b.classList.toggle('is-active-missing', active && f === 'push');
+                b.classList.toggle('is-active-missing', active && f === 'unstarted');
+                b.classList.toggle('is-active-warn', active && f === 'push');
                 b.classList.toggle('is-active-done', active && f === 'yes');
             });
             window.filterMercTable(true);
@@ -46461,8 +46478,12 @@ const views = {
                 let matchesFilter = true;
                 if (filter === 'yes') {
                     matchesFilter = (signed === 'yes' || sLvl >= 25);
-                } else if (filter === 'push' || filter === 'no') {
-                    matchesFilter = (signed === 'no' || sLvl < 25);
+                } else if (filter === 'unstarted') {
+                    matchesFilter = (signed !== 'yes' && sLvl === 0);
+                } else if (filter === 'push') {
+                    matchesFilter = (signed !== 'yes' && sLvl > 0 && sLvl < 25);
+                } else if (filter === 'no') {
+                    matchesFilter = (signed !== 'yes' && sLvl < 25);
                 }
 
                 if (matchesSearch && matchesFilter) {

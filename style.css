@@ -8965,6 +8965,11 @@ button.wos-sched-bar:hover,
   color: #f87171;
 }
 
+.wos-chip.is-warn {
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fbbf24;
+}
+
 .wos-chip.is-done {
   border-color: rgba(16, 185, 129, 0.34);
   color: #34d399;
@@ -8986,12 +8991,31 @@ button.wos-sched-bar:hover,
   box-shadow: 0 2px 10px rgba(239, 68, 68, 0.32);
 }
 
+.wos-chip.is-active-warn,
+.wos-chip.is-warn.is-active {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: #f59e0b;
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.3);
+}
+
 .wos-chip.is-active-done,
 .wos-chip.is-done.is-active {
   background: rgba(16, 185, 129, 0.28);
   border-color: #10b981;
   color: #ffffff;
   box-shadow: 0 2px 10px rgba(16, 185, 129, 0.3);
+}
+
+@media (max-width: 420px) {
+  .merc-admin-page #mercTabPanelRoster .wos-chip-bar {
+    gap: 5px;
+  }
+  .merc-admin-page #mercTabPanelRoster .wos-chip-bar .wos-chip {
+    padding: 5px 9px;
+    font-size: 11px;
+    gap: 4px;
+  }
 }
 
 /* 4. Universal Option A 2-Line Card (.wos-card) & Pills (.wos-pill) */
@@ -9041,6 +9065,11 @@ button.wos-sched-bar:hover,
 .wos-card.is-missed {
   background: color-mix(in srgb, #ef4444 12%, var(--wos-surface));
   border-color: rgba(239, 68, 68, 0.44);
+}
+
+.wos-card.is-warn {
+  background: color-mix(in srgb, #f59e0b 10%, var(--wos-surface));
+  border-color: rgba(245, 158, 11, 0.44);
 }
 
 .wos-card.is-done {
@@ -9232,6 +9261,12 @@ button.wos-sched-bar:hover,
   background: rgba(239, 68, 68, 0.2);
   border-color: rgba(239, 68, 68, 0.48);
   color: #fca5a5;
+}
+
+.wos-pill.is-warn {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.48);
+  color: #fde68a;
 }
 
 .wos-pill.is-accent {
@@ -9639,6 +9674,11 @@ tr.merc-row > td {
   border-color: rgba(239, 68, 68, 0.42);
 }
 
+[data-theme="light"] .wos-card.is-warn {
+  background: rgba(254, 243, 199, 0.78);
+  border-color: rgba(217, 119, 6, 0.42);
+}
+
 [data-theme="light"] .wos-card.is-done {
   border-color: rgba(16, 185, 129, 0.45);
 }
@@ -9679,6 +9719,12 @@ tr.merc-row > td {
   color: #991b1b;
 }
 
+[data-theme="light"] .wos-pill.is-warn {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(217, 119, 6, 0.42);
+  color: #92400e;
+}
+
 [data-theme="light"] .wos-pill.is-accent,
 [data-theme="light"] .wos-pill.is-role,
 [data-theme="light"] .udb-tag--alt {
@@ -9704,6 +9750,11 @@ tr.merc-row > td {
   color: #b91c1c;
 }
 
+[data-theme="light"] .wos-chip.is-warn {
+  color: #b45309;
+  border-color: rgba(217, 119, 6, 0.4);
+}
+
 [data-theme="light"] .wos-chip.is-done {
   color: #047857;
 }
@@ -9712,6 +9763,13 @@ tr.merc-row > td {
 [data-theme="light"] .wos-chip.is-missing.is-active {
   background: #dc2626;
   border-color: #dc2626;
+  color: #ffffff;
+}
+
+[data-theme="light"] .wos-chip.is-active-warn,
+[data-theme="light"] .wos-chip.is-warn.is-active {
+  background: #d97706;
+  border-color: #d97706;
   color: #ffffff;
 }
 
