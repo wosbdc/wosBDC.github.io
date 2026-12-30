@@ -42,6 +42,11 @@ function runStaticVerification() {
 
   assert(dbRules.rules && dbRules.rules.polarterrors_leaderboard, 'database.rules.json must include polarterrors_leaderboard');
   assert.strictEqual(dbRules.rules.polarterrors_leaderboard['.read'], true, 'polarterrors_leaderboard must be readable (.read: true)');
+  assert(dbRules.rules.polarterrors_leaderboard._meta && typeof dbRules.rules.polarterrors_leaderboard._meta['.write'] === 'string', 'polarterrors_leaderboard._meta must lock .write');
+  assert(dbRules.rules.polarterrors_leaderboard._meta['.write'].includes("briandivacox@gmail.com") && !dbRules.rules.polarterrors_leaderboard._meta['.write'].includes('config/admins'), '_meta .write must be R5/owner-only');
+  assert(dbRules.rules.polarterrors_leaderboard.$gameId && dbRules.rules.polarterrors_leaderboard.$gameId['.write'].includes('newData.exists()'), '$gameId .write must block R4 deletes');
+  assert(dbRules.rules.polarterrors_leaderboard.$gameId['.validate'] && dbRules.rules.polarterrors_leaderboard.$gameId['.validate'].includes('firstPlaceCount') && dbRules.rules.polarterrors_leaderboard.$gameId['.validate'].includes('lastFirstPlaceDate'), '$gameId .validate must lock firstPlaceCount & lastFirstPlaceDate');
+  assert(!mainJs.includes("set(firstRef, null)"), 'undoPolarTerrorLeaderboardCompletion must never delete firstFinisherByDate');
 
   assert(mainJs.includes("ref(db, 'polarterrors_leaderboard')"), 'main.js must wire subscribePolarTerrorsLeaderboard to /polarterrors_leaderboard');
   assert(mainJs.includes('window.parsePolarTerrorsLeaderboardData ='), 'main.js must define parsePolarTerrorsLeaderboardData');
@@ -417,7 +422,52 @@ async function runHeadlessVerification() {
       assert(ptSchedAfter.joined.includes(lbl), `Missing PT slot ${lbl} in ${ptSchedAfter.joined}`);
     });
     await page.$eval('#ptPostScheduleBar', el => el.click());
-    console.log('  ✅ Admin Polar Terrors Tracker (Option B PT Post Schedule + Live Leaderboard Card) verified across 375/768/1280px');
+
+    // Option A Lockdown checks (R5 sees #ptR5OverrideFirstBtn & modal opens; R4 cannot see or call override)
+    const r5LockCheck = await page.evaluate(() => {
+      const bar = document.getElementById('ptFirstLockBar');
+      const nameEl = document.getElementById('ptAdminFirstTodayName');
+      const srcEl = document.getElementById('ptAdminFirstTodaySource');
+      const btn = document.getElementById('ptR5OverrideFirstBtn');
+      return {
+        hasBar: Boolean(bar),
+        firstName: nameEl?.textContent.trim() || '',
+        firstSrc: srcEl?.textContent.trim() || '',
+        hasOverrideBtn: Boolean(btn),
+        overflow375: false
+      };
+    });
+    assert.strictEqual(r5LockCheck.hasBar, true, '#ptFirstLockBar must render in Polar Terrors Admin');
+    assert.strictEqual(r5LockCheck.hasOverrideBtn, true, 'R5 must see #ptR5OverrideFirstBtn');
+    assert(r5LockCheck.firstName.length > 0 && r5LockCheck.firstSrc.length > 0, '#ptFirstLockBar must show name and source tag');
+
+    await page.$eval('#ptR5OverrideFirstBtn', el => el.click());
+    await page.waitForSelector('#ptFirstOverrideModal', { visible: true, timeout: 4000 });
+    const modalCheck = await page.evaluate(() => ({
+      optionCount: document.querySelectorAll('#ptR5OverrideSelect option').length,
+      hasConfirmBtn: Boolean(document.getElementById('ptR5OverrideConfirmBtn'))
+    }));
+    assert(modalCheck.optionCount >= 2 && modalCheck.hasConfirmBtn, 'R5 Override modal must populate active chiefs');
+    await page.evaluate(() => window.closePtFirstOverrideModal());
+    assert.strictEqual(await page.evaluate(() => Boolean(document.getElementById('ptFirstOverrideModal'))), false, 'Modal must close cleanly');
+
+    // Switch to R4 and verify override button is hidden & JS guard fails closed
+    const r4LockCheck = await page.evaluate(async () => {
+      window.getAdminLevel = () => 'R4';
+      await window.views.polarTerrorsAdmin();
+      const res = await window.setPolarTerrorFirstOfDayOverride('102', 'Vegeta');
+      return {
+        hasBar: Boolean(document.getElementById('ptFirstLockBar')),
+        hasOverrideBtn: Boolean(document.getElementById('ptR5OverrideFirstBtn')),
+        overrideRes: res
+      };
+    });
+    assert.strictEqual(r4LockCheck.hasBar, true, 'R4 must still see #ptFirstLockBar');
+    assert.strictEqual(r4LockCheck.hasOverrideBtn, false, 'R4 must NOT see #ptR5OverrideFirstBtn');
+    assert.strictEqual(r4LockCheck.overrideRes.ok, false);
+    assert.strictEqual(r4LockCheck.overrideRes.reason, 'r5_only');
+    await page.evaluate(async () => { window.getAdminLevel = () => 'R5'; });
+    console.log('  ✅ Admin Polar Terrors Tracker (Option B PT Post Schedule + Option A Lock Bar + R5 Override Modal + Live Leaderboard) verified across 375/768/1280px');
 
     // 7. Verify Unified Event Select navigation & listener cleanup on unmount
     await page.evaluate(async () => {

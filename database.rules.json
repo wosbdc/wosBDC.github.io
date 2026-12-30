@@ -86,7 +86,13 @@
     },
     "polarterrors_leaderboard": {
       ".read": true,
-      ".write": "auth != null && ((auth.token.email_verified === true && auth.token.email === 'briandivacox@gmail.com') || root.child('config/adminUids').child(auth.uid).exists() || (root.child('users').child(auth.uid).child('gameId').exists() && root.child('config/admins').child(root.child('users').child(auth.uid).child('gameId').val() + '').exists()))"
+      "_meta": {
+        ".write": "auth != null && auth.token.email_verified === true && auth.token.email === 'briandivacox@gmail.com'"
+      },
+      "$gameId": {
+        ".write": "auth != null && ((auth.token.email_verified === true && auth.token.email === 'briandivacox@gmail.com') || (newData.exists() && (root.child('config/adminUids').child(auth.uid).exists() || (root.child('users').child(auth.uid).child('gameId').exists() && root.child('config/admins').child(root.child('users').child(auth.uid).child('gameId').val() + '').exists()))))",
+        ".validate": "(auth.token.email_verified === true && auth.token.email === 'briandivacox@gmail.com') || (((!newData.child('firstPlaceCount').exists() && !data.child('firstPlaceCount').exists()) || newData.child('firstPlaceCount').val() === data.child('firstPlaceCount').val() || (!data.child('firstPlaceCount').exists() && newData.child('firstPlaceCount').val() === 0)) && ((!newData.child('lastFirstPlaceDate').exists() && !data.child('lastFirstPlaceDate').exists()) || newData.child('lastFirstPlaceDate').val() === data.child('lastFirstPlaceDate').val()))"
+      }
     },
     "bear_hunt_results": {
       ".read": true,

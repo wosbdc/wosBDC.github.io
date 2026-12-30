@@ -1,16 +1,18 @@
 {
-  "version": "3.4.96",
-  "releaseDate": "2026-12-28",
+  "version": "3.4.97",
+  "releaseDate": "2026-12-29",
   "forceReload": true,
-  "title": "What's New in v3.4.96",
+  "title": "What's New in v3.4.97",
   "notes": [
-    "Split Mercenary Missing chip into Unstarted and Needs Push",
-    "Matched chief card borders and pills to status",
-    "Updated chip counts live when editing scout levels"
+    "Locked 1st-of-Day award to GateKeeper and R5 only",
+    "Blocked checkbox toggles from changing 1st place",
+    "Fixed undo toggle wiping player streak dates",
+    "Added 1st Today lock bar and R5 override modal"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.96",
+    "version": "3.4.97",
     "latestChanges": [
+      "v3.4.97: Locked Polar Terror 1st-of-Day award to GateKeeper Pro and R5 override via server-side RTDB rules and decoupled checkbox toggles, fixed undoPolarTerrorLeaderboardCompletion() streak-date wipe bug (preserving yesterdayUTC/prevCompletedDate & prevBestStreak), and added compact #ptFirstLockBar + R5-only override modal in Polar Terrors Admin",
       "v3.4.96: Added Option 3 4-chip Mercenary Admin Chief Roster filter (All / Unstarted Lv 0 / Needs Push Lv 1-24 / Done Lv 25), amber warning card/pill styles with Midnight & Light theme contrast, compact 375px single-row mobile chip padding, and live card/counter synchronization on scout level edits",
       "v3.4.95: Enabled forceReload and bumped PWA cache to move stale v3.4.93 tabs onto the phase-aware Mercenary boss counter (preventing cached tab overwrites of boss_progress)",
       "v3.4.94: Added phase-aware tier ranking (Champion's < Epic < Legend's < Fearless) across Mercenary boss counts, Auto-Fill, Public Boss Progress, and Boss Push targets, and synced live Firebase boss_progress to Lv3 17/15, Lv4 15/15, Lv5 13/20",

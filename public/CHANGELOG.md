@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.4.97] - 2026-12-29
+- Locked 1st-of-Day award to GateKeeper and R5 only.
+- Blocked R4 checkbox toggles from stealing 1st place.
+- Fixed Polar Terror undo wiping player streak dates.
+- Added 1st-of-Day lock bar and R5 override modal.
+
 ## [3.4.96] - 2026-12-28
 - Split Missing chip into Unstarted and Needs Push filters.
 - Matched chief card borders and pills to each state.

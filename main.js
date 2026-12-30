@@ -6954,8 +6954,7 @@ window.recordPolarTerrorLeaderboardCompletion = async (gameId, playerName, compl
     const cleanName = String(playerName || (window.idToNameMap && window.idToNameMap[gIdStr]) || `Chief ${gIdStr}`).trim();
 
     const entryRef = ref(db, `polarterrors_leaderboard/${gIdStr}`);
-    const firstRef = ref(db, `polarterrors_leaderboard/_meta/firstFinisherByDate/${todayUTC}`);
-    const [entrySnap, firstSnap] = await Promise.all([get(entryRef), get(firstRef)]);
+    const entrySnap = await get(entryRef);
     const prev = (entrySnap && entrySnap.exists() && entrySnap.val() && typeof entrySnap.val() === 'object') ? entrySnap.val() : {};
 
     if (prev.lastCompletedDate === todayUTC) {
@@ -6964,26 +6963,30 @@ window.recordPolarTerrorLeaderboardCompletion = async (gameId, playerName, compl
 
     const totalCompleted = (Number(prev.totalCompleted) || 0) + 1;
     const currentStreak = prev.lastCompletedDate === yesterdayUTC ? (Number(prev.currentStreak) || 0) + 1 : 1;
-    const bestStreak = Math.max(Number(prev.bestStreak) || 0, currentStreak);
-    const existingFirst = (firstSnap && firstSnap.exists() && firstSnap.val() && typeof firstSnap.val() === 'object') ? firstSnap.val() : null;
-    const isFirstToday = !(existingFirst && existingFirst.gameId);
-    const firstPlaceCount = (Number(prev.firstPlaceCount) || 0) + (isFirstToday ? 1 : 0);
-
-    if (isFirstToday) {
-        await set(firstRef, { gameId: gIdStr, name: cleanName, timestamp: ts });
-    }
-    await set(entryRef, {
+    const prevBestStreak = Number(prev.bestStreak) || 0;
+    const bestStreak = Math.max(prevBestStreak, currentStreak);
+    // Option A Lockdown: web checkboxes NEVER award, clear, or mutate 1st-of-the-Day.
+    // Preserve firstPlaceCount and lastFirstPlaceDate unchanged for server-side RTDB rules.
+    const payload = {
+        ...prev,
         gameId: gIdStr,
         name: cleanName,
         totalCompleted,
-        firstPlaceCount,
+        firstPlaceCount: Number(prev.firstPlaceCount) || 0,
         currentStreak,
         bestStreak,
         lastCompletedDate: todayUTC,
+        prevCompletedDate: String(prev.lastCompletedDate || ''),
+        prevBestStreak,
         lastUpdated: ts
-    });
+    };
+    if (prev.lastFirstPlaceDate !== undefined) {
+        payload.lastFirstPlaceDate = prev.lastFirstPlaceDate;
+    }
 
-    return { updated: true, isFirstToday, totalCompleted, currentStreak, bestStreak };
+    await set(entryRef, payload);
+
+    return { updated: true, isFirstToday: false, totalCompleted, currentStreak, bestStreak };
 };
 
 window.undoPolarTerrorLeaderboardCompletion = async (gameId) => {
@@ -6991,34 +6994,213 @@ window.undoPolarTerrorLeaderboardCompletion = async (gameId) => {
     if (!gIdStr || /[.#$\[\]/]/.test(gIdStr)) return { undone: false, reason: 'invalid_gid' };
 
     const todayUTC = window.getUtcDateString(new Date());
+    const yesterdayUTC = window.getUtcDateString(new Date(Date.now() - 86400000));
     const entryRef = ref(db, `polarterrors_leaderboard/${gIdStr}`);
-    const firstRef = ref(db, `polarterrors_leaderboard/_meta/firstFinisherByDate/${todayUTC}`);
-    const [entrySnap, firstSnap] = await Promise.all([get(entryRef), get(firstRef)]);
+    const entrySnap = await get(entryRef);
     if (!entrySnap || !entrySnap.exists()) return { undone: false };
 
     const prev = entrySnap.val() || {};
     if (prev.lastCompletedDate !== todayUTC) return { undone: false };
 
-    const existingFirst = (firstSnap && firstSnap.exists() && firstSnap.val() && typeof firstSnap.val() === 'object') ? firstSnap.val() : null;
-    const wasFirstToday = Boolean(existingFirst && String(existingFirst.gameId) === gIdStr);
     const nextTotal = Math.max(0, (Number(prev.totalCompleted) || 0) - 1);
     const nextStreak = Math.max(0, (Number(prev.currentStreak) || 0) - 1);
-    const nextFirstCount = Math.max(0, (Number(prev.firstPlaceCount) || 0) - (wasFirstToday ? 1 : 0));
+    const savedPrevDate = (typeof prev.prevCompletedDate === 'string' && prev.prevCompletedDate && prev.prevCompletedDate !== todayUTC)
+        ? prev.prevCompletedDate
+        : '';
+    const restoredDate = savedPrevDate || (nextStreak > 0 ? yesterdayUTC : '');
+    const restoredBest = (prev.prevBestStreak !== undefined && prev.prevBestStreak !== null && Number(prev.bestStreak) === Number(prev.currentStreak))
+        ? Math.max(Number(prev.prevBestStreak) || 0, nextStreak)
+        : (Number(prev.bestStreak) || 0);
 
-    if (wasFirstToday) {
-        await set(firstRef, null);
-    }
-    await set(entryRef, {
+    // Option A Lockdown: never delete _meta/firstFinisherByDate or alter firstPlaceCount on undo.
+    const payload = {
         ...prev,
         gameId: gIdStr,
         totalCompleted: nextTotal,
-        firstPlaceCount: nextFirstCount,
+        firstPlaceCount: Number(prev.firstPlaceCount) || 0,
         currentStreak: nextStreak,
-        lastCompletedDate: '',
+        bestStreak: restoredBest,
+        lastCompletedDate: restoredDate,
         lastUpdated: Date.now()
-    });
+    };
+    if (prev.lastFirstPlaceDate !== undefined) {
+        payload.lastFirstPlaceDate = prev.lastFirstPlaceDate;
+    }
 
-    return { undone: true, wasFirstToday };
+    await set(entryRef, payload);
+
+    return { undone: true, wasFirstToday: false, nextStreak, restoredDate };
+};
+
+window.setPolarTerrorFirstOfDayOverride = async (gameId, playerName) => {
+    const activeUser = currentUser || window.currentUser;
+    if (typeof window.getAdminLevel !== 'function' || window.getAdminLevel(activeUser) !== 'R5') {
+        if (window.showToast) window.showToast('Only R5 can override 1st of the Day', 'error');
+        return { ok: false, reason: 'r5_only' };
+    }
+    const gIdStr = String(gameId || '').trim();
+    if (!gIdStr || /[.#$\[\]/]/.test(gIdStr)) {
+        if (window.showToast) window.showToast('Please select a valid chief', 'error');
+        return { ok: false, reason: 'invalid_gid' };
+    }
+    const cleanName = String(playerName || (window.idToNameMap && window.idToNameMap[gIdStr]) || `Chief ${gIdStr}`).trim();
+    const adminName = activeUser ? ((window.idToNameMap && window.idToNameMap[activeUser.gameId]) || activeUser.name || 'R5') : 'R5';
+    const todayUTC = window.getUtcDateString(new Date());
+    const nowMs = Date.now();
+
+    try {
+        const firstRef = ref(db, `polarterrors_leaderboard/_meta/firstFinisherByDate/${todayUTC}`);
+        const firstSnap = await get(firstRef);
+        const prevFirst = (firstSnap && firstSnap.exists() && firstSnap.val() && typeof firstSnap.val() === 'object') ? firstSnap.val() : null;
+        const prevGid = prevFirst && prevFirst.gameId ? String(prevFirst.gameId).trim() : '';
+
+        if (prevGid && prevGid !== gIdStr && !/[.#$\[\]/]/.test(prevGid)) {
+            const oldRef = ref(db, `polarterrors_leaderboard/${prevGid}`);
+            const oldSnap = await get(oldRef);
+            if (oldSnap && oldSnap.exists() && oldSnap.val() && typeof oldSnap.val() === 'object') {
+                const oldRec = oldSnap.val();
+                const oldUpdated = {
+                    ...oldRec,
+                    gameId: prevGid,
+                    firstPlaceCount: Math.max(0, (Number(oldRec.firstPlaceCount) || 0) - 1),
+                    lastUpdated: nowMs
+                };
+                if (oldRec.lastFirstPlaceDate === todayUTC) {
+                    oldUpdated.lastFirstPlaceDate = '';
+                }
+                await set(oldRef, oldUpdated);
+            }
+        }
+
+        await set(firstRef, {
+            gameId: gIdStr,
+            name: cleanName,
+            timestamp: nowMs,
+            source: 'R5 Override',
+            overriddenBy: adminName
+        });
+
+        const newRef = ref(db, `polarterrors_leaderboard/${gIdStr}`);
+        const newSnap = await get(newRef);
+        const newPrev = (newSnap && newSnap.exists() && newSnap.val() && typeof newSnap.val() === 'object') ? newSnap.val() : {};
+        const nextFirstCount = newPrev.lastFirstPlaceDate === todayUTC
+            ? (Number(newPrev.firstPlaceCount) || 1)
+            : (Number(newPrev.firstPlaceCount) || 0) + 1;
+        await set(newRef, {
+            ...newPrev,
+            gameId: gIdStr,
+            name: newPrev.name || cleanName,
+            totalCompleted: Number(newPrev.totalCompleted) || 0,
+            currentStreak: Number(newPrev.currentStreak) || 0,
+            bestStreak: Number(newPrev.bestStreak) || 0,
+            firstPlaceCount: nextFirstCount,
+            lastFirstPlaceDate: todayUTC,
+            lastUpdated: nowMs
+        });
+
+        const lockNameEl = document.getElementById('ptAdminFirstTodayName');
+        const lockSrcEl = document.getElementById('ptAdminFirstTodaySource');
+        if (lockNameEl) lockNameEl.textContent = cleanName;
+        if (lockSrcEl) {
+            lockSrcEl.textContent = 'R5 Override';
+            lockSrcEl.classList.add('is-override');
+        }
+
+        try {
+            if (window.logAdminAction) {
+                window.logAdminAction('Polar Terror 1st Override', `Overrode ${todayUTC} 1st of the Day from ${prevFirst?.name || 'None'} to ${cleanName} (${gIdStr})`, cleanName);
+            }
+        } catch (e) {}
+
+        if (window.showToast) window.showToast(`🥇 Updated 1st of the Day to ${cleanName} (${todayUTC})`, 'success');
+        return { ok: true, gameId: gIdStr, name: cleanName, todayUTC };
+    } catch (err) {
+        console.error('setPolarTerrorFirstOfDayOverride error:', err);
+        if (window.showToast) window.showToast('Override blocked or failed: ' + (err?.message || err), 'error');
+        return { ok: false, reason: 'write_failed', error: String(err?.message || err) };
+    }
+};
+
+window.closePtFirstOverrideModal = () => {
+    const existing = document.getElementById('ptFirstOverrideModal');
+    if (existing) existing.remove();
+};
+
+window.submitPtFirstOverrideModal = async () => {
+    const sel = document.getElementById('ptR5OverrideSelect');
+    if (!sel || !sel.value) {
+        if (window.showToast) window.showToast('Please select a chief first', 'error');
+        return false;
+    }
+    const gid = sel.value;
+    const selectedOpt = sel.options[sel.selectedIndex];
+    const name = selectedOpt ? (selectedOpt.getAttribute('data-name') || selectedOpt.textContent.trim()) : gid;
+    const btn = document.getElementById('ptR5OverrideConfirmBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Saving…';
+    }
+    const res = await window.setPolarTerrorFirstOfDayOverride(gid, name);
+    if (res && res.ok) {
+        window.closePtFirstOverrideModal();
+    } else if (btn) {
+        btn.disabled = false;
+        btn.textContent = '👑 Set as 1st Today';
+    }
+    return Boolean(res && res.ok);
+};
+
+window.openPtFirstOverrideModal = () => {
+    const activeUser = currentUser || window.currentUser;
+    if (typeof window.getAdminLevel !== 'function' || window.getAdminLevel(activeUser) !== 'R5') {
+        if (window.showToast) window.showToast('Only R5 can override 1st of the Day', 'error');
+        return false;
+    }
+    window.closePtFirstOverrideModal();
+
+    const rosterSrc = Array.isArray(window.ptRosterList) ? window.ptRosterList.slice() : [];
+    const optionsMap = new Map();
+    rosterSrc.forEach(p => {
+        if (!p || typeof p !== 'object') return;
+        const gid = String(p.gameId || p.tokenStatus?.gameId || (window.nameToIdMap && window.nameToIdMap[(p.name || '').toLowerCase()]) || '').trim();
+        const name = String(p.name || p.chiefName || '').trim();
+        if (gid && name && !/[.#$\[\]/]/.test(gid) && !optionsMap.has(gid)) {
+            optionsMap.set(gid, name);
+        }
+    });
+    const optionsList = Array.from(optionsMap.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+    const currentName = (document.getElementById('ptAdminFirstTodayName')?.textContent || '').trim();
+    const optionsHtml = optionsList.map(([gid, name]) =>
+        `<option value="${escapeHTML(gid)}" data-name="${escapeHTML(name)}"${name.toLowerCase() === currentName.toLowerCase() ? ' selected' : ''}>${escapeHTML(name)}</option>`
+    ).join('');
+
+    const modal = document.createElement('div');
+    modal.id = 'ptFirstOverrideModal';
+    modal.className = 'pt-override-backdrop';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'ptOverrideTitle');
+    modal.onclick = (ev) => { if (ev.target === modal) window.closePtFirstOverrideModal(); };
+    modal.innerHTML = `
+      <div class="pt-override-dialog">
+        <div class="pt-override-head">
+          <h3 id="ptOverrideTitle">👑 Override 1st of the Day</h3>
+          <button type="button" class="pt-override-close" aria-label="Close modal" onclick="window.closePtFirstOverrideModal()">✕</button>
+        </div>
+        <p class="pt-override-note">GateKeeper awards 1st automatically in chat. Use this R5 override only if GateKeeper was offline.</p>
+        <label class="pt-override-label" for="ptR5OverrideSelect">Select Chief for Today (UTC)</label>
+        <select id="ptR5OverrideSelect" class="pt-override-select">
+          <option value="">Choose a chief…</option>
+          ${optionsHtml}
+        </select>
+        <div class="pt-override-actions">
+          <button type="button" class="wos-btn wos-btn--ghost" onclick="window.closePtFirstOverrideModal()">Cancel</button>
+          <button type="button" id="ptR5OverrideConfirmBtn" class="wos-btn pt-r5-override-confirm" onclick="window.submitPtFirstOverrideModal()">👑 Set as 1st Today</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    return true;
 };
 
 window.syncTodayPolarTerrorsToLeaderboard = async () => {
@@ -7215,17 +7397,34 @@ window.updatePolarTerrorsLeaderboardDom = (rawObj) => {
     if (liveBadge) liveBadge.textContent = `LIVE • ${entries.length}`;
     if (rankedPill) rankedPill.textContent = `${entries.length} ${entries.length === 1 ? 'Chief' : 'Chiefs'} Ranked`;
 
-    if (firstBanner) {
+    const adminFirstName = document.getElementById('ptAdminFirstTodayName');
+    const adminFirstSrc = document.getElementById('ptAdminFirstTodaySource');
+    if (firstBanner || adminFirstName) {
         if (firstFinisherToday && (firstFinisherToday.name || firstFinisherToday.gameId)) {
             const ftGid = firstFinisherToday.gameId ? String(firstFinisherToday.gameId).trim() : '';
             const ftName = (typeof window.resolveChiefName === 'function')
                 ? window.resolveChiefName(firstFinisherToday.name, ftGid, ftGid, firstFinisherToday.name)
                 : String(firstFinisherToday.name || ftGid || 'Chief');
-            firstBanner.style.display = 'inline-flex';
-            firstBanner.textContent = `🌅 First Today (${todayUTC}): ${ftName}`;
+            const isOverride = firstFinisherToday.source === 'R5 Override';
+            if (firstBanner) {
+                firstBanner.style.display = 'inline-flex';
+                firstBanner.textContent = `🌅 First Today (${todayUTC}): ${ftName}`;
+            }
+            if (adminFirstName) adminFirstName.textContent = ftName;
+            if (adminFirstSrc) {
+                adminFirstSrc.textContent = isOverride ? 'R5 Override' : 'GateKeeper Auto';
+                adminFirstSrc.classList.toggle('is-override', isOverride);
+            }
         } else {
-            firstBanner.style.display = 'none';
-            firstBanner.textContent = '';
+            if (firstBanner) {
+                firstBanner.style.display = 'none';
+                firstBanner.textContent = '';
+            }
+            if (adminFirstName) adminFirstName.textContent = 'Waiting for GateKeeper…';
+            if (adminFirstSrc) {
+                adminFirstSrc.textContent = 'Locked';
+                adminFirstSrc.classList.remove('is-override');
+            }
         }
     }
 
@@ -45096,6 +45295,16 @@ const views = {
               <div id="ptPostScheduleDrawer" class="pt-sched-drawer wos-sched-bar__drawer">
                 <div id="ptSchedSlotsGrid" class="pt-sched-grid"></div>
               </div>
+            </div>
+
+            <div id="ptFirstLockBar" class="pt-first-lock-bar">
+              <div class="pt-first-lock-left">
+                <span class="pt-first-lock-icon" aria-hidden="true">🔒</span>
+                <span class="pt-first-lock-label">1st Today:</span>
+                <strong id="ptAdminFirstTodayName" class="pt-first-lock-name">Waiting for GateKeeper…</strong>
+                <span id="ptAdminFirstTodaySource" class="pt-first-lock-tag">Locked</span>
+              </div>
+              ${window.getAdminLevel(activeUser) === 'R5' ? `<button type="button" id="ptR5OverrideFirstBtn" class="pt-r5-override-btn" onclick="window.openPtFirstOverrideModal()">👑 Override</button>` : ''}
             </div>
 
             <div class="pt-control-bar wos-control-bar">
