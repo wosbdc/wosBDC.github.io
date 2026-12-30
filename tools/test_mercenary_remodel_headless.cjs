@@ -319,9 +319,11 @@ async function runHeadlessBrowserTests() {
       push: parseInt(document.getElementById('mercChipPushCount')?.textContent, 10),
       yes: parseInt(document.getElementById('mercChipYesCount')?.textContent, 10),
       hasUnstartedBtn: Boolean(document.getElementById('mercFilterBtnUnstarted')),
+      unstartedLabel: document.getElementById('mercFilterBtnUnstarted')?.textContent?.trim() || '',
       pushLabel: document.getElementById('mercFilterBtnPush')?.textContent?.trim() || '',
     }));
     assert.strictEqual(chipCounts.hasUnstartedBtn, true, 'Missing mercFilterBtnUnstarted button');
+    assert.ok(chipCounts.unstartedLabel.includes('Not Started'), `Expected Not Started label, got "${chipCounts.unstartedLabel}"`);
     assert.ok(chipCounts.pushLabel.includes('Needs Push'), `Expected Needs Push label, got "${chipCounts.pushLabel}"`);
     assert.strictEqual(chipCounts.unstarted + chipCounts.push + chipCounts.yes, chipCounts.all, `Chip counts must sum to All: ${JSON.stringify(chipCounts)}`);
 
@@ -336,7 +338,7 @@ async function runHeadlessBrowserTests() {
     });
     assert.strictEqual(unstartedState.count, chipCounts.unstarted, 'Unstarted visible rows must match chip count');
     assert.ok(unstartedState.levels.every(l => l === 0), `Unstarted must show strictly Lv 0, got ${unstartedState.levels}`);
-    assert.ok(unstartedState.pills.every(p => p.includes('Unstarted')), `Unstarted card pills must say Unstarted, got ${unstartedState.pills}`);
+    assert.ok(unstartedState.pills.every(p => p.includes('Not Started')), `Not Started card pills must say Not Started, got ${unstartedState.pills}`);
 
     await page.evaluate(() => window.setMercFilter('push'));
     const pushState = await page.evaluate(() => {

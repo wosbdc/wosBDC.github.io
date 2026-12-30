@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## [3.4.98] - 2026-12-30
+- Renamed Mercenary Admin Unstarted label to Not Started.
+
 ## [3.4.97] - 2026-12-29
 - Locked 1st-of-Day award to GateKeeper and R5 only.
 - Blocked R4 checkbox toggles from stealing 1st place.

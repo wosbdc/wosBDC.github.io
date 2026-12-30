@@ -5566,7 +5566,7 @@ window.syncMercCardSummaryUI = (row, { phase, diff, scoutLevel } = {}) => {
         }
         const statusPill = row.querySelector('.merc-status-pill');
         if (statusPill) {
-            statusPill.textContent = isDone ? '✓ Done' : (isInProgress ? '🔥 Needs Push' : '⚠ Unstarted');
+            statusPill.textContent = isDone ? '✓ Done' : (isInProgress ? '🔥 Needs Push' : '⚠ Not Started');
             statusPill.classList.toggle('is-clean', isDone);
             statusPill.classList.toggle('is-warn', isInProgress);
             statusPill.classList.toggle('is-missed', isUnstarted);
@@ -46338,10 +46338,10 @@ const views = {
                   </div>
                 </div>
 
-                <!-- Filter Chips (Option 3: All | Unstarted | Needs Push | Done) -->
+                <!-- Filter Chips (Option 3: All | Not Started | Needs Push | Done) -->
                 <div class="wos-chip-bar">
                   <button id="mercFilterBtnAll" type="button" class="wos-chip merc-filter-btn is-active is-active-all" data-filter="all" onclick="window.setMercFilter('all')">All <span class="wos-chip__count" id="mercChipAllCount">${totalCount}</span></button>
-                  <button id="mercFilterBtnUnstarted" type="button" class="wos-chip merc-filter-btn is-missing" data-filter="unstarted" onclick="window.setMercFilter('unstarted')">Unstarted <span class="wos-chip__count" id="mercChipUnstartedCount">${unstartedCount}</span></button>
+                  <button id="mercFilterBtnUnstarted" type="button" class="wos-chip merc-filter-btn is-missing" data-filter="unstarted" onclick="window.setMercFilter('unstarted')">Not Started <span class="wos-chip__count" id="mercChipUnstartedCount">${unstartedCount}</span></button>
                   <button id="mercFilterBtnPush" type="button" class="wos-chip merc-filter-btn is-warn" data-filter="push" onclick="window.setMercFilter('push')">Needs Push <span class="wos-chip__count" id="mercChipPushCount">${needsPushOnlyCount}</span></button>
                   <button id="mercFilterBtnYes" type="button" class="wos-chip merc-filter-btn is-done" data-filter="yes" onclick="window.setMercFilter('yes')">Done <span class="wos-chip__count" id="mercChipYesCount">${yesCount}</span></button>
                 </div>
@@ -46374,7 +46374,7 @@ const views = {
                           <div class="wos-card__pills">
                             <span class="wos-pill ${currentPhase ? 'is-accent' : 'is-muted'} merc-phase-pill">${escapeHTML(shortPhase)}</span>
                             <span class="wos-pill ${getMercDiffPillClass(currentDiff)} merc-diff-pill">${escapeHTML(currentDiff || 'No Tier')}</span>
-                            <span class="wos-pill ${isComplete ? 'is-clean' : (scoutLvl > 0 ? 'is-warn' : 'is-missed')} merc-status-pill">${isComplete ? '✓ Done' : (scoutLvl > 0 ? '🔥 Needs Push' : '⚠ Unstarted')}</span>
+                            <span class="wos-pill ${isComplete ? 'is-clean' : (scoutLvl > 0 ? 'is-warn' : 'is-missed')} merc-status-pill">${isComplete ? '✓ Done' : (scoutLvl > 0 ? '🔥 Needs Push' : '⚠ Not Started')}</span>
                           </div>
                           <div class="wos-card__expand" onclick="event.stopPropagation()">
                             <select id="merc_phase_${escapeHTML(gIdStr)}" class="merc-phase-select" onchange="window.onMercTierChange('${gIdStr}')">
