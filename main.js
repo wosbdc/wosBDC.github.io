@@ -17801,10 +17801,96 @@ window.syncSdPipelineEnemyToMeta = (val) => {
     }
 };
 
-window.computeShowdownMissedDaysMap = (pList, rosterData, altSets = null) => {
+window.normalizeShowdownEventKey = (eventDate) => {
+    const raw = String(eventDate || '').trim();
+    if (raw) {
+        const cleaned = raw.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
+        if (cleaned) return cleaned;
+    }
+    const now = new Date();
+    const utcDay = now.getUTCDay() || 7;
+    const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (utcDay - 1)));
+    const y = monday.getUTCFullYear();
+    const m = String(monday.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(monday.getUTCDate()).padStart(2, '0');
+    return `week_${y}_${m}_${d}`;
+};
+
+window.parseShowdownEventEndDate = (eventDate, refDate = new Date()) => {
+    const raw = String(eventDate || '').trim();
+    if (!raw) return '';
+    const tokens = raw.match(/\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}(?:\/\d{4})?/g);
+    const candidate = (tokens && tokens.length > 0) ? tokens[tokens.length - 1].trim() : raw;
+
+    const isoMatch = candidate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (isoMatch) {
+        const y = Number(isoMatch[1]), m = Number(isoMatch[2]), d = Number(isoMatch[3]);
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+            return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+    }
+    const fullSlash = candidate.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (fullSlash) {
+        const m = Number(fullSlash[1]), d = Number(fullSlash[2]), y = Number(fullSlash[3]);
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+            return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+    }
+    const shortSlash = candidate.match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (shortSlash) {
+        const m = Number(shortSlash[1]), d = Number(shortSlash[2]);
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+            const ref = (refDate instanceof Date && !isNaN(refDate.getTime())) ? refDate : new Date();
+            const refY = ref.getUTCFullYear();
+            let bestY = refY;
+            let bestDiff = Infinity;
+            for (const candY of [refY - 1, refY, refY + 1]) {
+                const diff = Math.abs(Date.UTC(candY, m - 1, d) - ref.getTime());
+                if (diff < bestDiff) {
+                    bestDiff = diff;
+                    bestY = candY;
+                }
+            }
+            return `${bestY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+    }
+    return '';
+};
+
+window.computeShowdownMissedDaysMap = (pList, rosterData, altSets = null, options = {}) => {
     const safeList = Array.isArray(pList) ? pList : [];
     const activeDays = [1, 2, 3, 4, 5, 6].filter(d => safeList.some(p => (Number(p && p['d' + d]) || 0) > 0));
     if (activeDays.length === 0) return { activeDays: [], byGid: {} };
+
+    const normText = (raw) => {
+        const base = typeof window.cleanChiefName === 'function'
+            ? window.cleanChiefName(raw || '')
+            : String(raw || '').trim();
+        return String(base || '').replace(/\s+/g, ' ').toLowerCase().trim();
+    };
+
+    const parseDateIso = (raw) => {
+        if (!raw) return '';
+        const s = String(raw).trim();
+        const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (iso) {
+            const y = Number(iso[1]), m = Number(iso[2]), d = Number(iso[3]);
+            if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+                return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            }
+        }
+        const slash = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (slash) {
+            const m = Number(slash[1]), d = Number(slash[2]), y = Number(slash[3]);
+            if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+                return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            }
+        }
+        return '';
+    };
+
+    const eventEndIso = (options && options.eventEndDate) ? parseDateIso(options.eventEndDate) : '';
+    const inactiveStatuses = new Set(['sleeping', 'sleep', 'afk', 'inactive_break', 'hiatus', 'on_break', 'break', 'left', 'former', 'inactive', 'left_alliance', 'left alliance', 'departed', 'depart', 'deleted', 'delete', 'archived', 'banned', 'ban', 'kicked']);
 
     const sdByName = {};
     safeList.forEach(p => {
@@ -17812,7 +17898,7 @@ window.computeShowdownMissedDaysMap = (pList, rosterData, altSets = null) => {
         const clean = typeof window.cleanChiefName === 'function'
             ? window.cleanChiefName(p.name || '')
             : String(p.name || '').trim();
-        const key = clean.toLowerCase().trim();
+        const key = normText(clean);
         if (!key) return;
         if (!sdByName[key]) {
             sdByName[key] = { ...p, name: clean };
@@ -17835,10 +17921,55 @@ window.computeShowdownMissedDaysMap = (pList, rosterData, altSets = null) => {
         const cleanName = typeof window.resolveChiefName === 'function'
             ? window.resolveChiefName(p.name, rawGid, k, p.chiefName)
             : String(p.name || p.chiefName || '').trim();
-        const normName = cleanName.toLowerCase().trim();
+        const normName = normText(cleanName);
         if (!cleanName || seenGids.has(rawGid) || (normName && seenNames.has(normName))) return;
 
-        const sdRow = sdByName[normName] || null;
+        // Explicitly exclude GateKeeper and service bots
+        if (/^gatekeeper$/i.test(normName) || (typeof window.isBotAccount === 'function' && window.isBotAccount(cleanName, rawGid))) {
+            return;
+        }
+
+        // Explicitly exclude inactive/sleeping/left/banned/kicked members
+        if (p.banned === true || p.isBanned === true || p.deleted === true || p.isDeleted === true) {
+            return;
+        }
+        const rawStatus = String(p.membershipStatus || p.status || 'active').toLowerCase().trim();
+        if (inactiveStatuses.has(rawStatus)) {
+            return;
+        }
+
+        // Fairness guard: skip recruits who joined strictly after eventEndDate
+        if (eventEndIso) {
+            const joinedIso = parseDateIso(p.joinedDate);
+            if (joinedIso && joinedIso > eventEndIso) {
+                return;
+            }
+        }
+
+        // Match by cleanName, raw name/chiefName, and previousNames (array or dict)
+        const nameCandidates = [];
+        const addCand = (val) => {
+            const nv = normText(val);
+            if (nv && !nameCandidates.includes(nv)) nameCandidates.push(nv);
+        };
+        addCand(cleanName);
+        addCand(p.name);
+        addCand(p.chiefName);
+        const prevNames = p.previousNames;
+        if (Array.isArray(prevNames)) {
+            prevNames.forEach(addCand);
+        } else if (prevNames && typeof prevNames === 'object') {
+            Object.values(prevNames).forEach(addCand);
+        }
+
+        let sdRow = null;
+        for (const cand of nameCandidates) {
+            if (sdByName[cand]) {
+                sdRow = sdByName[cand];
+                break;
+            }
+        }
+
         const hasActivity = Boolean(sdRow && (Number(sdRow.total) || 0) > 0);
         const candidate = { ...p, name: cleanName, gameId: rawGid };
         if (typeof window.shouldIncludeMemberInEvents === 'function' && !window.shouldIncludeMemberInEvents(candidate, altSets, hasActivity)) {
@@ -17846,9 +17977,11 @@ window.computeShowdownMissedDaysMap = (pList, rosterData, altSets = null) => {
         }
 
         const missedDays = activeDays.reduce((cnt, d) => cnt + ((sdRow && (Number(sdRow['d' + d]) || 0) > 0) ? 0 : 1), 0);
+        const doneDays = Math.max(0, activeDays.length - missedDays);
         byGid[rawGid] = {
             gameId: rawGid,
             name: cleanName,
+            doneDays,
             missedDays,
             activeDaysCount: activeDays.length
         };
@@ -17857,6 +17990,220 @@ window.computeShowdownMissedDaysMap = (pList, rosterData, altSets = null) => {
     });
 
     return { activeDays, byGid };
+};
+
+window.updateSdAttendanceSyncBadge = (syncedDaysCount = 0, labelOverride = '') => {
+    const el = document.getElementById('sdAttendanceSyncBadge');
+    if (!el) return;
+    el.classList.remove('is-synced', 'is-pending', 'is-syncing');
+    if (labelOverride) {
+        el.textContent = labelOverride;
+        if (syncedDaysCount > 0) el.classList.add('is-synced');
+        return;
+    }
+    const cnt = Math.max(0, Number(syncedDaysCount) || 0);
+    if (cnt > 0) {
+        el.classList.add('is-synced');
+        el.textContent = `📊 Att: ${cnt}/6 Synced`;
+    } else {
+        el.textContent = '📊 Att: Ready';
+    }
+};
+
+window.syncShowdownAttendanceToLifetimeStats = async ({ livePlayers = null, eventDate = null, silent = false, source = 'manual_admin_sync' } = {}) => {
+    const nowMs = Date.now();
+    let pList = Array.isArray(livePlayers) ? livePlayers : null;
+    if (!pList) {
+        const liveSnap = await get(ref(db, 'showdown_live')).catch(() => null);
+        const rawLive = (liveSnap && liveSnap.exists() && liveSnap.val()) ? liveSnap.val() : (window._currentSdLiveData || {});
+        pList = Object.entries(rawLive || {})
+            .filter(([k, v]) => v && typeof v === 'object' && k !== 'error')
+            .map(([k, v]) => {
+                const nm = typeof window.cleanChiefName === 'function' ? window.cleanChiefName(v.name || k) : String(v.name || k).trim();
+                const row = { name: nm };
+                let sum = 0;
+                for (let d = 1; d <= 6; d++) {
+                    const val = Number(v['d' + d]) || 0;
+                    row['d' + d] = val;
+                    sum += val;
+                }
+                row.total = sum;
+                return row;
+            });
+    }
+
+    let resolvedEventDate = eventDate !== null && eventDate !== undefined ? String(eventDate).trim() : '';
+    if (!resolvedEventDate) {
+        const domDate = document.getElementById('metaEventDate')?.value?.trim();
+        if (domDate) {
+            resolvedEventDate = domDate;
+        } else {
+            const edSnap = await get(ref(db, 'showdown_meta/eventDate')).catch(() => null);
+            if (edSnap && edSnap.exists() && edSnap.val()) {
+                resolvedEventDate = String(edSnap.val()).trim();
+            }
+        }
+    }
+
+    const eventKey = window.normalizeShowdownEventKey(resolvedEventDate);
+    const eventEndDate = window.parseShowdownEventEndDate(resolvedEventDate);
+
+    const [rosterData, statsSnap, altSets, ledgerSnap] = await Promise.all([
+        window.fetchRoster ? window.fetchRoster().catch(() => ({})) : Promise.resolve({}),
+        get(ref(db, 'player_event_stats')).catch(() => null),
+        window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null),
+        get(ref(db, `showdown_meta/attendance_synced/${eventKey}`)).catch(() => null)
+    ]);
+
+    const prevStats = (statsSnap && statsSnap.exists() && statsSnap.val() && typeof statsSnap.val() === 'object')
+        ? statsSnap.val()
+        : (window.fetchPlayerEventStats ? await window.fetchPlayerEventStats().catch(() => ({})) : {});
+    const prevLedger = (ledgerSnap && ledgerSnap.exists() && ledgerSnap.val() && typeof ledgerSnap.val() === 'object')
+        ? ledgerSnap.val()
+        : {};
+    const prevPerChief = (prevLedger.perChiefApplied && typeof prevLedger.perChiefApplied === 'object') ? prevLedger.perChiefApplied : {};
+
+    const { activeDays, byGid } = window.computeShowdownMissedDaysMap(pList, rosterData, altSets, { eventEndDate });
+    const trackedEntries = Object.values(byGid || {});
+
+    if (activeDays.length === 0) {
+        window.updateSdAttendanceSyncBadge(prevLedger.syncedDaysCount || 0);
+        if (!silent && window.showToast) {
+            window.showToast('No active Showdown scores yet to sync.', 'info');
+        }
+        return { syncedCount: 0, activeDaysCount: 0, eventKey, deltaApplied: false, message: 'No active Showdown scores yet' };
+    }
+
+    const updatedStats = { ...prevStats };
+    const nextPerChiefApplied = {};
+    let deltaApplied = false;
+
+    trackedEntries.forEach(entry => {
+        const gid = entry.gameId;
+        const prevApplied = prevPerChief[gid] || { done: 0, missed: 0 };
+        const nextDone = Number(entry.doneDays) || 0;
+        const nextMissed = Number(entry.missedDays) || 0;
+        const deltaDone = nextDone - (Number(prevApplied.done) || 0);
+        const deltaMissed = nextMissed - (Number(prevApplied.missed) || 0);
+
+        nextPerChiefApplied[gid] = {
+            name: entry.name,
+            done: nextDone,
+            missed: nextMissed
+        };
+
+        if (deltaDone === 0 && deltaMissed === 0) {
+            return;
+        }
+        deltaApplied = true;
+
+        const base = updatedStats[gid] && typeof updatedStats[gid] === 'object' ? { ...updatedStats[gid] } : {
+            gameId: gid,
+            name: entry.name,
+            doneShowdown: 0,
+            doneChampionship: 0,
+            doneMercenary: 0,
+            donePolarTerrors: 0,
+            doneBearTrap: 0,
+            missedShowdown: 0,
+            missedChampionship: 0,
+            missedMercenary: 0,
+            missedPolarTerrors: 0,
+            missedBearTrap: 0,
+            totalDone: 0,
+            totalCyclesTracked: 0,
+            totalMisses: 0,
+            totalTracked: 0
+        };
+        base.gameId = gid;
+        base.name = entry.name;
+        base.doneShowdown = Math.max(0, (Number(base.doneShowdown) || 0) + deltaDone);
+        base.missedShowdown = Math.max(0, (Number(base.missedShowdown) || 0) + deltaMissed);
+        const prevCycles = Number(base.totalCyclesTracked) || 0;
+        if (typeof window.recomputePlayerEventTotals === 'function') {
+            window.recomputePlayerEventTotals(base);
+        } else {
+            base.totalDone = (Number(base.doneShowdown) || 0) + (Number(base.doneChampionship) || 0) + (Number(base.doneMercenary) || 0) + (Number(base.donePolarTerrors) || 0) + (Number(base.doneBearTrap) || 0);
+            base.totalMisses = (Number(base.missedShowdown) || 0) + (Number(base.missedChampionship) || 0) + (Number(base.missedMercenary) || 0) + (Number(base.missedPolarTerrors) || 0) + (Number(base.missedBearTrap) || 0);
+            base.totalTracked = base.totalDone + base.totalMisses;
+        }
+        base.totalCyclesTracked = Math.max(prevCycles, base.totalTracked);
+        base.lastUpdated = nowMs;
+        updatedStats[gid] = base;
+    });
+
+    if (deltaApplied) {
+        const sanitizedStatsObj = window.sanitizeStatsObject ? window.sanitizeStatsObject(updatedStats) : updatedStats;
+        await set(ref(db, 'player_event_stats'), sanitizedStatsObj);
+        window._playerEventStatsCache = sanitizedStatsObj;
+    }
+
+    const ledgerPayload = {
+        eventDate: resolvedEventDate || eventKey,
+        daysSynced: activeDays,
+        syncedDaysCount: activeDays.length,
+        source,
+        syncedAt: nowMs,
+        perChiefApplied: nextPerChiefApplied
+    };
+    if (deltaApplied || !prevLedger.syncedAt) {
+        await set(ref(db, `showdown_meta/attendance_synced/${eventKey}`), ledgerPayload);
+    }
+
+    window.updateSdAttendanceSyncBadge(activeDays.length);
+    if (!silent && window.showToast) {
+        if (deltaApplied) {
+            window.showToast(`✅ Synced Showdown attendance (${activeDays.length}/6 days) for ${trackedEntries.length} chiefs!`, 'success');
+        } else {
+            window.showToast(`✓ Showdown attendance already up to date (${activeDays.length}/6 days synced).`, 'info');
+        }
+    }
+
+    return {
+        syncedCount: trackedEntries.length,
+        activeDaysCount: activeDays.length,
+        eventKey,
+        deltaApplied
+    };
+};
+
+window.triggerShowdownAttendanceSync = async (btnEl = null) => {
+    const activeUser = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+    const isOfficer = (typeof window.isAdminUser === 'function' && window.isAdminUser(activeUser)) ||
+                      (typeof window.getAdminLevel === 'function' && ['R5', 'R4'].includes(window.getAdminLevel(activeUser))) ||
+                      Boolean(activeUser && activeUser.isAdmin);
+    if (!isOfficer) {
+        if (window.showToast) window.showToast('Access Restricted: R4/R5 required to sync attendance.', 'error');
+        return false;
+    }
+    const toolbarBtn = document.getElementById('btnSyncSdAttendance');
+    const targetBtn = (btnEl && btnEl.tagName === 'BUTTON') ? btnEl : toolbarBtn;
+    const origHtml = targetBtn ? targetBtn.innerHTML : '';
+    if (toolbarBtn) {
+        toolbarBtn.disabled = true;
+        toolbarBtn.innerHTML = '⏳ Syncing...';
+    }
+    if (targetBtn && targetBtn !== toolbarBtn) {
+        targetBtn.disabled = true;
+        targetBtn.innerHTML = '⏳ Syncing...';
+    }
+    window.updateSdAttendanceSyncBadge(0, '⏳ Att: Syncing...');
+    try {
+        const res = await window.syncShowdownAttendanceToLifetimeStats({ source: 'manual_admin_sync' });
+        if (toolbarBtn) toolbarBtn.innerHTML = res.deltaApplied ? '✅ Synced!' : '✓ Up to Date';
+        setTimeout(() => {
+            if (toolbarBtn) { toolbarBtn.disabled = false; toolbarBtn.innerHTML = '📊 Sync Attendance'; }
+            if (targetBtn && targetBtn !== toolbarBtn) { targetBtn.disabled = false; targetBtn.innerHTML = origHtml; }
+        }, 2000);
+        return res;
+    } catch (err) {
+        console.error('triggerShowdownAttendanceSync failed:', err);
+        window.updateSdAttendanceSyncBadge(0, '📊 Att: Error');
+        if (window.showToast) window.showToast('❌ Attendance sync error: ' + (err.message || err), 'error');
+        if (toolbarBtn) { toolbarBtn.disabled = false; toolbarBtn.innerHTML = '📊 Sync Attendance'; }
+        if (targetBtn && targetBtn !== toolbarBtn) { targetBtn.disabled = false; targetBtn.innerHTML = origHtml; }
+        return false;
+    }
 };
 
 window.showResetAndArchiveEventModal = async () => {
@@ -18131,55 +18478,14 @@ window.showResetAndArchiveEventModal = async () => {
             if (!isDemo) {
                 await set(ref(db, `showdown_meta/history/${timestamp}`), archivePayload);
                 try {
-                    const [rosterDataForSd, statsObjForSd, altSetsForSd] = await Promise.all([
-                        window.fetchRoster ? window.fetchRoster().catch(() => ({})) : Promise.resolve({}),
-                        window.fetchPlayerEventStats ? window.fetchPlayerEventStats().catch(() => ({})) : Promise.resolve({}),
-                        window.getRegisteredAltSets ? window.getRegisteredAltSets().catch(() => null) : Promise.resolve(null)
-                    ]);
-                    const { activeDays, byGid } = window.computeShowdownMissedDaysMap(pList, rosterDataForSd, altSetsForSd);
-                    sdActiveDaysCount = activeDays.length;
-                    const trackedEntries = Object.values(byGid || {});
-                    sdTrackedChiefCount = trackedEntries.length;
-                    if (activeDays.length > 0 && trackedEntries.length > 0) {
-                        const updatedStats = (statsObjForSd && typeof statsObjForSd === 'object') ? { ...statsObjForSd } : {};
-                        trackedEntries.forEach(entry => {
-                            const gIdStr = entry.gameId;
-                            const pStats = updatedStats[gIdStr] || {
-                                gameId: gIdStr,
-                                name: entry.name,
-                                doneShowdown: 0,
-                                doneChampionship: 0,
-                                doneMercenary: 0,
-                                donePolarTerrors: 0,
-                                doneBearTrap: 0,
-                                missedShowdown: 0,
-                                missedChampionship: 0,
-                                missedMercenary: 0,
-                                missedPolarTerrors: 0,
-                                missedBearTrap: 0,
-                                totalDone: 0,
-                                totalCyclesTracked: 0,
-                                totalMisses: 0,
-                                totalTracked: 0
-                            };
-                            pStats.name = entry.name;
-                            const missedDaysNum = Number(entry.missedDays) || 0;
-                            const doneDaysNum = Math.max(0, (Array.isArray(activeDays) ? activeDays.length : 6) - missedDaysNum);
-                            pStats.totalCyclesTracked = (Number(pStats.totalCyclesTracked) || 0) + 1;
-                            pStats.doneShowdown = (Number(pStats.doneShowdown) || 0) + doneDaysNum;
-                            pStats.missedShowdown = (Number(pStats.missedShowdown) || 0) + missedDaysNum;
-                            if (typeof window.recomputePlayerEventTotals === 'function') {
-                                window.recomputePlayerEventTotals(pStats);
-                            } else {
-                                pStats.totalMisses = (Number(pStats.missedShowdown) || 0) + (Number(pStats.missedChampionship) || 0) + (Number(pStats.missedMercenary) || 0) + (Number(pStats.missedPolarTerrors) || 0) + (Number(pStats.missedBearTrap) || 0);
-                            }
-                            pStats.lastUpdated = timestamp;
-                            updatedStats[gIdStr] = pStats;
-                        });
-                        const sanitizedStatsObj = window.sanitizeStatsObject ? window.sanitizeStatsObject(updatedStats) : updatedStats;
-                        await set(ref(db, 'player_event_stats'), sanitizedStatsObj);
-                        window._playerEventStatsCache = sanitizedStatsObj;
-                    }
+                    const syncRes = await window.syncShowdownAttendanceToLifetimeStats({
+                        livePlayers: pList,
+                        eventDate: dateLabel,
+                        silent: true,
+                        source: 'archive_and_reset'
+                    });
+                    sdActiveDaysCount = syncRes ? (Number(syncRes.activeDaysCount) || 0) : 0;
+                    sdTrackedChiefCount = syncRes ? (Number(syncRes.syncedCount) || 0) : 0;
                 } catch (sdAttErr) {
                     console.warn("Showdown missed-days attendance update warning:", sdAttErr);
                 }
@@ -43425,6 +43731,12 @@ const views = {
         const initialBotSyncLabel = lastBotSyncTs > 0
             ? `✅ BotHub Synced • ${new Date(lastBotSyncTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
             : '🤖 BotHub Ready';
+        const currentSdEventKey = typeof window.normalizeShowdownEventKey === 'function' ? window.normalizeShowdownEventKey(eventDateVal) : '';
+        const attSyncedMap = (meta && meta.attendance_synced && typeof meta.attendance_synced === 'object') ? meta.attendance_synced : {};
+        const currentAttLedger = (currentSdEventKey && attSyncedMap[currentSdEventKey]) ? attSyncedMap[currentSdEventKey] : null;
+        const initialAttDays = (currentAttLedger && Number(currentAttLedger.syncedDaysCount) > 0) ? Number(currentAttLedger.syncedDaysCount) : 0;
+        const initialAttCls = initialAttDays > 0 ? ' is-synced' : '';
+        const initialAttLabel = initialAttDays > 0 ? `📊 Att: ${initialAttDays}/6 Synced` : '📊 Att: Ready';
         
         let html = `<div class="wos-admin-shell sd-admin-page">
           ${window.renderEventAdminSwitcherBar('showdown')}
@@ -43439,6 +43751,7 @@ const views = {
               <button type="button" id="btnSdAdminToolsToggle" class="wos-admin-tools-btn" aria-label="Showdown tools" aria-expanded="false" onclick="window.toggleSdAdminToolsMenu(event)">⋯</button>
               <div id="sdAdminToolsMenu" class="wos-admin-tools-menu sd-admin-tools-menu" role="menu">
                 <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeSdAdminToolsMenu(); window.showMissedDaysReportModal(this)">📋 Missed Days Report</button>
+                <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeSdAdminToolsMenu(); window.triggerShowdownAttendanceSync(this)">📊 Sync Attendance</button>
                 <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeSdAdminToolsMenu(); window.openShowdownArchiveVaultModal('all', true)">📂 Archive Vault</button>
                 <button type="button" class="wos-admin-tools-item" role="menuitem" onclick="window.closeSdAdminToolsMenu(); window.openShowdownDiscordPostModal()">📢 Post Hub (Discord &amp; Chat)</button>
                 <button type="button" id="btnTriggerBotHubSdSync" class="wos-admin-tools-item" role="menuitem" onclick="window.closeSdAdminToolsMenu(); window.triggerBotHubShowdownSync(this)" title="Queue remote Showdown sync on BDC-SERVER BotHub Pro">🤖 Force Sync BotHub</button>
@@ -43450,8 +43763,10 @@ const views = {
           <div class="wos-admin-body">
             <div class="wos-chip-bar sd-admin-toolbar" style="margin-bottom:10px;">
               <button type="button" class="wos-chip" onclick="window.showMissedDaysReportModal(this)">📋 Missed Days</button>
+              <button type="button" id="btnSyncSdAttendance" class="wos-chip" onclick="window.triggerShowdownAttendanceSync(this)">📊 Sync Attendance</button>
               <button type="button" class="wos-chip" onclick="window.openShowdownArchiveVaultModal('all', true)">📂 Vault</button>
               <button type="button" class="wos-chip" onclick="window.openShowdownDiscordPostModal()">📢 Post Hub</button>
+              <span id="sdAttendanceSyncBadge" class="sd-bothub-status-pill${initialAttCls}">${initialAttLabel}</span>
               <span id="sdBotHubAutoSyncStatus" class="sd-bothub-status-pill${initialBotSyncCls}">${initialBotSyncLabel}</span>
             </div>
 

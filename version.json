@@ -1,16 +1,17 @@
 {
-  "version": "3.5.0",
-  "releaseDate": "2026-12-30",
+  "version": "3.5.1",
+  "releaseDate": "2026-12-31",
   "forceReload": true,
-  "title": "What's New in v3.5.0",
+  "title": "What's New in v3.5.1",
   "notes": [
-    "Added Done/Total ratios and percentages to Lifetime Attendance",
-    "Added compact attendance percentage pills on Alliance Members",
-    "Replaced false green zeros with muted Not tracked labels"
+    "Backfilled 12/7-12/13 Showdown attendance for 21 active chiefs",
+    "Added Sync Attendance button and status pill in Showdown Admin",
+    "Prevented double-counting with idempotent delta sync ledger"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.5.0",
+    "version": "3.5.1",
     "latestChanges": [
+      "v3.5.1: Backfilled 12/7-12/13 Showdown attendance (21 eligible active chiefs, skipped post-Dec-13 recruit PAUL, 0 math mismatches), hardened computeShowdownMissedDaysMap (previousNames + joinedDate fairness guard + GateKeeper/inactive exclusions), added idempotent delta syncShowdownAttendanceToLifetimeStats ledger at /showdown_meta/attendance_synced, wired Archive & Reset Stage 2, and added Sync Attendance button + status pill to Showdown Admin",
       "v3.5.0: Upgraded Lifetime Attendance across Edit Player Drawer, Chief Profile Card, and Account Hub to Option A Rate & Ratio (Done/Total + % + color scale), replaced misleading green 0s on untracked events with muted '0 / 0 · Not tracked', added compact % attendance pills on Alliance Members rows, updated all 6 archive/reset writers & reset handler to track done*/totalDone/totalTracked, and backfilled historical Polar Terrors & Bear Trap done totals",
       "v3.4.99: Fixed Schedule year-rollover bug that mapped year-less January events (e.g. 1/1, 1/2, 1/9) backwards to the current year and falsely displayed them as Live Now under Events Today; preferred ev.isoDate over ev.dateStr and added nearest-year + cross-year end-date guards in parseScheduleEventDate",
       "v3.4.98: Renamed Mercenary Admin Chief Roster filter chip and status pill from Unstarted to Not Started",

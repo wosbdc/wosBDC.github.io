@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.5.1] - 2026-12-31
+- Backfilled 12/7-12/13 Showdown attendance for active chiefs.
+- Skipped post-event recruits with joined date fairness guard.
+- Added idempotent delta sync ledger preventing double-counting.
+- Added Sync Attendance button and badge in Showdown Admin.
+
 ## [3.5.0] - 2026-12-30
 - Added Done/Total ratios and percentages to Lifetime Attendance.
 - Replaced false green zeros with muted Not tracked labels.
