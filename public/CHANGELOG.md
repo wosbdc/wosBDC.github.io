@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.5.0] - 2026-12-30
+- Added Done/Total ratios and percentages to Lifetime Attendance.
+- Replaced false green zeros with muted Not tracked labels.
+- Added compact attendance percentage pills on Alliance Members.
+- Updated all event resets to track done counts.
+
 ## [3.4.99] - 2026-12-30
 - Fixed Schedule showing January events as live early.
 - Preferred full ISO dates with year when parsing events.

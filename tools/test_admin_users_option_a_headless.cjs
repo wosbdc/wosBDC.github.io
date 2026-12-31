@@ -815,7 +815,7 @@ async function runHeadlessVerification() {
     assert.strictEqual(drawerAttExp.attOpen, true, 'Tapping Lifetime Attendance summary must expand it');
     assert(drawerAttExp.chkTxt.includes('Polar Terrors') && drawerAttExp.chkTxt.includes('Bear Trap'), 'Expanded Checklist must list all 5 events');
     assert(drawerAttExp.chkTxt.includes('Waiting for next event'), 'Inactive events must show Waiting for next event');
-    assert(drawerAttExp.attTxt.includes('Showdown Days Missed') && drawerAttExp.attTxt.includes('Bear Trap Missed'), 'Expanded Attendance must list all 5 missed counters');
+    assert(drawerAttExp.attTxt.includes('Showdown') && drawerAttExp.attTxt.includes('Polar Terrors') && drawerAttExp.attTxt.includes('Bear Trap') && drawerAttExp.attTxt.includes('0 / 0'), 'Expanded Attendance must list all 5 Option A Done/Total event rows');
     const resetBtnExists = await page.evaluate(() => Boolean(document.getElementById('udbDrawer_resetAttendanceBtn')));
     assert.strictEqual(resetBtnExists, true, 'Staff drawer expanded Lifetime Attendance must show #udbDrawer_resetAttendanceBtn');
 

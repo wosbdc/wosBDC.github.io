@@ -7858,20 +7858,33 @@ window.showResetAndArchiveMercenaryModal = async () => {
                     const pStats = statsObj[gidStr] || {
                         gameId: gidStr,
                         name: p.name,
+                        doneShowdown: 0,
+                        doneChampionship: 0,
+                        doneMercenary: 0,
+                        donePolarTerrors: 0,
+                        doneBearTrap: 0,
                         missedShowdown: 0,
                         missedChampionship: 0,
                         missedMercenary: 0,
                         missedPolarTerrors: 0,
                         missedBearTrap: 0,
+                        totalDone: 0,
                         totalCyclesTracked: 0,
-                        totalMisses: 0
+                        totalMisses: 0,
+                        totalTracked: 0
                     };
                     pStats.name = p.name;
-                    pStats.totalCyclesTracked = (pStats.totalCyclesTracked || 0) + 1;
-                    if (!isDone) {
-                        pStats.missedMercenary = (pStats.missedMercenary || 0) + 1;
+                    pStats.totalCyclesTracked = (Number(pStats.totalCyclesTracked) || 0) + 1;
+                    if (isDone) {
+                        pStats.doneMercenary = (Number(pStats.doneMercenary) || 0) + 1;
+                    } else {
+                        pStats.missedMercenary = (Number(pStats.missedMercenary) || 0) + 1;
                     }
-                    pStats.totalMisses = (pStats.missedShowdown || 0) + (pStats.missedChampionship || 0) + (pStats.missedMercenary || 0) + (pStats.missedPolarTerrors || 0) + (pStats.missedBearTrap || 0);
+                    if (typeof window.recomputePlayerEventTotals === 'function') {
+                        window.recomputePlayerEventTotals(pStats);
+                    } else {
+                        pStats.totalMisses = (Number(pStats.missedShowdown) || 0) + (Number(pStats.missedChampionship) || 0) + (Number(pStats.missedMercenary) || 0) + (Number(pStats.missedPolarTerrors) || 0) + (Number(pStats.missedBearTrap) || 0);
+                    }
                     pStats.lastUpdated = timestamp;
                     statsObj[gidStr] = pStats;
                 }
@@ -8072,20 +8085,33 @@ window.archiveAndResetPolarTerrorsCycle = async () => {
                 const pStats = statsObj[gidStr] || {
                     gameId: gidStr,
                     name: p.name,
+                    doneShowdown: 0,
+                    doneChampionship: 0,
+                    doneMercenary: 0,
+                    donePolarTerrors: 0,
+                    doneBearTrap: 0,
                     missedShowdown: 0,
                     missedChampionship: 0,
                     missedMercenary: 0,
                     missedPolarTerrors: 0,
                     missedBearTrap: 0,
+                    totalDone: 0,
                     totalCyclesTracked: 0,
-                    totalMisses: 0
+                    totalMisses: 0,
+                    totalTracked: 0
                 };
                 pStats.name = p.name;
-                pStats.totalCyclesTracked = (pStats.totalCyclesTracked || 0) + 1;
-                if (!isDone) {
-                    pStats.missedPolarTerrors = (pStats.missedPolarTerrors || 0) + 1;
+                pStats.totalCyclesTracked = (Number(pStats.totalCyclesTracked) || 0) + 1;
+                if (isDone) {
+                    pStats.donePolarTerrors = (Number(pStats.donePolarTerrors) || 0) + 1;
+                } else {
+                    pStats.missedPolarTerrors = (Number(pStats.missedPolarTerrors) || 0) + 1;
                 }
-                pStats.totalMisses = (pStats.missedShowdown || 0) + (pStats.missedChampionship || 0) + (pStats.missedMercenary || 0) + (pStats.missedPolarTerrors || 0) + (pStats.missedBearTrap || 0);
+                if (typeof window.recomputePlayerEventTotals === 'function') {
+                    window.recomputePlayerEventTotals(pStats);
+                } else {
+                    pStats.totalMisses = (Number(pStats.missedShowdown) || 0) + (Number(pStats.missedChampionship) || 0) + (Number(pStats.missedMercenary) || 0) + (Number(pStats.missedPolarTerrors) || 0) + (Number(pStats.missedBearTrap) || 0);
+                }
                 pStats.lastUpdated = timestamp;
                 statsObj[gidStr] = pStats;
             }
@@ -8227,20 +8253,33 @@ window.archiveAndResetBearTrapCycle = async () => {
                 const pStats = statsObj[gidStr] || {
                     gameId: gidStr,
                     name: p.name,
+                    doneShowdown: 0,
+                    doneChampionship: 0,
+                    doneMercenary: 0,
+                    donePolarTerrors: 0,
+                    doneBearTrap: 0,
                     missedShowdown: 0,
                     missedChampionship: 0,
                     missedMercenary: 0,
                     missedPolarTerrors: 0,
                     missedBearTrap: 0,
+                    totalDone: 0,
                     totalCyclesTracked: 0,
-                    totalMisses: 0
+                    totalMisses: 0,
+                    totalTracked: 0
                 };
                 pStats.name = p.name;
-                pStats.totalCyclesTracked = (pStats.totalCyclesTracked || 0) + 1;
-                if (!isDone) {
-                    pStats.missedBearTrap = (pStats.missedBearTrap || 0) + 1;
+                pStats.totalCyclesTracked = (Number(pStats.totalCyclesTracked) || 0) + 1;
+                if (isDone) {
+                    pStats.doneBearTrap = (Number(pStats.doneBearTrap) || 0) + 1;
+                } else {
+                    pStats.missedBearTrap = (Number(pStats.missedBearTrap) || 0) + 1;
                 }
-                pStats.totalMisses = (pStats.missedShowdown || 0) + (pStats.missedChampionship || 0) + (pStats.missedMercenary || 0) + (pStats.missedPolarTerrors || 0) + (pStats.missedBearTrap || 0);
+                if (typeof window.recomputePlayerEventTotals === 'function') {
+                    window.recomputePlayerEventTotals(pStats);
+                } else {
+                    pStats.totalMisses = (Number(pStats.missedShowdown) || 0) + (Number(pStats.missedChampionship) || 0) + (Number(pStats.missedMercenary) || 0) + (Number(pStats.missedPolarTerrors) || 0) + (Number(pStats.missedBearTrap) || 0);
+                }
                 pStats.lastUpdated = timestamp;
                 statsObj[gidStr] = pStats;
             }
@@ -18108,18 +18147,32 @@ window.showResetAndArchiveEventModal = async () => {
                             const pStats = updatedStats[gIdStr] || {
                                 gameId: gIdStr,
                                 name: entry.name,
+                                doneShowdown: 0,
+                                doneChampionship: 0,
+                                doneMercenary: 0,
+                                donePolarTerrors: 0,
+                                doneBearTrap: 0,
                                 missedShowdown: 0,
                                 missedChampionship: 0,
                                 missedMercenary: 0,
                                 missedPolarTerrors: 0,
                                 missedBearTrap: 0,
+                                totalDone: 0,
                                 totalCyclesTracked: 0,
-                                totalMisses: 0
+                                totalMisses: 0,
+                                totalTracked: 0
                             };
                             pStats.name = entry.name;
+                            const missedDaysNum = Number(entry.missedDays) || 0;
+                            const doneDaysNum = Math.max(0, (Array.isArray(activeDays) ? activeDays.length : 6) - missedDaysNum);
                             pStats.totalCyclesTracked = (Number(pStats.totalCyclesTracked) || 0) + 1;
-                            pStats.missedShowdown = (Number(pStats.missedShowdown) || 0) + (Number(entry.missedDays) || 0);
-                            pStats.totalMisses = (Number(pStats.missedShowdown) || 0) + (Number(pStats.missedChampionship) || 0) + (Number(pStats.missedMercenary) || 0) + (Number(pStats.missedPolarTerrors) || 0) + (Number(pStats.missedBearTrap) || 0);
+                            pStats.doneShowdown = (Number(pStats.doneShowdown) || 0) + doneDaysNum;
+                            pStats.missedShowdown = (Number(pStats.missedShowdown) || 0) + missedDaysNum;
+                            if (typeof window.recomputePlayerEventTotals === 'function') {
+                                window.recomputePlayerEventTotals(pStats);
+                            } else {
+                                pStats.totalMisses = (Number(pStats.missedShowdown) || 0) + (Number(pStats.missedChampionship) || 0) + (Number(pStats.missedMercenary) || 0) + (Number(pStats.missedPolarTerrors) || 0) + (Number(pStats.missedBearTrap) || 0);
+                            }
                             pStats.lastUpdated = timestamp;
                             updatedStats[gIdStr] = pStats;
                         });
@@ -20312,20 +20365,33 @@ window.showResetAndArchiveChampionshipModal = async (initialScope = 'full') => {
                         const pStats = statsObj[gidStr] || {
                             gameId: gidStr,
                             name: p.name,
+                            doneShowdown: 0,
+                            doneChampionship: 0,
+                            doneMercenary: 0,
+                            donePolarTerrors: 0,
+                            doneBearTrap: 0,
                             missedShowdown: 0,
                             missedChampionship: 0,
                             missedMercenary: 0,
                             missedPolarTerrors: 0,
                             missedBearTrap: 0,
+                            totalDone: 0,
                             totalCyclesTracked: 0,
-                            totalMisses: 0
+                            totalMisses: 0,
+                            totalTracked: 0
                         };
                         pStats.name = p.name;
-                        pStats.totalCyclesTracked = (pStats.totalCyclesTracked || 0) + 1;
-                        if (!isSigned) {
-                            pStats.missedChampionship = (pStats.missedChampionship || 0) + 1;
+                        pStats.totalCyclesTracked = (Number(pStats.totalCyclesTracked) || 0) + 1;
+                        if (isSigned) {
+                            pStats.doneChampionship = (Number(pStats.doneChampionship) || 0) + 1;
+                        } else {
+                            pStats.missedChampionship = (Number(pStats.missedChampionship) || 0) + 1;
                         }
-                        pStats.totalMisses = (pStats.missedShowdown || 0) + (pStats.missedChampionship || 0) + (pStats.missedMercenary || 0) + (pStats.missedPolarTerrors || 0) + (pStats.missedBearTrap || 0);
+                        if (typeof window.recomputePlayerEventTotals === 'function') {
+                            window.recomputePlayerEventTotals(pStats);
+                        } else {
+                            pStats.totalMisses = (Number(pStats.missedShowdown) || 0) + (Number(pStats.missedChampionship) || 0) + (Number(pStats.missedMercenary) || 0) + (Number(pStats.missedPolarTerrors) || 0) + (Number(pStats.missedBearTrap) || 0);
+                        }
                         pStats.lastUpdated = timestamp;
                         statsObj[gidStr] = pStats;
                     }
@@ -37560,14 +37626,17 @@ const views = {
     };
 
     window.fetchAdminUsersDirectoryData = window.fetchAdminUsersDirectoryData || (async () => {
-        const [usersSnap, rosterRawData, fcmSnap] = await Promise.all([
+        const [usersSnap, rosterRawData, fcmSnap, eventStatsData] = await Promise.all([
             get(ref(db, 'users')).catch(() => ({ val: () => ({}), exists: () => false })),
             window.fetchRoster(),
-            get(ref(db, 'fcmTokens')).catch(() => ({ val: () => ({}), exists: () => false }))
+            get(ref(db, 'fcmTokens')).catch(() => ({ val: () => ({}), exists: () => false })),
+            window.fetchPlayerEventStats ? window.fetchPlayerEventStats().catch(() => ({})) : Promise.resolve({})
         ]);
         const users = (usersSnap && typeof usersSnap.val === 'function') ? (usersSnap.val() || {}) : {};
         const fcmData = (fcmSnap && typeof fcmSnap.exists === 'function' && fcmSnap.exists()) ? (fcmSnap.val() || {}) : {};
-        return { users, rosterRawData, fcmData };
+        const safeEventStats = (eventStatsData && typeof eventStatsData === 'object') ? eventStatsData : {};
+        window._playerEventStatsCache = safeEventStats;
+        return { users, rosterRawData, fcmData, eventStatsData: safeEventStats };
     });
 
     window.adminDeleteCustomAvatar = async (gid) => {
@@ -39223,7 +39292,8 @@ const views = {
     const isR5 = window.getAdminLevel(activeAdminUser) === 'R5';
     
     try {
-      const { users, rosterRawData, fcmData } = await window.fetchAdminUsersDirectoryData();
+      const { users, rosterRawData, fcmData, eventStatsData } = await window.fetchAdminUsersDirectoryData();
+      const adminEventStatsMap = (eventStatsData && typeof eventStatsData === 'object') ? eventStatsData : (window._playerEventStatsCache || {});
       
       await refreshIdToNameMap();
       if (window.deduplicateRosterLive) window.deduplicateRosterLive().catch(() => null);
@@ -40957,25 +41027,41 @@ const views = {
             const pStats = statsObj[gIdStr] || {
               gameId: gIdStr,
               name: p.name,
+              doneShowdown: 0,
+              doneChampionship: 0,
+              doneMercenary: 0,
+              donePolarTerrors: 0,
+              doneBearTrap: 0,
               missedShowdown: 0,
               missedChampionship: 0,
               missedMercenary: 0,
               missedPolarTerrors: 0,
               missedBearTrap: 0,
+              totalDone: 0,
               totalCyclesTracked: 0,
-              totalMisses: 0
+              totalMisses: 0,
+              totalTracked: 0
             };
 
             pStats.name = p.name;
-            pStats.totalCyclesTracked = (pStats.totalCyclesTracked || 0) + 1;
+            pStats.totalCyclesTracked = (Number(pStats.totalCyclesTracked) || 0) + 1;
 
-            if (!p.perfAtt) pStats.missedShowdown = (pStats.missedShowdown || 0) + 1;
-            if (!p.champ) pStats.missedChampionship = (pStats.missedChampionship || 0) + 1;
-            if (!p.merc) pStats.missedMercenary = (pStats.missedMercenary || 0) + 1;
-            if (!p.polar) pStats.missedPolarTerrors = (pStats.missedPolarTerrors || 0) + 1;
-            if (!p.beartrap) pStats.missedBearTrap = (pStats.missedBearTrap || 0) + 1;
+            if (p.perfAtt) pStats.doneShowdown = (Number(pStats.doneShowdown) || 0) + 1;
+            else pStats.missedShowdown = (Number(pStats.missedShowdown) || 0) + 1;
+            if (p.champ) pStats.doneChampionship = (Number(pStats.doneChampionship) || 0) + 1;
+            else pStats.missedChampionship = (Number(pStats.missedChampionship) || 0) + 1;
+            if (p.merc) pStats.doneMercenary = (Number(pStats.doneMercenary) || 0) + 1;
+            else pStats.missedMercenary = (Number(pStats.missedMercenary) || 0) + 1;
+            if (p.polar) pStats.donePolarTerrors = (Number(pStats.donePolarTerrors) || 0) + 1;
+            else pStats.missedPolarTerrors = (Number(pStats.missedPolarTerrors) || 0) + 1;
+            if (p.beartrap) pStats.doneBearTrap = (Number(pStats.doneBearTrap) || 0) + 1;
+            else pStats.missedBearTrap = (Number(pStats.missedBearTrap) || 0) + 1;
 
-            pStats.totalMisses = (pStats.missedShowdown || 0) + (pStats.missedChampionship || 0) + (pStats.missedMercenary || 0) + (pStats.missedPolarTerrors || 0) + (pStats.missedBearTrap || 0);
+            if (typeof window.recomputePlayerEventTotals === 'function') {
+              window.recomputePlayerEventTotals(pStats);
+            } else {
+              pStats.totalMisses = (Number(pStats.missedShowdown) || 0) + (Number(pStats.missedChampionship) || 0) + (Number(pStats.missedMercenary) || 0) + (Number(pStats.missedPolarTerrors) || 0) + (Number(pStats.missedBearTrap) || 0);
+            }
             pStats.lastUpdated = timestamp;
 
             statsObj[gIdStr] = pStats;
@@ -42230,6 +42316,7 @@ const views = {
               data-is-alt="false"
               data-push-enabled="${isPush ? 'true' : 'false'}"
               data-furnace-score="${furnaceScore}"
+              data-attendance-pct="${(() => { const s = window.computeLifetimeAttendanceSummary ? window.computeLifetimeAttendanceSummary(adminEventStatsMap[uGidStr]) : null; return s && s.overallPct !== null ? s.overallPct : ''; })()}"
               data-created-ms="${createdMs}"
               style="${memStatus === 'sleeping' ? 'opacity:0.88;' : (memStatus === 'left' ? 'opacity:0.78;' : (memStatus === 'banned' ? 'opacity:0.7;' : ''))}">
 
@@ -42266,6 +42353,7 @@ const views = {
                     ${totalAlts > 0 ? `<span class="wos-pill is-accent udb-tag udb-tag--alt">${displayAltsCount} alt${displayAltsCount === 1 ? '' : 's'}</span>` : ''}
                     ${memStatus !== 'active' ? memStatusPill : ''}
                     ${tokenPill}
+                    ${window.renderAttendanceRatePillHtml ? window.renderAttendanceRatePillHtml(adminEventStatsMap[uGidStr], { gid: uGidStr }) : ''}
                   </div>
                 </div>
               </div>
@@ -42512,6 +42600,7 @@ const views = {
                 data-is-claimed="false"
                 data-is-alt="false"
                 data-furnace-score="${furnaceScore}"
+                data-attendance-pct="${(() => { const s = window.computeLifetimeAttendanceSummary ? window.computeLifetimeAttendanceSummary(adminEventStatsMap[String(uGid || '').trim()]) : null; return s && s.overallPct !== null ? s.overallPct : ''; })()}"
                 data-created-ms="0"
                 style="${unclaimMemStatus === 'left' ? 'opacity:0.78;' : (unclaimMemStatus === 'banned' ? 'opacity:0.7;' : '')}">
 
@@ -42535,6 +42624,7 @@ const views = {
                       <span class="wos-pill is-muted" style="font-family:monospace;">ID ${escapeHTML(uGid || 'N/A')}</span>
                       ${unclaimMemStatus !== 'active' ? unclaimMemPill : ''}
                       ${unclaimTokenPill}
+                      ${window.renderAttendanceRatePillHtml ? window.renderAttendanceRatePillHtml(adminEventStatsMap[String(uGid || '').trim()], { gid: String(uGid || '').trim() }) : ''}
                     </div>
                   </div>
                 </div>
@@ -54820,14 +54910,23 @@ window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
   const waitingCount = checklist.filter(item => item.state === 'waiting').length;
   const activeCount = doneCount + missingCount;
 
+  const dShowdown = Number(statsData.doneShowdown) || 0;
+  const dChamp = Number(statsData.doneChampionship) || 0;
+  const dMerc = Number(statsData.doneMercenary) || 0;
+  const dPolar = Number(statsData.donePolarTerrors) || 0;
+  const dBear = Number(statsData.doneBearTrap) || 0;
   const mShowdown = Number(statsData.missedShowdown) || 0;
   const mChamp = Number(statsData.missedChampionship) || 0;
   const mMerc = Number(statsData.missedMercenary) || 0;
   const mPolar = Number(statsData.missedPolarTerrors) || 0;
   const mBear = Number(statsData.missedBearTrap) || 0;
-  const totalMisses = statsData.totalMisses !== undefined
-    ? (Number(statsData.totalMisses) || 0)
-    : (mShowdown + mChamp + mMerc + mPolar + mBear);
+  const attSummary = (typeof window.computeLifetimeAttendanceSummary === 'function')
+    ? window.computeLifetimeAttendanceSummary(statsData)
+    : null;
+  const totalDone = attSummary ? attSummary.totalDone : (dShowdown + dChamp + dMerc + dPolar + dBear);
+  const totalMisses = attSummary ? attSummary.totalMisses : (mShowdown + mChamp + mMerc + mPolar + mBear);
+  const totalTracked = attSummary ? attSummary.totalTracked : (totalDone + totalMisses);
+  const overallPct = attSummary ? attSummary.overallPct : (totalTracked > 0 ? Math.round((totalDone / totalTracked) * 100) : null);
 
   return {
     gameId: gIdStr,
@@ -54838,8 +54937,78 @@ window.fetchAccountAttendanceSnapshot = async (gameId, chiefName = '') => {
     activeCount,
     missingCount,
     waitingCount,
-    lifetime: { mShowdown, mChamp, mMerc, mPolar, mBear, totalMisses }
+    lifetime: {
+      dShowdown, dChamp, dMerc, dPolar, dBear,
+      mShowdown, mChamp, mMerc, mPolar, mBear,
+      totalDone, totalMisses, totalTracked, overallPct,
+      summary: attSummary
+    }
   };
+};
+
+window.recomputePlayerEventTotals = (pStats) => {
+  if (!pStats || typeof pStats !== 'object') return pStats;
+  const totalDone =
+    (Number(pStats.doneShowdown) || 0) +
+    (Number(pStats.doneChampionship) || 0) +
+    (Number(pStats.doneMercenary) || 0) +
+    (Number(pStats.donePolarTerrors) || 0) +
+    (Number(pStats.doneBearTrap) || 0);
+  const totalMisses =
+    (Number(pStats.missedShowdown) || 0) +
+    (Number(pStats.missedChampionship) || 0) +
+    (Number(pStats.missedMercenary) || 0) +
+    (Number(pStats.missedPolarTerrors) || 0) +
+    (Number(pStats.missedBearTrap) || 0);
+  pStats.totalDone = totalDone;
+  pStats.totalMisses = totalMisses;
+  pStats.totalTracked = totalDone + totalMisses;
+  return pStats;
+};
+
+window.computeLifetimeAttendanceSummary = (statsData) => {
+  const s = (statsData && typeof statsData === 'object') ? statsData : {};
+  const tierFor = (pct, total) => {
+    if (!total || pct === null) return { tier: 'untracked', color: '#94a3b8', bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.32)', pillCls: 'is-muted' };
+    if (pct >= 80) return { tier: 'good', color: '#10b981', bg: 'rgba(16,185,129,0.14)', border: 'rgba(16,185,129,0.35)', pillCls: 'is-clean' };
+    if (pct >= 50) return { tier: 'warn', color: '#f59e0b', bg: 'rgba(245,158,11,0.14)', border: 'rgba(245,158,11,0.35)', pillCls: 'is-warn' };
+    return { tier: 'bad', color: '#ef4444', bg: 'rgba(239,68,68,0.14)', border: 'rgba(239,68,68,0.35)', pillCls: 'is-missed' };
+  };
+  const makeEv = (key, icon, label, doneVal, missedVal) => {
+    const done = Math.max(0, Number(doneVal) || 0);
+    const missed = Math.max(0, Number(missedVal) || 0);
+    const total = done + missed;
+    const pct = total > 0 ? Math.round((done / total) * 100) : null;
+    const t = tierFor(pct, total);
+    return { key, icon, label, done, missed, total, pct, isTracked: total > 0, ...t };
+  };
+  const events = [
+    makeEv('showdown', '🔥', 'Showdown', s.doneShowdown, s.missedShowdown),
+    makeEv('championship', '🏆', 'Championship', s.doneChampionship, s.missedChampionship),
+    makeEv('mercenary', '⚔️', 'Mercenary', s.doneMercenary, s.missedMercenary),
+    makeEv('polar', '🐻‍❄️', 'Polar Terrors', s.donePolarTerrors, s.missedPolarTerrors),
+    makeEv('beartrap', '🐻', 'Bear Trap', s.doneBearTrap, s.missedBearTrap)
+  ];
+  const totalDone = events.reduce((acc, e) => acc + e.done, 0);
+  const totalMisses = events.reduce((acc, e) => acc + e.missed, 0);
+  const totalTracked = totalDone + totalMisses;
+  const overallPct = totalTracked > 0 ? Math.round((totalDone / totalTracked) * 100) : null;
+  const overall = tierFor(overallPct, totalTracked);
+  const headerBadgeText = totalTracked === 0 ? 'New • 0 Tracked' : `${overallPct}% • ${totalDone}/${totalTracked}`;
+  return { events, totalDone, totalMisses, totalTracked, overallPct, headerBadgeText, ...overall };
+};
+
+window.renderAttendanceRatePillHtml = (statsData, options = {}) => {
+  const sum = window.computeLifetimeAttendanceSummary(statsData);
+  const esc = window.escapeHTML || ((v) => String(v || ''));
+  const gidAttr = options.gid ? ` data-att-gid="${esc(String(options.gid))}"` : '';
+  if (sum.totalTracked === 0) {
+    return options.showUntracked
+      ? `<span class="wos-pill is-muted udb-tag udb-att-pill"${gidAttr} title="Lifetime Attendance: 0 events tracked yet">📊 —</span>`
+      : '';
+  }
+  const titleText = `Lifetime Attendance: ${sum.totalDone}/${sum.totalTracked} (${sum.overallPct}%)${sum.totalMisses > 0 ? ` • ${sum.totalMisses} missed` : ''}`;
+  return `<span class="wos-pill ${sum.pillCls} udb-tag udb-att-pill"${gidAttr} title="${esc(titleText)}">📊 ${sum.overallPct}%</span>`;
 };
 
 window.resetPlayerLifetimeAttendance = async (gameId, chiefName = '', prefix = 'udbDrawer') => {
@@ -54865,17 +55034,32 @@ window.resetPlayerLifetimeAttendance = async (gameId, chiefName = '', prefix = '
   if (!okConfirm) return false;
 
   try {
-    await update(ref(db, `player_event_stats/${gIdStr}`), {
+    const resetPayload = {
       gameId: gIdStr,
       name: label,
+      doneShowdown: 0,
+      doneChampionship: 0,
+      doneMercenary: 0,
+      donePolarTerrors: 0,
+      doneBearTrap: 0,
       missedShowdown: 0,
       missedChampionship: 0,
       missedMercenary: 0,
       missedPolarTerrors: 0,
       missedBearTrap: 0,
+      totalDone: 0,
       totalMisses: 0,
+      totalTracked: 0,
+      totalCyclesTracked: 0,
       lastUpdated: Date.now()
-    });
+    };
+    await update(ref(db, `player_event_stats/${gIdStr}`), resetPayload);
+    if (window._playerEventStatsCache && typeof window._playerEventStatsCache === 'object') {
+      window._playerEventStatsCache[gIdStr] = resetPayload;
+    }
+    document.querySelectorAll(`.udb-att-pill[data-att-gid="${gIdStr}"]`).forEach(el => el.remove());
+    const ownerRow = document.querySelector(`.admin-user-row[data-gid="${gIdStr.toLowerCase()}"]`);
+    if (ownerRow) ownerRow.setAttribute('data-attendance-pct', '');
 
     if (typeof window.logAdminAction === 'function') {
       window.logAdminAction('Reset Lifetime Attendance', `Reset missed event counters to 0 for ${label} (${gIdStr})`);
@@ -54905,7 +55089,10 @@ window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att', options = {
   const active = Number(s.activeCount !== undefined ? s.activeCount : (done + (Number(s.missingCount) || 0))) || 0;
   const missing = Number(s.missingCount) || 0;
   const lt = s.lifetime || {};
-  const totalMisses = Number(lt.totalMisses) || 0;
+  const ltSum = lt.summary || window.computeLifetimeAttendanceSummary({
+    doneShowdown: lt.dShowdown, doneChampionship: lt.dChamp, doneMercenary: lt.dMerc, donePolarTerrors: lt.dPolar, doneBearTrap: lt.dBear,
+    missedShowdown: lt.mShowdown, missedChampionship: lt.mChamp, missedMercenary: lt.mMerc, missedPolarTerrors: lt.mPolar, missedBearTrap: lt.mBear
+  });
   const showResetBtn = Boolean(options && options.showResetBtn && s.gameId);
 
   let chkColor = '#38bdf8';
@@ -54924,10 +55111,10 @@ window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att', options = {
     chkSummaryText = `✅ ${done}/${active} Active Done`;
   }
 
-  const ltColor = totalMisses === 0 ? '#10b981' : '#ef4444';
-  const ltBg = totalMisses === 0 ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)';
-  const ltBorder = totalMisses === 0 ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)';
-  const ltSummaryText = totalMisses === 0 ? '⭐ Perfect (0 Misses)' : `⚠️ ${totalMisses} Miss${totalMisses === 1 ? '' : 'es'}`;
+  const ltColor = ltSum.color;
+  const ltBg = ltSum.bg;
+  const ltBorder = ltSum.border;
+  const ltSummaryText = ltSum.headerBadgeText;
 
   const checklistRows = (s.checklist || []).map(item => {
     const st = item.state || (item.ok ? 'done' : 'missing');
@@ -54942,18 +55129,20 @@ window.renderCompactAttendanceAccordionHtml = (snap, prefix = 'att', options = {
     `;
   }).join('');
 
-  const lifetimeRows = [
-    { label: '🔥 Showdown Days Missed', val: lt.mShowdown || 0 },
-    { label: '🏆 Champ Missed', val: lt.mChamp || 0 },
-    { label: '⚔️ Merc Missed', val: lt.mMerc || 0 },
-    { label: '🐻‍❄️ Polar Missed', val: lt.mPolar || 0 },
-    { label: '🐻 Bear Trap Missed', val: lt.mBear || 0 }
-  ].map(r => `
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
-      <span style="font-size:12.5px; font-weight:600; color:var(--text-main);">${r.label}</span>
-      <span style="font-size:13px; font-weight:800; color:${r.val > 0 ? '#ef4444' : '#10b981'};">${r.val}</span>
-    </div>
-  `).join('');
+  const lifetimeRows = (ltSum.events || []).map(ev => {
+    const rightHtml = !ev.isTracked
+      ? `<span style="font-size:12px; font-weight:600; color:#94a3b8; white-space:nowrap;">0 / 0 · Not tracked</span>`
+      : `<div style="display:flex; flex-direction:column; align-items:flex-end; line-height:1.25;">
+           <span style="font-size:13px; font-weight:800; color:${ev.color}; white-space:nowrap;">${ev.done} / ${ev.total} (${ev.pct}%)</span>
+           ${ev.missed > 0 ? `<span style="font-size:11px; font-weight:600; color:var(--text-muted); white-space:nowrap;">${ev.missed} missed</span>` : ''}
+         </div>`;
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
+        <span style="font-size:12.5px; font-weight:600; color:var(--text-main);">${ev.icon} ${esc(ev.label)}</span>
+        ${rightHtml}
+      </div>
+    `;
+  }).join('');
 
   const safeGidJs = String(s.gameId || '').replace(/'/g, "\\'");
   const safeNameJs = String(s.chiefName || '').replace(/'/g, "\\'");
@@ -59802,44 +59991,32 @@ window.generatePlayerProfileHtml = (chiefName, p, headers, colIsUpcoming, roster
   }
   metricsHtml += '</div>';
 
-  // Lifetime Attendance Record Card
+  // Lifetime Attendance Record Card (Option A — Rate & Ratio)
   const evStats = p._eventStats || {};
-  const mShowdown = evStats.missedShowdown || 0;
-  const mChamp = evStats.missedChampionship || 0;
-  const mMerc = evStats.missedMercenary || 0;
-  const mPolar = evStats.missedPolarTerrors || 0;
-  const mBear = evStats.missedBearTrap || 0;
-  const totalMisses = evStats.totalMisses !== undefined ? evStats.totalMisses : (mShowdown + mChamp + mMerc + mPolar + mBear);
+  const profAttSum = (typeof window.computeLifetimeAttendanceSummary === 'function')
+    ? window.computeLifetimeAttendanceSummary(evStats)
+    : { events: [], totalDone: 0, totalMisses: 0, totalTracked: 0, overallPct: null, headerBadgeText: 'New • 0 Tracked', color: '#94a3b8', bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.32)' };
+  const profAttTilesHtml = profAttSum.events.map(ev => `
+    <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:6px; padding:10px;">
+      <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px; font-weight:bold;">${ev.icon} ${ev.label}</div>
+      ${ev.isTracked
+        ? `<div style="font-size:15px; font-weight:800; color:${ev.color};">${ev.done} / ${ev.total} (${ev.pct}%)</div>
+           ${ev.missed > 0 ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${ev.missed} missed</div>` : ''}`
+        : `<div style="font-size:13px; font-weight:600; color:#94a3b8;">0 / 0</div>
+           <div style="font-size:10.5px; color:var(--text-muted); margin-top:2px;">Not tracked</div>`}
+    </div>
+  `).join('');
 
   metricsHtml += `
-    <div style="margin-top: 20px; background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:15px;">
+    <div class="chief-lifetime-attendance-card" style="margin-top: 20px; background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:15px;">
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:8px; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
         <h3 style="margin:0; color:var(--text-main); font-size:15px; display:flex; align-items:center; gap:6px;">📊 Lifetime Attendance Record</h3>
-        <span style="font-size:12px; font-weight:bold; padding:3px 10px; border-radius:12px; background:${totalMisses === 0 ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)'}; color:${totalMisses === 0 ? '#10b981' : '#ef4444'}; border:1px solid ${totalMisses === 0 ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'};">
-          ${totalMisses === 0 ? '⭐ Perfect Record (0 Misses)' : `⚠️ ${totalMisses} Total Miss${totalMisses === 1 ? '' : 'es'}`}
+        <span style="font-size:12px; font-weight:bold; padding:3px 10px; border-radius:12px; background:${profAttSum.bg}; color:${profAttSum.color}; border:1px solid ${profAttSum.border};">
+          ${profAttSum.headerBadgeText}
         </span>
       </div>
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap:10px; text-align:center;">
-        <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:6px; padding:10px;">
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px; font-weight:bold;">🔥 Showdown Days Missed</div>
-          <div style="font-size:16px; font-weight:bold; color:${mShowdown > 0 ? '#ef4444' : 'var(--text-main)'};">${mShowdown}</div>
-        </div>
-        <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:6px; padding:10px;">
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px; font-weight:bold;">🏆 Champ Missed</div>
-          <div style="font-size:16px; font-weight:bold; color:${mChamp > 0 ? '#ef4444' : 'var(--text-main)'};">${mChamp}</div>
-        </div>
-        <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:6px; padding:10px;">
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px; font-weight:bold;">⚔️ Merc Missed</div>
-          <div style="font-size:16px; font-weight:bold; color:${mMerc > 0 ? '#ef4444' : 'var(--text-main)'};">${mMerc}</div>
-        </div>
-        <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:6px; padding:10px;">
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px; font-weight:bold;">🐻‍❄️ Polar Missed</div>
-          <div style="font-size:16px; font-weight:bold; color:${mPolar > 0 ? '#ef4444' : 'var(--text-main)'};">${mPolar}</div>
-        </div>
-        <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:6px; padding:10px;">
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px; font-weight:bold;">🐻 Bear Trap Missed</div>
-          <div style="font-size:16px; font-weight:bold; color:${mBear > 0 ? '#ef4444' : 'var(--text-main)'};">${mBear}</div>
-        </div>
+        ${profAttTilesHtml}
       </div>
     </div>
   `;

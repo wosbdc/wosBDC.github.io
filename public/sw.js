@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wos-bdc-pwa-v3.4.99';
+const CACHE_NAME = 'wos-bdc-pwa-v3.5.0';
 const ASSETS_TO_CACHE = [
   './manifest.json',
   './favicon.ico',

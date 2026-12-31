@@ -1,15 +1,17 @@
 {
-  "version": "3.4.99",
+  "version": "3.5.0",
   "releaseDate": "2026-12-30",
   "forceReload": true,
-  "title": "What's New in v3.4.99",
+  "title": "What's New in v3.5.0",
   "notes": [
-    "Fixed Schedule showing January events as live early",
-    "Preferred full ISO dates when reading event schedules"
+    "Added Done/Total ratios and percentages to Lifetime Attendance",
+    "Added compact attendance percentage pills on Alliance Members",
+    "Replaced false green zeros with muted Not tracked labels"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.99",
+    "version": "3.5.0",
     "latestChanges": [
+      "v3.5.0: Upgraded Lifetime Attendance across Edit Player Drawer, Chief Profile Card, and Account Hub to Option A Rate & Ratio (Done/Total + % + color scale), replaced misleading green 0s on untracked events with muted '0 / 0 · Not tracked', added compact % attendance pills on Alliance Members rows, updated all 6 archive/reset writers & reset handler to track done*/totalDone/totalTracked, and backfilled historical Polar Terrors & Bear Trap done totals",
       "v3.4.99: Fixed Schedule year-rollover bug that mapped year-less January events (e.g. 1/1, 1/2, 1/9) backwards to the current year and falsely displayed them as Live Now under Events Today; preferred ev.isoDate over ev.dateStr and added nearest-year + cross-year end-date guards in parseScheduleEventDate",
       "v3.4.98: Renamed Mercenary Admin Chief Roster filter chip and status pill from Unstarted to Not Started",
       "v3.4.97: Locked Polar Terror 1st-of-Day award to GateKeeper Pro and R5 override via server-side RTDB rules and decoupled checkbox toggles, fixed undoPolarTerrorLeaderboardCompletion() streak-date wipe bug (preserving yesterdayUTC/prevCompletedDate & prevBestStreak), and added compact #ptFirstLockBar + R5-only override modal in Polar Terrors Admin",
