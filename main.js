@@ -34953,18 +34953,32 @@ window.parseScheduleEventDate = (dateStr) => {
   if (!dateStr) return null;
   const s = String(dateStr).trim();
   const now = new Date();
-  
-  // 1. Check for explicit M/D e.g. 8/22 or 08/22 or 8/22/2026
-  const mdMatch = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/) || s.match(/(\d{1,2})\/(\d{1,2})/);
-  if (mdMatch) {
-    const yr = mdMatch[3] ? (mdMatch[3].length === 2 ? 2000 + parseInt(mdMatch[3]) : parseInt(mdMatch[3])) : now.getUTCFullYear();
-    return new Date(Date.UTC(yr, parseInt(mdMatch[1]) - 1, parseInt(mdMatch[2])));
-  }
-  
-  // 2. Check for YYYY-MM-DD or ISO timestamp e.g. 2026-10-21T07:00:00.000Z
+
+  // Helper: infer nearest UTC year for year-less dates so Dec 31 -> Jan 1 never wraps backwards 1 year
+  const resolveNearestYearUtc = (monthIdx, dayNum) => {
+    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    let yr = now.getUTCFullYear();
+    const candMs = Date.UTC(yr, monthIdx, dayNum);
+    const diffDays = (candMs - todayUtcMs) / 86400000;
+    if (diffDays < -180) yr += 1;
+    else if (diffDays > 180) yr -= 1;
+    return new Date(Date.UTC(yr, monthIdx, dayNum));
+  };
+
+  // 1. Check for YYYY-MM-DD or ISO timestamp e.g. 2026-10-21T07:00:00.000Z (explicit year always wins)
   const isoMatch = s.match(/(\d{4})-(\d{2})-(\d{2})/);
   if (isoMatch) {
     return new Date(Date.UTC(parseInt(isoMatch[1]), parseInt(isoMatch[2]) - 1, parseInt(isoMatch[3])));
+  }
+
+  // 2. Check for explicit M/D e.g. 8/22 or 08/22 or 8/22/2026
+  const mdMatch = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/) || s.match(/(\d{1,2})\/(\d{1,2})/);
+  if (mdMatch) {
+    if (mdMatch[3]) {
+      const yr = mdMatch[3].length === 2 ? 2000 + parseInt(mdMatch[3]) : parseInt(mdMatch[3]);
+      return new Date(Date.UTC(yr, parseInt(mdMatch[1]) - 1, parseInt(mdMatch[2])));
+    }
+    return resolveNearestYearUtc(parseInt(mdMatch[1]) - 1, parseInt(mdMatch[2]));
   }
 
   // 3. Check for Month name + Day e.g. "Aug 22" or "August 22"
@@ -34973,7 +34987,7 @@ window.parseScheduleEventDate = (dateStr) => {
     const months = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
     const mIdx = months[monthMatch[1].toLowerCase().slice(0, 3)];
     if (mIdx !== undefined) {
-      return new Date(Date.UTC(now.getUTCFullYear(), mIdx, parseInt(monthMatch[2])));
+      return resolveNearestYearUtc(mIdx, parseInt(monthMatch[2]));
     }
   }
 
@@ -35411,7 +35425,10 @@ window.getUnifiedScheduleEvents = () => {
 
       const eventDate = window.parseScheduleEventDate(startDateVal);
       if (!eventDate) return;
-      const endEventDate = window.parseScheduleEventDate(endDateVal) || eventDate;
+      let endEventDate = window.parseScheduleEventDate(endDateVal) || eventDate;
+      if (endEventDate && eventDate && !/\d{4}/.test(endDateVal) && ((eventDate.getTime() - endEventDate.getTime()) > 180 * 86400000)) {
+        endEventDate = new Date(Date.UTC(endEventDate.getUTCFullYear() + 1, endEventDate.getUTCMonth(), endEventDate.getUTCDate()));
+      }
 
       const startT = window.parseScheduleEventTime(startTimeVal, startTimeVal) || { h: 16, m: 0 };
       const endT = window.parseScheduleEventTime(endTimeVal, endTimeVal);
@@ -35473,14 +35490,18 @@ window.getUnifiedScheduleEvents = () => {
 
     expandedLiveEvents.forEach(ev => {
       if (!ev || !ev.eventName) return;
-      const eventDate = window.parseScheduleEventDate(ev.dateStr || ev.isoDate);
+      const eventDate = window.parseScheduleEventDate(ev.isoDate || ev.dateStr);
       if (!eventDate) return;
       const startT = window.parseScheduleEventTime(ev.utcStr, ev.pdtVal);
       if (!startT) return;
 
       const exactStart = new Date(Date.UTC(eventDate.getUTCFullYear(), eventDate.getUTCMonth(), eventDate.getUTCDate(), startT.h, startT.m, 0, 0));
 
-      const endEventDate = (ev.endIsoDate || ev.endDate) ? window.parseScheduleEventDate(ev.endIsoDate || ev.endDate) : eventDate;
+      const rawEndDateStr = String(ev.endIsoDate || ev.endDate || '');
+      let endEventDate = rawEndDateStr ? window.parseScheduleEventDate(rawEndDateStr) : eventDate;
+      if (endEventDate && eventDate && rawEndDateStr && !/\d{4}/.test(rawEndDateStr) && ((eventDate.getTime() - endEventDate.getTime()) > 180 * 86400000)) {
+        endEventDate = new Date(Date.UTC(endEventDate.getUTCFullYear() + 1, endEventDate.getUTCMonth(), endEventDate.getUTCDate()));
+      }
       let exactEnd = null;
 
       if (ev.endUtcStr) {

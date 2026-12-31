@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [3.4.99] - 2026-12-30
+- Fixed Schedule showing January events as live early.
+- Preferred full ISO dates with year when parsing events.
+- Added nearest-year rollover handling for month-day dates.
+
+## [3.4.98] - 2026-12-30
+- Renamed Mercenary Admin Unstarted label to Not Started.
+
 ## [3.4.97] - 2026-12-29
 - Locked 1st-of-Day award to GateKeeper and R5 only.
 - Blocked R4 checkbox toggles from stealing 1st place.

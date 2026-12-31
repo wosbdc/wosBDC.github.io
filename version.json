@@ -1,14 +1,16 @@
 {
-  "version": "3.4.98",
+  "version": "3.4.99",
   "releaseDate": "2026-12-30",
   "forceReload": true,
-  "title": "What's New in v3.4.98",
+  "title": "What's New in v3.4.99",
   "notes": [
-    "Renamed Mercenary Admin Unstarted label to Not Started"
+    "Fixed Schedule showing January events as live early",
+    "Preferred full ISO dates when reading event schedules"
   ],
   "wosbdc_alliance_dashboard": {
-    "version": "3.4.98",
+    "version": "3.4.99",
     "latestChanges": [
+      "v3.4.99: Fixed Schedule year-rollover bug that mapped year-less January events (e.g. 1/1, 1/2, 1/9) backwards to the current year and falsely displayed them as Live Now under Events Today; preferred ev.isoDate over ev.dateStr and added nearest-year + cross-year end-date guards in parseScheduleEventDate",
       "v3.4.98: Renamed Mercenary Admin Chief Roster filter chip and status pill from Unstarted to Not Started",
       "v3.4.97: Locked Polar Terror 1st-of-Day award to GateKeeper Pro and R5 override via server-side RTDB rules and decoupled checkbox toggles, fixed undoPolarTerrorLeaderboardCompletion() streak-date wipe bug (preserving yesterdayUTC/prevCompletedDate & prevBestStreak), and added compact #ptFirstLockBar + R5-only override modal in Polar Terrors Admin",
       "v3.4.96: Added Option 3 4-chip Mercenary Admin Chief Roster filter (All / Unstarted Lv 0 / Needs Push Lv 1-24 / Done Lv 25), amber warning card/pill styles with Midnight & Light theme contrast, compact 375px single-row mobile chip padding, and live card/counter synchronization on scout level edits",

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [3.4.99] - 2026-12-30
+- Fixed Schedule showing January events as live early.
+- Preferred full ISO dates with year when parsing events.
+- Added nearest-year rollover handling for month-day dates.
+
 ## [3.4.98] - 2026-12-30
 - Renamed Mercenary Admin Unstarted label to Not Started.
 
